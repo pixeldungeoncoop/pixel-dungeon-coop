@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
@@ -179,11 +180,11 @@ public class UnstableSpellbook extends Artifact {
 						scroll.talentChance = 0;
 						checkForArtifactProc(curUser, scroll);
 						scroll.doRead();
-						Talent.onArtifactUsed(Dungeon.hero);
+						Talent.onArtifactUsed(curUser);
 					} else {
 						checkForArtifactProc(curUser, fScroll);
 						fScroll.doRead();
-						Talent.onArtifactUsed(Dungeon.hero);
+						Talent.onArtifactUsed(curUser);
 					}
 					updateQuickslot();
 				}
@@ -196,7 +197,7 @@ public class UnstableSpellbook extends Artifact {
 		} else {
 			checkForArtifactProc(curUser, scroll);
 			scroll.doRead();
-			Talent.onArtifactUsed(Dungeon.hero);
+			Talent.onArtifactUsed(hero);
 		}
 
 		updateQuickslot();
@@ -227,7 +228,7 @@ public class UnstableSpellbook extends Artifact {
 
 		@Override
 		public boolean act() {
-			curUser = Dungeon.hero;
+			curUser = target instanceof Hero ? (Hero) target : Party.acting();
 			curItem = scroll;
 			scroll.anonymize();
 			scroll.talentChance = 0;
@@ -300,7 +301,7 @@ public class UnstableSpellbook extends Artifact {
 	public String desc() {
 		String desc = super.desc();
 
-		if (isEquipped(Dungeon.hero)) {
+		if (isEquipped(holder())) {
 			if (cursed) {
 				desc += "\n\n" + Messages.get(this, "desc_cursed");
 			}
@@ -389,7 +390,7 @@ public class UnstableSpellbook extends Artifact {
 		@Override
 		public void onSelect(Item item) {
 			if (item != null && item instanceof Scroll && item.isIdentified()){
-				Hero hero = Dungeon.hero;
+				Hero hero = curUser != null ? curUser : Party.local();
 				for (int i = 0; ( i <= 1 && i < scrolls.size() ); i++){
 					if (scrolls.get(i).equals(item.getClass())){
 						hero.sprite.operate( hero.pos );

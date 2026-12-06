@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.vault;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -114,7 +115,7 @@ public class VaultTokensRoom extends VaultLongRoom {
 		level.customTiles.add(doorFloor);
 
 		VaultMirror mirror = new VaultMirror();
-		mirror.createReward(Dungeon.hero.heroClass);
+		mirror.createReward(Party.first().heroClass);
 		mirror.pos = c.x + (c.y-1)*level.width();
 		level.mobs.add(mirror);
 

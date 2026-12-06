@@ -47,6 +47,12 @@ public class WndTextInput extends Window {
 
 	public WndTextInput(final String title, final String body, final String initialValue, final int maxLength,
 	                           final boolean multiLine, final String posTxt, final String negTxt) {
+		this(title, body, initialValue, maxLength, multiLine, posTxt, negTxt, true);
+	}
+
+	//coop: the chat is just one line and its two buttons, without copy and paste
+	public WndTextInput(final String title, final String body, final String initialValue, final int maxLength,
+	                           final boolean multiLine, final String posTxt, final String negTxt, final boolean clipboard) {
 		super();
 
 		final int width;
@@ -95,7 +101,7 @@ public class WndTextInput extends Window {
 			@Override
 			public void onClipBoardUpdate() {
 				super.onClipBoardUpdate();
-				btnPaste.enable(Gdx.app.getClipboard().hasContents());
+				if (btnPaste != null) btnPaste.enable(Gdx.app.getClipboard().hasContents());
 			}
 		};
 		if (initialValue != null) textBox.setText(initialValue);
@@ -109,64 +115,66 @@ public class WndTextInput extends Window {
 			inputHeight = 16;
 		}
 
-		float textBoxWidth = width-3*MARGIN-BUTTON_HEIGHT;
+		float textBoxWidth = clipboard ? width-3*MARGIN-BUTTON_HEIGHT : width-2*MARGIN;
 
 		add(textBox);
 		textBox.setRect(MARGIN, pos, textBoxWidth, inputHeight);
 
-		btnCopy = new RedButton(""){
-			@Override
-			protected void onPointerDown() {
-				super.onPointerDown();
-				PointerEvent.clearKeyboardThisPress = false;
-			}
-
-			@Override
-			protected void onPointerUp() {
-				super.onPointerUp();
-				PointerEvent.clearKeyboardThisPress = false;
-			}
-
-			@Override
-			protected void onClick() {
-				super.onClick();
-				textBox.copyToClipboard();
-			}
-		};
-		btnCopy.icon(Icons.COPY.get());
-		btnCopy.enable(!textBox.getText().isEmpty());
-		add(btnCopy);
-
-		btnPaste = new RedButton(""){
-			@Override
-			protected void onPointerDown() {
-				super.onPointerDown();
-				PointerEvent.clearKeyboardThisPress = false;
-			}
-
-			@Override
-			protected void onPointerUp() {
-				super.onPointerUp();
-				PointerEvent.clearKeyboardThisPress = false;
-			}
-
-			@Override
-			protected void onClick() {
-				super.onClick();
-				if (Gdx.app.getClipboard().hasContents()) {
-					textBox.pasteFromClipboard();
-				} else {
-					enable(false);
+		if (clipboard) {
+			btnCopy = new RedButton(""){
+				@Override
+				protected void onPointerDown() {
+					super.onPointerDown();
+					PointerEvent.clearKeyboardThisPress = false;
 				}
-			}
 
-		};
-		btnPaste.icon(Icons.PASTE.get());
-		btnPaste.enable(Gdx.app.getClipboard().hasContents());
-		add(btnPaste);
+				@Override
+				protected void onPointerUp() {
+					super.onPointerUp();
+					PointerEvent.clearKeyboardThisPress = false;
+				}
 
-		btnCopy.setRect(textBoxWidth + 2*MARGIN, pos, BUTTON_HEIGHT, BUTTON_HEIGHT);
-		btnPaste.setRect(textBoxWidth + 2*MARGIN, btnCopy.bottom()+MARGIN, BUTTON_HEIGHT, BUTTON_HEIGHT);
+				@Override
+				protected void onClick() {
+					super.onClick();
+					textBox.copyToClipboard();
+				}
+			};
+			btnCopy.icon(Icons.COPY.get());
+			btnCopy.enable(!textBox.getText().isEmpty());
+			add(btnCopy);
+
+			btnPaste = new RedButton(""){
+				@Override
+				protected void onPointerDown() {
+					super.onPointerDown();
+					PointerEvent.clearKeyboardThisPress = false;
+				}
+
+				@Override
+				protected void onPointerUp() {
+					super.onPointerUp();
+					PointerEvent.clearKeyboardThisPress = false;
+				}
+
+				@Override
+				protected void onClick() {
+					super.onClick();
+					if (Gdx.app.getClipboard().hasContents()) {
+						textBox.pasteFromClipboard();
+					} else {
+						enable(false);
+					}
+				}
+
+			};
+			btnPaste.icon(Icons.PASTE.get());
+			btnPaste.enable(Gdx.app.getClipboard().hasContents());
+			add(btnPaste);
+
+			btnCopy.setRect(textBoxWidth + 2*MARGIN, pos, BUTTON_HEIGHT, BUTTON_HEIGHT);
+			btnPaste.setRect(textBoxWidth + 2*MARGIN, btnCopy.bottom()+MARGIN, BUTTON_HEIGHT, BUTTON_HEIGHT);
+		}
 
 		pos += inputHeight + MARGIN;
 

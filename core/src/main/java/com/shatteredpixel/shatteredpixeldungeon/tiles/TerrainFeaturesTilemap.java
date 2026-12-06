@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.tiles;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.levels.TideLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.LastShopLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap;
@@ -39,6 +40,12 @@ public class TerrainFeaturesTilemap extends DungeonTilemap {
 
 	private SparseArray<Plant> plants;
 	private SparseArray<Trap> traps;
+
+	//online coop client: the level object is replaced with every snapshot
+	public void setFeatures(SparseArray<Plant> plants, SparseArray<Trap> traps) {
+		this.plants = plants;
+		this.traps = traps;
+	}
 
 	public TerrainFeaturesTilemap(SparseArray<Plant> plants, SparseArray<Trap> traps) {
 		super(Assets.Environment.TERRAIN_FEATURES);
@@ -113,6 +120,8 @@ public class TerrainFeaturesTilemap extends DungeonTilemap {
 				return -1;
 			}
 		} else if (tile == Terrain.EMBERS) {
+			//the tide cistern uses this floor for its weed, no ashes on it
+			if (Dungeon.level instanceof TideLevel) return -1;
 			if (DungeonTileSheet.getVisualWithAlts(DungeonTileSheet.EMBERS, pos) == DungeonTileSheet.EMBERS_ALT){
 				return 208 + 1;
 			} else {

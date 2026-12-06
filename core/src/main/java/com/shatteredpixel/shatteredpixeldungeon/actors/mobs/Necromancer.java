@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -230,7 +232,7 @@ public class Necromancer extends Mob {
 				Char blocker = Actor.findChar(summoningPos);
 				if (blocker != null && blocker.alignment != alignment){
 					blocker.damage( Random.NormalIntRange(2, 10), new SummoningBlockDamage() );
-					if (blocker == Dungeon.hero && !blocker.isAlive()){
+					if (blocker instanceof Hero && !blocker.isAlive()){
 						Badges.validateDeathFromEnemyMagic();
 						Dungeon.fail(this);
 						GLog.n( Messages.capitalize(Messages.get(Char.class, "kill", name())) );
@@ -320,7 +322,7 @@ public class Necromancer extends Mob {
 					sprite.zap( summoningPos );
 
 					if (Dungeon.level.heroFOV[pos] || Dungeon.level.heroFOV[summoningPos]){
-						Dungeon.hero.interrupt();
+						Party.interruptAll();
 					}
 					
 					spend( firstSummon ? TICK : 2*TICK );
@@ -374,7 +376,7 @@ public class Necromancer extends Mob {
 								summoningPos = telePos;
 								sprite.zap(telePos);
 								if (Dungeon.level.heroFOV[pos] || Dungeon.level.heroFOV[summoningPos]) {
-									Dungeon.hero.interrupt();
+									Party.interruptAll();
 								}
 								spend(TICK); //2 ticks total, it can't be the first summon
 							}

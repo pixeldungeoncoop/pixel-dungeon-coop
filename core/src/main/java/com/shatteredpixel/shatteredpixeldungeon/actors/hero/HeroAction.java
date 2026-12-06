@@ -76,6 +76,16 @@ public class HeroAction {
 		}
 	}
 	
+	//coop: reviving a downed partner, takes several turns
+	public static class Revive extends HeroAction {
+		public Hero partner;
+		public int progress = 0;
+		public Revive( Hero partner ) {
+			this.partner = partner;
+			this.dst = partner.pos;
+		}
+	}
+
 	public static class Alchemy extends HeroAction {
 		public Alchemy( int pot ) {
 			this.dst = pot;

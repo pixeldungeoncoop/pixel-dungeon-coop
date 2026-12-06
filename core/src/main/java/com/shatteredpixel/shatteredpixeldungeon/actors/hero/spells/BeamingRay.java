@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -59,7 +60,7 @@ public class BeamingRay extends TargetedClericSpell {
 
 	@Override
 	public String desc() {
-		return Messages.get(this, "desc", 4*Dungeon.hero.pointsInTalent(Talent.BEAMING_RAY), 30 + 5*Dungeon.hero.pointsInTalent(Talent.BEAMING_RAY)) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Dungeon.hero));
+		return Messages.get(this, "desc", 4*Party.local().pointsInTalent(Talent.BEAMING_RAY), 30 + 5*Party.local().pointsInTalent(Talent.BEAMING_RAY)) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Party.local()));
 	}
 
 	@Override
@@ -83,11 +84,11 @@ public class BeamingRay extends TargetedClericSpell {
 		Char ally = PowerOfMany.getPoweredAlly();
 
 		if (ally == null){
-			ally = Stasis.getStasisAlly();
+			ally = Stasis.getStasisAlly(hero);
 			if (ally == null){
 				return;
 			}
-			ally.pos = Dungeon.hero.pos; //calculate distances using hero pos for stasis allies
+			ally.pos = hero.pos; //calculate distances using hero pos for stasis allies
 		}
 
 		int telePos = target;
@@ -140,7 +141,7 @@ public class BeamingRay extends TargetedClericSpell {
 			Sample.INSTANCE.play( Assets.Sounds.RAY );
 
 			if (ally.buff(LifeLink.class) != null){
-				Buff.prolong(Dungeon.hero, LifeLink.class, ally.buff(LifeLink.class).cooldown()).object = ally.id();
+				Buff.prolong(hero, LifeLink.class, ally.buff(LifeLink.class).cooldown()).object = ally.id();
 			}
 		} else {
 			hero.sprite.parent.add(

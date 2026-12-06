@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -73,7 +75,7 @@ public class Wandmaker extends NPC {
 
 	@Override
 	protected boolean act() {
-		if (Dungeon.hero.buff(AscensionChallenge.class) != null){
+		if (AscensionChallenge.partyCurse() != null){
 			die(null);
 			return true;
 		}
@@ -102,9 +104,10 @@ public class Wandmaker extends NPC {
 	
 	@Override
 	public boolean interact(Char c) {
-		sprite.turnTo( pos, Dungeon.hero.pos );
+		sprite.turnTo( pos, c.pos );
 
-		if (c != Dungeon.hero){
+		final Hero hero = c instanceof Hero ? (Hero) c : null;
+		if (hero == null){
 			return true;
 		}
 
@@ -114,13 +117,13 @@ public class Wandmaker extends NPC {
 			switch (Quest.type) {
 				case 1:
 				default:
-					item = Dungeon.hero.belongings.getItem(CorpseDust.class);
+					item = hero.belongings.getItem(CorpseDust.class);
 					break;
 				case 2:
-					item = Dungeon.hero.belongings.getItem(Embers.class);
+					item = hero.belongings.getItem(Embers.class);
 					break;
 				case 3:
-					item = Dungeon.hero.belongings.getItem(Rotberry.Seed.class);
+					item = hero.belongings.getItem(Rotberry.Seed.class);
 					break;
 			}
 
@@ -135,13 +138,13 @@ public class Wandmaker extends NPC {
 				String msg;
 				switch(Quest.type){
 					case 1: default:
-						msg = Messages.get(this, "reminder_dust", Messages.titleCase(Dungeon.hero.name()));
+						msg = Messages.get(this, "reminder_dust", Messages.titleCase(hero.name()));
 						break;
 					case 2:
-						msg = Messages.get(this, "reminder_ember", Messages.titleCase(Dungeon.hero.name()));
+						msg = Messages.get(this, "reminder_ember", Messages.titleCase(hero.name()));
 						break;
 					case 3:
-						msg = Messages.get(this, "reminder_berry", Messages.titleCase(Dungeon.hero.name()));
+						msg = Messages.get(this, "reminder_berry", Messages.titleCase(hero.name()));
 						break;
 				}
 				Game.runOnRenderThread(new Callback() {
@@ -156,7 +159,7 @@ public class Wandmaker extends NPC {
 
 			String msg1 = "";
 			String msg2 = "";
-			switch(Dungeon.hero.heroClass){
+			switch(hero.heroClass){
 				case WARRIOR:
 					msg1 += Messages.get(this, "intro_warrior");
 					break;
@@ -164,7 +167,7 @@ public class Wandmaker extends NPC {
 					msg1 += Messages.get(this, "intro_rogue");
 					break;
 				case MAGE:
-					msg1 += Messages.get(this, "intro_mage", Messages.titleCase(Dungeon.hero.name()));
+					msg1 += Messages.get(this, "intro_mage", Messages.titleCase(hero.name()));
 					break;
 				case HUNTRESS:
 					msg1 += Messages.get(this, "intro_huntress");
@@ -377,21 +380,28 @@ public class Wandmaker extends NPC {
 
 		//quest is active if:
 		public static boolean active(){
+			for (Hero h : Party.heroes){
+				if (activeFor(h)) return true;
+			}
+			return false;
+		}
+
+		private static boolean activeFor( Hero hero ){
 			//it is not completed
 			if (wand1 == null || wand2 == null
-					|| !(Dungeon.level instanceof RegularLevel) || Dungeon.hero == null){
+					|| !(Dungeon.level instanceof RegularLevel) || hero == null){
 				return false;
 			}
 
 			//and...
 			if (type == 1){
 				//hero is in the mass grave room
-				if (((RegularLevel) Dungeon.level).room(Dungeon.hero.pos) instanceof MassGraveRoom) {
+				if (((RegularLevel) Dungeon.level).room(hero.pos) instanceof MassGraveRoom) {
 					return true;
 				}
 
 				//or if they are corpse dust cursed
-				for (Buff b : Dungeon.hero.buffs()) {
+				for (Buff b : hero.buffs()) {
 					if (b instanceof CorpseDust.DustGhostSpawner) {
 						return true;
 					}
@@ -407,10 +417,10 @@ public class Wandmaker extends NPC {
 				}
 
 				//or hero is in the ritual room and all 4 candles are with them
-				if (((RegularLevel) Dungeon.level).room(Dungeon.hero.pos) instanceof RitualSiteRoom) {
+				if (((RegularLevel) Dungeon.level).room(hero.pos) instanceof RitualSiteRoom) {
 					int candles = 0;
-					if (Dungeon.hero.belongings.getItem(CeremonialCandle.class) != null){
-						candles += Dungeon.hero.belongings.getItem(CeremonialCandle.class).quantity();
+					if (hero.belongings.getItem(CeremonialCandle.class) != null){
+						candles += hero.belongings.getItem(CeremonialCandle.class).quantity();
 					}
 
 					if (candles >= 4){
@@ -436,7 +446,7 @@ public class Wandmaker extends NPC {
 				return false;
 			} else {
 				//hero is in the rot garden room and the rot heart is alive
-				if (((RegularLevel) Dungeon.level).room(Dungeon.hero.pos) instanceof RotGardenRoom) {
+				if (((RegularLevel) Dungeon.level).room(hero.pos) instanceof RotGardenRoom) {
 					for (Mob m : Dungeon.level.mobs) {
 						if (m instanceof RotHeart) {
 							return true;

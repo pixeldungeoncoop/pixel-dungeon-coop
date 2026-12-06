@@ -1,1 +1,1 @@
-A roguelike dungeon crawler RPG that's simple to get into but hard to master!
+Shattered Pixel Dungeon for two: an online co-op roguelike for two devices

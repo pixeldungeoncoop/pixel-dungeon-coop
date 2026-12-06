@@ -28,6 +28,7 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
@@ -39,6 +40,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndGameInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSaveSlot;
 import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
@@ -87,8 +89,13 @@ public class StartScene extends PixelScene {
 		add(title);
 		
 		ArrayList<GamesInProgress.Info> games = GamesInProgress.checkAll();
+		//coop fork, online only: the host continues coop runs here (new runs start from the host window),
+		//solo runs of older versions are kept but can't be continued
+		for (GamesInProgress.Info g : games.toArray(new GamesInProgress.Info[0])){
+			if (g.coopClass == null) games.remove(g);
+		}
 		
-		int slotCount = Math.min(GamesInProgress.MAX_SLOTS, games.size()+1);
+		int slotCount = games.size();
 		int slotGap = 10 - slotCount;
 		int slotsHeight = slotCount*SLOT_HEIGHT + (slotCount-1)* slotGap;
 		slotsHeight += 14;
@@ -112,14 +119,7 @@ public class StartScene extends PixelScene {
 			
 		}
 		
-		if (games.size() < GamesInProgress.MAX_SLOTS){
-			SaveSlotButton newGame = new SaveSlotButton();
-			newGame.set(GamesInProgress.firstEmpty());
-			newGame.setRect(slotLeft, yPos, SLOT_WIDTH, SLOT_HEIGHT);
-			yPos += SLOT_HEIGHT + slotGap;
-			align(newGame);
-			add(newGame);
-		}
+		//a new game is started from the hosting window, this list only continues runs
 		
 		GamesInProgress.curSlot = 0;
 
@@ -196,9 +196,13 @@ public class StartScene extends PixelScene {
 		}
 		
 		public void set( int slot ){
+			set( slot, false );
+		}
+
+		public void set( int slot, boolean forceNew ){
 			this.slot = slot;
 			GamesInProgress.Info info = GamesInProgress.check(slot);
-			newGame = info == null;
+			newGame = forceNew || info == null;
 			if (newGame){
 				name.text( Messages.get(StartScene.class, "new"));
 				
@@ -220,6 +224,13 @@ public class StartScene extends PixelScene {
 					name.text(Messages.titleCase(info.subClass.title()));
 				} else {
 					name.text(Messages.titleCase(info.heroClass.title()));
+				}
+				//coop: both classes are shown (3.9)
+				if (info.coopClass != null){
+					name.text(Messages.get(StartScene.class, "coop_slot"));
+				}
+				if (GamesInProgress.isAutoSlot(slot)){
+					name.text(Messages.get(StartScene.class, "auto_slot"));
 				}
 				
 				if (hero == null){
@@ -354,9 +365,11 @@ public class StartScene extends PixelScene {
 		@Override
 		protected void onClick() {
 			if (newGame) {
-				GamesInProgress.selectedClass = null;
-				GamesInProgress.curSlot = slot;
-				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+				WndSaveSlot.confirmNewGame(() -> {
+					GamesInProgress.selectedClass = null;
+					GamesInProgress.curSlot = slot;
+					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+				});
 			} else {
 				ShatteredPixelDungeon.scene().add( new WndGameInProgress(slot));
 			}

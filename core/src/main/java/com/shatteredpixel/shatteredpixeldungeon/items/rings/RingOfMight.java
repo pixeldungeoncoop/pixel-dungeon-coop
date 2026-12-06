@@ -72,10 +72,10 @@ public class RingOfMight extends Ring {
 					strengthBonus(soloBonus()),
 					Messages.decimalFormat("#.##", 100f * (HTMultiplier(soloBuffedBonus()) - 1f)));
 
-			if (isEquipped(Dungeon.hero) && soloBuffedBonus() != combinedBuffedBonus(Dungeon.hero)){
+			if (isEquipped(holder()) && soloBuffedBonus() != combinedBuffedBonus(holder())){
 				info += "\n\n" + Messages.get(this, "combined_stats",
-						strengthBonus(getBonus(Dungeon.hero, Might.class)),
-						Messages.decimalFormat("#.##", 100f * (HTMultiplier(combinedBuffedBonus(Dungeon.hero)) - 1f)));
+						strengthBonus(getBonus(holder(), Might.class)),
+						Messages.decimalFormat("#.##", 100f * (HTMultiplier(combinedBuffedBonus(holder())) - 1f)));
 			}
 			return info;
 		} else {

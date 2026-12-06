@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Game;
@@ -60,8 +62,8 @@ public class Lightning extends Group {
 	}
 	
 	public Lightning( List<Arc> arcs, Callback callback ) {
-		
 		super();
+		if (Net.isHost()) NetEvents.lightning( arcs );
 
 		this.arcs = arcs;
 		for (Arc arc : this.arcs)
@@ -109,7 +111,7 @@ public class Lightning extends Group {
 		private Image arc1, arc2;
 
 		//starting and ending x/y values
-		private PointF start, end;
+		public PointF start, end;
 
 		public Arc(int from, int to){
 			this( DungeonTilemap.tileCenterToWorld(from),

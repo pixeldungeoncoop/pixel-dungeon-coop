@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.SpiritForm;
@@ -48,19 +50,20 @@ public class Regeneration extends Buff {
 
 			//if other trinkets ever get buffs like this should probably make the buff attaching
 			// behaviour more like wands/rings/artifacts
-			if (ChaoticCenser.averageTurnsUntilGas() != -1){
-				Buff.affect(Dungeon.hero, ChaoticCenser.CenserGasTracker.class);
+			//coop: only the hero carrying the censer spews gas
+			if (ChaoticCenser.averageTurnsUntilGas() != -1 && ((Hero) target).belongings.getItem(ChaoticCenser.class) != null){
+				Buff.affect((Hero) target, ChaoticCenser.CenserGasTracker.class);
 			}
 
 			if (regenOn() && target.HP < regencap() && !((Hero)target).isStarving()) {
 				boolean chaliceCursed = false;
 				int chaliceLevel = -1;
 				if (target.buff(MagicImmune.class) == null) {
-					if (Dungeon.hero.buff(ChaliceOfBlood.chaliceRegen.class) != null) {
-						chaliceCursed = Dungeon.hero.buff(ChaliceOfBlood.chaliceRegen.class).isCursed();
-						chaliceLevel = Dungeon.hero.buff(ChaliceOfBlood.chaliceRegen.class).itemLevel();
-					} else if (Dungeon.hero.buff(SpiritForm.SpiritFormBuff.class) != null
-							&& Dungeon.hero.buff(SpiritForm.SpiritFormBuff.class).artifact() instanceof ChaliceOfBlood) {
+					if (target.buff(ChaliceOfBlood.chaliceRegen.class) != null) {
+						chaliceCursed = target.buff(ChaliceOfBlood.chaliceRegen.class).isCursed();
+						chaliceLevel = target.buff(ChaliceOfBlood.chaliceRegen.class).itemLevel();
+					} else if (target.buff(SpiritForm.SpiritFormBuff.class) != null
+							&& target.buff(SpiritForm.SpiritFormBuff.class).artifact() instanceof ChaliceOfBlood) {
 						chaliceLevel = SpiritForm.artifactLevel();
 					}
 				}
@@ -88,6 +91,7 @@ public class Regeneration extends Buff {
 
 				if (partialRegen >= 1) {
 					target.HP += (int)partialRegen;
+					BalanceLog.regenerated( target, (int)partialRegen );
 					partialRegen -= (int)partialRegen;
 					if (target.HP >= regencap()) {
 						target.HP = regencap();
@@ -97,6 +101,11 @@ public class Regeneration extends Buff {
 
 			}
 
+			spend( TICK );
+			
+		//coop: a downed hero gets up again, regeneration only pauses meanwhile
+		} else if (target instanceof Hero && ((Hero) target).isDowned()) {
+			
 			spend( TICK );
 			
 		} else {
@@ -113,9 +122,11 @@ public class Regeneration extends Buff {
 	}
 
 	public static boolean regenOn(){
-		LockedFloor lock = Dungeon.hero.buff(LockedFloor.class);
-		if (lock != null && !lock.regenOn()){
-			return false;
+		for (Hero h : Party.heroes) {
+			LockedFloor lock = h.buff(LockedFloor.class);
+			if (lock != null && !lock.regenOn()) {
+				return false;
+			}
 		}
 		return true;
 	}

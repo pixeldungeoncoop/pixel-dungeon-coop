@@ -40,6 +40,7 @@ public class Assets {
 		public static final String OCCLUSION_SHADOWS    = "environment/occlusion_shadows.png";
 
 		public static final String TILES_SEWERS = "environment/tiles_sewers.png";
+		public static final String TILES_CISTERN = "environment/tiles_cistern.png";
 		public static final String TILES_PRISON = "environment/tiles_prison.png";
 		public static final String TILES_CAVES  = "environment/tiles_caves.png";
 		public static final String TILES_CITY   = "environment/tiles_city.png";
@@ -49,6 +50,8 @@ public class Assets {
 		public static final String TILES_CAVES_GNOLL    = "environment/tiles_caves_gnoll.png";
 
 		public static final String WATER_SEWERS = "environment/water0.png";
+		public static final String WATER_CISTERN = "environment/water_cistern.png";
+		public static final String TIDE_BLEND = "environment/tide_blend.png";
 		public static final String WATER_PRISON = "environment/water1.png";
 		public static final String WATER_CAVES  = "environment/water2.png";
 		public static final String WATER_CITY   = "environment/water3.png";
@@ -115,6 +118,7 @@ public class Assets {
 		public static final String SCENES   = "messages/scenes/scenes";
 		public static final String UI       = "messages/ui/ui";
 		public static final String WINDOWS  = "messages/windows/windows";
+		public static final String COOP    = "messages/coop/coop";
 	}
 
 	public static class Music {
@@ -290,6 +294,10 @@ public class Assets {
 		public static final String EYE      = "sprites/eye.png";
 		public static final String GNOLL    = "sprites/gnoll.png";
 		public static final String CRAB     = "sprites/crab.png";
+		public static final String TIDE_CRAB     = "sprites/tide_crab.png";
+		public static final String BELL_JELLY    = "sprites/bell_jelly.png";
+		public static final String PEARL_CLAM    = "sprites/pearl_clam.png";
+		public static final String SILT_SHEPHERD = "sprites/silt_shepherd.png";
 		public static final String GOO      = "sprites/goo.png";
 		public static final String SWARM    = "sprites/swarm.png";
 		public static final String SKELETON = "sprites/skeleton.png";

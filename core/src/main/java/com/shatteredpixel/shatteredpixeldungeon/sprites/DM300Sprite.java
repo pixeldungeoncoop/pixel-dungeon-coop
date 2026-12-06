@@ -141,6 +141,8 @@ public class DM300Sprite extends MobSprite {
 	public void link(Char ch) {
 		super.link(ch);
 
+		//coop: an online client links its sprites again with every state of the host, the old one has to go
+		if (superchargeSparks != null) superchargeSparks.killAndErase();
 		superchargeSparks = emitter();
 		superchargeSparks.autoKill = false;
 		superchargeSparks.pour(SparkParticle.STATIC, 0.05f);

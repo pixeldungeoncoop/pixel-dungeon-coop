@@ -118,12 +118,13 @@ public class WelcomeScene extends PixelScene {
 
 		align(title);
 
+		//coop fork: the torches flank the COOP line of the logo
 		if (landscape()){
-			placeTorch(title.x + 30, title.y + 35);
-			placeTorch(title.x + title.width - 30, title.y + 35);
+			placeTorch(title.x + 52, title.y + 64);
+			placeTorch(title.x + title.width - 52, title.y + 64);
 		} else {
-			placeTorch(title.x + 16, title.y + 70);
-			placeTorch(title.x + title.width - 16, title.y + 70);
+			placeTorch(title.x + 12, title.y + 94);
+			placeTorch(title.x + title.width - 12, title.y + 94);
 		}
 
 		Image signs = new Image(BannerSprites.get( landscape() ? BannerSprites.Type.TITLE_GLOW_LAND : BannerSprites.Type.TITLE_GLOW_PORT)){
@@ -156,14 +157,10 @@ public class WelcomeScene extends PixelScene {
 					}
 
 					SPDSettings.version(ShatteredPixelDungeon.versionCode);
-					GamesInProgress.selectedClass = null;
-					GamesInProgress.curSlot = GamesInProgress.firstEmpty();
-					if (GamesInProgress.curSlot == -1 || Rankings.INSTANCE.totalNumber > 0){
-						SPDSettings.intro(false);
-						ShatteredPixelDungeon.switchScene(TitleScene.class);
-					} else {
-						ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
-					}
+					//coop fork: no solo tutorial run as warrior, the first start goes to the main menu.
+					//The adventurer's guide still lies on floor 1 as long as its first page is unread.
+					SPDSettings.intro(false);
+					ShatteredPixelDungeon.switchScene(TitleScene.class);
 				} else {
 					updateVersion(previousVersion);
 					ShatteredPixelDungeon.switchScene(TitleScene.class);

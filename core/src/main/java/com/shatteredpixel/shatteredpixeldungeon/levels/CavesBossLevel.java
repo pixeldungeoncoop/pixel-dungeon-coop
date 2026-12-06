@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Bones;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -282,7 +284,8 @@ public class CavesBossLevel extends Level {
 	public void occupyCell(Char ch) {
 		//seal the level when the hero moves near to a pylon, the level isn't already sealed, and the gate hasn't been destroyed
 		int gatePos = pointToCell(new Point(gate.left, gate.top));
-		if (ch == Dungeon.hero && !locked && solid[gatePos]){
+		//coop: the fight only starts while no hero is downed, the level starts inside the arena (E29)
+		if (ch instanceof Hero && !Party.anyDowned() && !locked && solid[gatePos]){
 			for (int pos : pylonPositions){
 				if (Dungeon.level.distance(ch.pos, pos) <= 3){
 					seal();
@@ -390,13 +393,17 @@ public class CavesBossLevel extends Level {
 		if (pylons.size() == 1){
 			pylons.get(0).activate();
 		} else if (!pylons.isEmpty()) {
-			Pylon closest = null;
-			for (Pylon p : pylons){
-				if (closest == null || trueDistance(p.pos, Dungeon.hero.pos) < trueDistance(closest.pos, Dungeon.hero.pos)){
-					closest = p;
+			//coop: the activated pylon is never the one closest to any hero, if possible
+			for (Hero h : Party.heroes) {
+				if (pylons.size() <= 1) break;
+				Pylon closest = null;
+				for (Pylon p : pylons) {
+					if (closest == null || trueDistance(p.pos, h.pos) < trueDistance(closest.pos, h.pos)) {
+						closest = p;
+					}
 				}
+				pylons.remove(closest);
 			}
-			pylons.remove(closest);
 			Random.element(pylons).activate();
 		}
 
@@ -914,7 +921,7 @@ public class CavesBossLevel extends Level {
 							ch.damage( Random.NormalIntRange(6, 12), new Electricity());
 							ch.sprite.flash();
 
-							if (ch == Dungeon.hero){
+							if (ch instanceof Hero){
 								if (energySourceSprite != null && energySourceSprite instanceof PylonSprite){
 									//took damage while DM-300 was supercharged
 									Statistics.qualifiedForBossChallengeBadge = false;

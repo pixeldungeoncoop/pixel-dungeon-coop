@@ -21,10 +21,12 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -140,7 +142,8 @@ public class BuffIndicator extends Component {
 	public static final int SIZE_SMALL  = 7;
 	public static final int SIZE_LARGE  = 16;
 	
-	private static BuffIndicator heroInstance;
+	//indicators showing the buffs of heroes (the controlled hero and partners in coop)
+	private static final ArrayList<BuffIndicator> heroInstances = new ArrayList<>();
 	private static BuffIndicator bossInstance;
 	
 	private LinkedHashMap<Buff, BuffButton> buffButtons = new LinkedHashMap<>();
@@ -159,18 +162,28 @@ public class BuffIndicator extends Component {
 		
 		this.ch = ch;
 		this.large = large;
-		if (ch == Dungeon.hero) {
-			heroInstance = this;
+		if (ch instanceof Hero) {
+			heroInstances.add(this);
 		}
+	}
+
+	//changes which character's buffs are shown, e.g. when the controlled hero changes
+	public synchronized void setTarget( Char ch ){
+		if (this.ch != ch) {
+			this.ch = ch;
+			needsRefresh = true;
+		}
+	}
+
+	public Char target(){
+		return ch;
 	}
 	
 	@Override
 	public void destroy() {
 		super.destroy();
 		
-		if (this == heroInstance) {
-			heroInstance = null;
-		}
+		heroInstances.remove(this);
 	}
 
 	@Override
@@ -303,7 +316,7 @@ public class BuffIndicator extends Component {
 			}
 		}
 
-		if (this == heroInstance && buffButtons.size() >= 10){
+		if (heroInstances.contains(this) && buffButtons.size() >= 10){
 			Badges.validateManyBuffs();
 		}
 	}
@@ -404,8 +417,8 @@ public class BuffIndicator extends Component {
 	}
 	
 	public static void refreshHero() {
-		if (heroInstance != null) {
-			heroInstance.needsRefresh = true;
+		for (BuffIndicator b : heroInstances.toArray(new BuffIndicator[0])) {
+			b.needsRefresh = true;
 		}
 	}
 

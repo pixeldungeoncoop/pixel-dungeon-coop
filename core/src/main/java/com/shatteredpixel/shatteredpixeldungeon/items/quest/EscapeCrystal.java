@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.quest;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -81,18 +84,22 @@ public class EscapeCrystal extends Item {
 
 		if (action.equals( AC_USE )) {
 
+			if (Dungeon.level instanceof VaultLevel && !CoopRules.canChangeFloorVoluntarily(hero)){
+				return;
+			}
+
 			if (Dungeon.level instanceof VaultLevel){
 
 				//pre-v4.0.0 saves still in the vault tester area
 				if (Imp.Quest.isOld()){
-					leaveVault(null, 0);
+					leaveVault(null, hero, 0);
 					return;
 				}
 
 				int score = 0;
 
-				//firstly, score is always a full 4k if the hero has the statue
-				if (hero.belongings.getItem(ImpStatue.class) != null){
+				//firstly, score is always a full 4k if a hero has the statue
+				if (Party.anyHero(h -> h.belongings.getItem(ImpStatue.class) != null)){
 					score = 4000;
 				} else {
 					//otherwise there is partial score, to a max of 3k:
@@ -111,10 +118,13 @@ public class EscapeCrystal extends Item {
 					if (doorOpened){
 						score += 1250; //1000 for tokens, 250 for door
 					} else {
-						Item tokens = hero.belongings.getItem(DwarfToken.class);
-						if (tokens != null){
-							score += Math.min(1000, 100*tokens.quantity());
+						//coop: the tokens of all heroes count
+						int tokenCount = 0;
+						for (Hero h : Party.heroes) {
+							Item tokens = h.belongings.getItem(DwarfToken.class);
+							if (tokens != null) tokenCount += tokens.quantity();
 						}
+						score += Math.min(1000, 100*tokenCount);
 					}
 
 					//up to 750 for damaging/killing the boss elemental
@@ -170,7 +180,7 @@ public class EscapeCrystal extends Item {
 						protected void onSelect(int index) {
 							if (index == 0) {
 								if (finalScore >= 250) {
-									GameScene.selectItem(new WndBag.ItemSelector(){
+									WndBag.ItemSelector rewardSelector = new WndBag.ItemSelector(){
 
 										@Override
 										public String textPrompt() {
@@ -223,6 +233,8 @@ public class EscapeCrystal extends Item {
 												}
 
 												Item finalItem = item;
+												//the hero who carried the item keeps it (E47)
+												Hero rewardOwner = Party.ownerOf(item) != null ? Party.ownerOf(item) : hero;
 												GameScene.show(new WndOptions(
 														new ItemSprite(finalItem),
 														Messages.titleCase(finalItem.title()),
@@ -232,7 +244,7 @@ public class EscapeCrystal extends Item {
 													@Override
 													protected void onSelect(int index) {
 														if (index == 0){
-															leaveVault(finalItem, finalScore);
+															leaveVault(finalItem, rewardOwner, finalScore);
 														}
 														super.onSelect(index);
 													}
@@ -240,9 +252,25 @@ public class EscapeCrystal extends Item {
 
 											}
 										}
-									});
+									};
+									//coop: the reward can be chosen from the vault finds of every hero (E47)
+									if (Party.isCoop()){
+										String[] names = new String[Party.size()];
+										for (int i = 0; i < Party.size(); i++) names[i] = CoopUI.name(Party.get(i));
+										GameScene.show(new WndOptions(new ImpSprite(),
+												Messages.titleCase(Messages.get(Imp.class, "name")),
+												Messages.get(EscapeCrystal.class, "coop_choose_hero"),
+												names){
+											@Override
+											protected void onSelect(int index) {
+												GameScene.show(new WndBag(Party.get(index).belongings.backpack, rewardSelector));
+											}
+										});
+									} else {
+										GameScene.selectItem(rewardSelector);
+									}
 								} else {
-									leaveVault(null, finalScore);
+									leaveVault(null, hero, finalScore);
 								}
 							}
 						}
@@ -265,11 +293,14 @@ public class EscapeCrystal extends Item {
 
 	}
 
-	private void leaveVault( Item preserve, int score ){
+	private void leaveVault( Item preserve, Hero preserveOwner, int score ){
 		Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 
-		Dungeon.hero.live(); //clears all non-persist buffs, resets hunger/regen
-		Dungeon.hero.HP = Dungeon.hero.HT; //full heal
+		Hero user = Party.acting();
+		for (Hero h : Party.heroes) {
+			h.live(); //clears all non-persist buffs, resets hunger/regen
+			h.HP = h.HT; //full heal
+		}
 
 		//logic for removing Warrior's Seal or Mage's staff
 		if (preserve instanceof Armor && ((Armor) preserve).checkSeal() != null){
@@ -287,14 +318,19 @@ public class EscapeCrystal extends Item {
 			preserve = w;
 		}
 
-		restoreHeroBelongings(Dungeon.hero, preserve);
-		Dungeon.hero.updateHT(false);
-		detachAll(Dungeon.hero.belongings.backpack);
+		Hero crystalHolder = holder();
+		restorePartyBelongings(preserve, preserveOwner);
+		for (Hero h : Party.heroes) {
+			h.updateHT(false);
+		}
+		detachAll(crystalHolder.belongings.backpack);
 		if (!Imp.Quest.isOld()) Imp.Quest.complete(score);
 
 		Level.beforeTransition();
+		//the partner is taken along (E45)
+		Party.transitionLeader = user;
 		InterlevelScene.curTransition = new LevelTransition(Dungeon.level,
-				Dungeon.hero.pos,
+				user.pos,
 				LevelTransition.Type.BRANCH_ENTRANCE,
 				Dungeon.depth,
 				0,
@@ -308,45 +344,74 @@ public class EscapeCrystal extends Item {
 	public static String GOLD       = "gold";
 	public static String ENERGY     = "energy";
 
+	//coop: the inventories of all heroes are stored individually, gold and energy once (E47)
+	private static String heroKey( String key, int heroIndex ){
+		return heroIndex == 0 ? key : key + "_" + heroIndex;
+	}
+
 	public void storeHeroBelongings( Hero hero ){
+		storePartyBelongings();
+	}
+
+	public void storePartyBelongings(){
 		storedItems = new Bundle();
 
-		Bundle belongings = new Bundle();
-		hero.belongings.storeInBundle(belongings);
-		storedItems.put(BELONGINGS, belongings);
+		for (int i = 0; i < Party.size(); i++) {
+			Hero hero = Party.get(i);
 
-		Bundle quickslots = new Bundle();
-		Dungeon.quickslot.storePlaceholders(quickslots);
-		storedItems.put(QUICKSLOTS, quickslots);
+			Bundle belongings = new Bundle();
+			hero.belongings.storeInBundle(belongings);
+			storedItems.put(heroKey(BELONGINGS, i), belongings);
+
+			Bundle quickslots = new Bundle();
+			hero.quickslot.storePlaceholders(quickslots);
+			storedItems.put(heroKey(QUICKSLOTS, i), quickslots);
+
+			hero.quickslot.reset();
+			hero.belongings.clear();
+		}
 
 		storedItems.put(GOLD, Dungeon.gold);
 		storedItems.put(ENERGY, Dungeon.energy);
 
-		Dungeon.quickslot.reset();
 		updateQuickslot();
 		Dungeon.gold = Dungeon.energy = 0;
-		hero.belongings.clear();
 	}
 
 	public void restoreHeroBelongings( Hero hero, Item preserve ){
+		restorePartyBelongings(preserve, hero);
+	}
+
+	/**
+	 * Gives every hero their stored inventory back.
+	 * @param preserve the vault item one hero may keep (E15, E47)
+	 * @param preserveOwner the hero who carried that item, they keep it
+	 */
+	public void restorePartyBelongings( Item preserve, Hero preserveOwner ){
 		//we detach the item being preserved first, to cancel any equip-based buffs (e.g. wand charging)
-		if (preserve != null) {
-			preserve.detachAll(hero.belongings.backpack);
+		if (preserve != null && preserveOwner != null) {
+			preserve.detachAll(preserveOwner.belongings.backpack);
 		}
 
-		hero.belongings.clear();
+		for (int i = 0; i < Party.size(); i++) {
+			Hero hero = Party.get(i);
+			if (!storedItems.contains(heroKey(BELONGINGS, i))) continue;
 
-		Dungeon.quickslot.reset();
-		Dungeon.quickslot.restorePlaceholders(storedItems.getBundle(QUICKSLOTS));
+			hero.belongings.clear();
+
+			hero.quickslot.reset();
+			hero.quickslot.restorePlaceholders(storedItems.getBundle(heroKey(QUICKSLOTS, i)));
+
+			hero.belongings.restoreFromBundle(storedItems.getBundle(heroKey(BELONGINGS, i)));
+		}
 		updateQuickslot();
-
-		Dungeon.hero.belongings.restoreFromBundle(storedItems.getBundle(BELONGINGS));
 
 		Dungeon.gold = storedItems.getInt(GOLD);
 		Dungeon.energy = storedItems.getInt(ENERGY);
 
 		if (preserve != null){
-			if (!preserve.collect()) {
+			Hero receiver = preserveOwner != null ? preserveOwner : Party.first();
+			if (!preserve.collect(receiver.belongings.backpack)) {
 				//if hero's inventory is full, the Imp drops the reward
 				Imp.Quest.reward = preserve;
 			}

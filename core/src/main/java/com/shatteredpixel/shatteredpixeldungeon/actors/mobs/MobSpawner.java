@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
@@ -42,7 +43,7 @@ public class MobSpawner extends Actor {
 		if (Dungeon.level.mobCount() < Dungeon.level.mobLimit()) {
 
 			//must spawn a mob in at least a 12 tile path away, no spawn during duelist challenge either
-			if (Dungeon.hero.buff(Challenge.DuelParticipant.class) == null && Dungeon.level.spawnMob(12)){
+			if (!Party.anyHero(h -> h.buff(Challenge.DuelParticipant.class) != null) && Dungeon.level.spawnMob(12)){
 				spend(Dungeon.level.respawnCooldown());
 			} else {
 				//try again in 1 turn

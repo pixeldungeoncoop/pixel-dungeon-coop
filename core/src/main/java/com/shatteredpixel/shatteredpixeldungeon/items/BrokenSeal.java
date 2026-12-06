@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
@@ -69,13 +70,21 @@ public class BrokenSeal extends Item {
 
 	private Armor.Glyph glyph;
 
+	//coop: the hero whose armor carries this seal, or who carries it
+	public Hero sealOwner(){
+		for (Hero h : Party.heroes){
+			if (h.belongings.armor() != null && h.belongings.armor().checkSeal() == this) return h;
+		}
+		return holder();
+	}
+
 	public boolean canTransferGlyph(){
 		if (glyph == null){
 			return false;
 		}
-		if (Dungeon.hero.pointsInTalent(Talent.RUNIC_TRANSFERENCE) == 2){
+		if (sealOwner().pointsInTalent(Talent.RUNIC_TRANSFERENCE) == 2){
 			return true;
-		} else if (Dungeon.hero.pointsInTalent(Talent.RUNIC_TRANSFERENCE) == 1
+		} else if (sealOwner().pointsInTalent(Talent.RUNIC_TRANSFERENCE) == 1
 			&& (Arrays.asList(Armor.Glyph.common).contains(glyph.getClass())
 				|| Arrays.asList(Armor.Glyph.uncommon).contains(glyph.getClass()))){
 			return true;
@@ -94,7 +103,7 @@ public class BrokenSeal extends Item {
 
 	public int maxShield( int armTier, int armLvl ){
 		// 5-15, based on equip tier and iron will
-		return 3 + 2*armTier + Dungeon.hero.pointsInTalent(Talent.IRON_WILL);
+		return 3 + 2*armTier + sealOwner().pointsInTalent(Talent.IRON_WILL);
 	}
 
 	@Override
@@ -145,7 +154,7 @@ public class BrokenSeal extends Item {
 						if (index == -1) return;
 
 						if (outgoing == BrokenSeal.this) {
-							detach(Dungeon.hero.belongings.backpack);
+							detach(curUser.belongings.backpack);
 						} else if (outgoing instanceof Armor){
 							((Armor) outgoing).detachSeal();
 						}
@@ -154,7 +163,7 @@ public class BrokenSeal extends Item {
 						//if index is 1, then the glyph transfer happens in affixSeal
 
 						GLog.p(Messages.get(BrokenSeal.class, "affix"));
-						Dungeon.hero.sprite.operate(Dungeon.hero.pos);
+						curUser.sprite.operate(curUser.pos);
 						Sample.INSTANCE.play(Assets.Sounds.UNLOCK);
 						armor.affixSeal(BrokenSeal.this);
 					}
@@ -162,22 +171,22 @@ public class BrokenSeal extends Item {
 					@Override
 					public void hide() {
 						super.hide();
-						Dungeon.hero.next();
+						curUser.next();
 					}
 				});
 
 			} else {
 				if (outgoing == this) {
-					detach(Dungeon.hero.belongings.backpack);
+					detach(curUser.belongings.backpack);
 				} else if (outgoing instanceof Armor){
 					((Armor) outgoing).detachSeal();
 				}
 
 				GLog.p(Messages.get(BrokenSeal.class, "affix"));
-				Dungeon.hero.sprite.operate(Dungeon.hero.pos);
+				curUser.sprite.operate(curUser.pos);
 				Sample.INSTANCE.play(Assets.Sounds.UNLOCK);
 				armor.affixSeal(this);
-				Dungeon.hero.next();
+				curUser.next();
 			}
 		}
 	}
@@ -321,7 +330,7 @@ public class BrokenSeal extends Item {
 			}
 
 			if (shielding() > 0){
-				if (Dungeon.hero.visibleEnemies() == 0 && Dungeon.hero.buff(Combo.class) == null){
+				if (((Hero) target).visibleEnemies() == 0 && target.buff(Combo.class) == null){
 					turnsSinceEnemies += HoldFast.buffDecayFactor(target);
 					if (turnsSinceEnemies >= 5){
 						if (cooldown > 0) {

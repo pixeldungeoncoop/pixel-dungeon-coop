@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import java.util.ArrayList;
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -53,6 +56,9 @@ import com.watabou.utils.GameMath;
 import com.watabou.utils.RectF;
 
 public class RankingsScene extends PixelScene {
+
+	//true while the coop rankings are shown
+	public static boolean showCoop = false;
 	
 	private static final float ROW_HEIGHT_MAX	= 20;
 	private static final float ROW_HEIGHT_MIN	= 12;
@@ -85,7 +91,7 @@ public class RankingsScene extends PixelScene {
 
 		Rankings.INSTANCE.load();
 
-		IconTitle title = new IconTitle( Icons.RANKINGS.get(), Messages.get(this, "title"));
+		IconTitle title = new IconTitle( Icons.RANKINGS.get(), Messages.get(this, showCoop ? "coop_title" : "title"));
 		title.setSize(200, 0);
 		title.setPos(
 				insets.left + (w - title.reqWidth()) / 2f,
@@ -94,18 +100,22 @@ public class RankingsScene extends PixelScene {
 		align(title);
 		add(title);
 		
-		if (Rankings.INSTANCE.records.size() > 0) {
+		//coop runs are shown in their own table (E43)
+		ArrayList<Rankings.Record> shownRecords = showCoop ? Rankings.INSTANCE.coopRecords : Rankings.INSTANCE.records;
+		int shownLast = showCoop ? Rankings.INSTANCE.coopLastRecord : Rankings.INSTANCE.lastRecord;
+
+		if (shownRecords.size() > 0) {
 
 			//attempts to give each record as much space as possible, ideally as much space as portrait mode
-			float rowHeight = GameMath.gate(ROW_HEIGHT_MIN, (h - 26)/Rankings.INSTANCE.records.size(), ROW_HEIGHT_MAX);
+			float rowHeight = GameMath.gate(ROW_HEIGHT_MIN, (h - 26)/shownRecords.size(), ROW_HEIGHT_MAX);
 
 			float left = (w - Math.min( MAX_ROW_WIDTH, w )) / 2 + GAP;
-			float top = (h - rowHeight  * Rankings.INSTANCE.records.size()) / 2;
+			float top = (h - rowHeight  * shownRecords.size()) / 2;
 			
 			int pos = 0;
 			
-			for (Rankings.Record rec : Rankings.INSTANCE.records) {
-				Record row = new Record( pos, pos == Rankings.INSTANCE.lastRecord, rec );
+			for (Rankings.Record rec : shownRecords) {
+				Record row = new Record( pos, pos == shownLast, rec );
 				float offset = 0;
 				if (rowHeight <= 14){
 					offset = (pos % 2 == 1) ? 5 : -5;
@@ -116,7 +126,7 @@ public class RankingsScene extends PixelScene {
 				pos++;
 			}
 			
-			if (Rankings.INSTANCE.totalNumber >= Rankings.TABLE_SIZE) {
+			if (!showCoop && Rankings.INSTANCE.totalNumber >= Rankings.TABLE_SIZE) {
 				
 				RenderedTextBlock label = PixelScene.renderTextBlock( 8 );
 				label.hardlight( 0xCCCCCC );
@@ -150,6 +160,19 @@ public class RankingsScene extends PixelScene {
 		add( btnExit );
 
 		float left = insets.left + (PixelScene.landscape() && !DeviceCompat.isDesktop() ? 10 : 0);
+
+		//switches between solo and coop rankings
+		if (!Rankings.INSTANCE.coopRecords.isEmpty() || showCoop) {
+			StyledButton btnCoop = new StyledButton(Chrome.Type.GREY_BUTTON_TR, Messages.get(this, showCoop ? "show_solo" : "show_coop"), 6) {
+				@Override
+				protected void onClick() {
+					showCoop = !showCoop;
+					ShatteredPixelDungeon.switchNoFade(RankingsScene.class);
+				}
+			};
+			btnCoop.setRect(Camera.main.width - insets.right - btnExit.width() - 42, insets.top + 2, 40, 16);
+			add(btnCoop);
+		}
 
 		if (Rankings.INSTANCE.latestDaily != null) {
 			IconButton btnDailies = new IconButton(Icons.CALENDAR.get()) {
@@ -229,7 +252,11 @@ public class RankingsScene extends PixelScene {
 				position.text(" ");
 			position.measure();
 			
-			desc.text( Messages.titleCase(rec.desc()) );
+			if (rec.isCoop()){
+				desc.text( Messages.titleCase(rec.desc()) + "\n" + Messages.get(RankingsScene.class, "coop_partner", rec.coopClass.title(), rec.coopLevel) );
+			} else {
+				desc.text( Messages.titleCase(rec.desc()) );
+			}
 
 			int odd = pos % 2;
 			

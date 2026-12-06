@@ -1,0 +1,40 @@
+# Draft for https://gitlab.com/fdroid/fdroiddata, file metadata/com.ceddie.pixeldungeoncoop.yml
+# Check it with: fdroid lint com.ceddie.pixeldungeoncoop && fdroid rewritemeta com.ceddie.pixeldungeoncoop
+Categories:
+  - Role-Playing Game
+License: GPL-3.0-or-later
+AuthorName: ceddie
+WebSite: https://pixeldungeoncoop.github.io
+SourceCode: https://github.com/pixeldungeoncoop/pixel-dungeon-coop
+IssueTracker: https://github.com/pixeldungeoncoop/pixel-dungeon-coop/issues
+
+AutoName: Pixel Dungeon COOP
+
+RepoType: git
+Repo: https://github.com/pixeldungeoncoop/pixel-dungeon-coop.git
+
+Builds:
+  - versionName: 0.1.0-spd4.0.3
+    versionCode: 932
+    commit: coop-v0.1.0
+    subdir: android
+    gradle:
+      - yes
+    rm:
+      - desktop
+      - ios
+    prebuild: sed -i -e '/ios/d' -e '/desktop/d' ../settings.gradle
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Online co-op can be relayed through public third-party MQTT brokers (HiveMQ, EMQX, Mosquitto, changeable
+      in the game), and uses public STUN and DNS-over-HTTPS servers (Google, Cloudflare) to find a connection.
+    de: Online-Koop kann über öffentliche MQTT-Broker Dritter laufen (HiveMQ, EMQX, Mosquitto, im Spiel änderbar)
+      und nutzt öffentliche STUN- und DNS-über-HTTPS-Server (Google, Cloudflare) für den Verbindungsaufbau.
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^coop-v
+# android/build.gradle only names variables, the values are in the root build.gradle
+UpdateCheckData: build.gradle|appVersionCode\s*=\s*(\d+)|.|appVersionName\s*=\s*'([^']+)'
+CurrentVersion: 0.1.0-spd4.0.3
+CurrentVersionCode: 932

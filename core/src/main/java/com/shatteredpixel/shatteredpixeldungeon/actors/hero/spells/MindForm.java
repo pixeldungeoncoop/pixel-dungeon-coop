@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -55,7 +56,7 @@ public class MindForm extends ClericSpell {
 
 	@Override
 	public String desc() {
-		return Messages.get(this, "desc", itemLevel()) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Dungeon.hero));
+		return Messages.get(this, "desc", itemLevel()) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Party.local()));
 	}
 
 	@Override
@@ -69,7 +70,7 @@ public class MindForm extends ClericSpell {
 	}
 
 	public static int effectLevel(){
-		return 2 + Dungeon.hero.pointsInTalent(Talent.MIND_FORM);
+		return 2 + Party.acting().pointsInTalent(Talent.MIND_FORM);
 	}
 
 	@Override
@@ -80,7 +81,7 @@ public class MindForm extends ClericSpell {
 	}
 
 	public static int itemLevel(){
-		return 2 + Dungeon.hero.pointsInTalent(Talent.MIND_FORM);
+		return 2 + Party.acting().pointsInTalent(Talent.MIND_FORM);
 	}
 
 	public static class targetSelector extends CellSelector.Listener {
@@ -119,17 +120,17 @@ public class MindForm extends ClericSpell {
 			}
 			if (wand() != null){
 				Wand wand = wand();
-				if (wand.tryToZap(Dungeon.hero, target)) {
+				if (wand.tryToZap(Party.acting(), target)) {
 
-					final Ballistica shot = new Ballistica( Dungeon.hero.pos, target, wand.collisionProperties(target));
+					final Ballistica shot = new Ballistica( Party.acting().pos, target, wand.collisionProperties(target));
 					int cell = shot.collisionPos;
 
-					if (target == Dungeon.hero.pos || cell == Dungeon.hero.pos) {
+					if (target == Party.acting().pos || cell == Party.acting().pos) {
 						GLog.i( Messages.get(Wand.class, "self_target") );
 						return;
 					}
 
-					Dungeon.hero.sprite.zap(cell);
+					Party.acting().sprite.zap(cell);
 
 					//attempts to target the cell aimed at if something is there, otherwise targets the collision pos.
 					if (Actor.findChar(target) != null)
@@ -143,23 +144,23 @@ public class MindForm extends ClericSpell {
 							if (Random.Float() < WondrousResin.extraCurseEffectChance()){
 								WondrousResin.forcePositive = true;
 								CursedWand.cursedZap(wand,
-										Dungeon.hero,
-										new Ballistica(Dungeon.hero.pos, cell, Ballistica.MAGIC_BOLT), new Callback() {
+										Party.acting(),
+										new Ballistica(Party.acting().pos, cell, Ballistica.MAGIC_BOLT), new Callback() {
 											@Override
 											public void call() {
 												WondrousResin.forcePositive = false;
 											}
 										});
 							}
-							((ClassArmor)Dungeon.hero.belongings.armor()).charge -= Trinity.trinityChargeUsePerEffect(wand.getClass());
+							((ClassArmor)Party.acting().belongings.armor()).charge -= Trinity.trinityChargeUsePerEffect(wand.getClass());
 							wand.wandUsed();
 						}
 					});
 				}
 			} else if (thrown() != null){
 				MissileWeapon thrown = thrown();
-				thrown.cast(Dungeon.hero, target);
-				((ClassArmor)Dungeon.hero.belongings.armor()).charge -= Trinity.trinityChargeUsePerEffect(thrown.getClass());
+				thrown.cast(Party.acting(), target);
+				((ClassArmor)Party.acting().belongings.armor()).charge -= Trinity.trinityChargeUsePerEffect(thrown.getClass());
 			}
 		}
 

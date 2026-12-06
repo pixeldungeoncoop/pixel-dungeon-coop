@@ -23,6 +23,9 @@ package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
@@ -64,6 +67,20 @@ public class AboutScene extends PixelScene {
 		Component content = list.content();
 		content.clear();
 
+		//*** Pixel Dungeon COOP Credits ***
+
+		//violet like the front chest of the app icon
+		final int COOP_COLOR = 0xB57BFF;
+		CreditsBlock coop = new CreditsBlock(true, COOP_COLOR,
+				"Pixel Dungeon COOP",
+				new ItemSprite(ItemSpriteSheet.CHEST),
+				"Co-op version by: _ceddie_\nBased on Shattered Pixel Dungeon's open source"
+						+ "\n\n" + Messages.get(AboutScene.class, "coop_thanks"),
+				"pixeldungeoncoop.github.io",
+				"https://pixeldungeoncoop.github.io");
+		coop.setRect((w - colWidth)/2f, insets.top + 6, colWidth, 0);
+		content.add(coop);
+
 		//*** Shattered Pixel Dungeon Credits ***
 
 		CreditsBlock shpx = new CreditsBlock(true, Window.SHPX_COLOR,
@@ -73,11 +90,13 @@ public class AboutScene extends PixelScene {
 				"ShatteredPixel.com",
 				"https://ShatteredPixel.com");
 		if (landscape()){
-			shpx.setRect((w - fullWidth)/2f - 6, insets.top + 26, 120, 0);
+			shpx.setRect((w - fullWidth)/2f - 6, coop.bottom() + 28, 120, 0);
 		} else {
-			shpx.setRect((w - fullWidth)/2f, insets.top + 6, 120, 0);
+			shpx.setRect((w - fullWidth)/2f, coop.bottom() + 8, 120, 0);
 		}
 		content.add(shpx);
+
+		addLine(coop.bottom() + 4, content);
 
 		CreditsBlock aleks = new CreditsBlock(false, Window.SHPX_COLOR,
 				"Splash & Dungeon Art:",
@@ -87,7 +106,7 @@ public class AboutScene extends PixelScene {
 				"https://www.alekskomitov.com/");
 		aleks.setSize(colWidth/2f, 0);
 		if (landscape()){
-			aleks.setPos(shpx.right(), insets.top+6);
+			aleks.setPos(shpx.right(), coop.bottom() + 8);
 		} else {
 			aleks.setPos(w/2f - colWidth/2f, shpx.bottom()+6);
 		}

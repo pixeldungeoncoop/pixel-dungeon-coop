@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -44,6 +48,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndChallenges;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCoopBalance;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndHeroInfo;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
@@ -94,6 +99,79 @@ public class HeroSelectScene extends PixelScene {
 
 	private RectF insets;
 
+	//coop setup, online only: the host chooses here (step 0), player 2 on their device (step 1)
+	public static boolean coopMode = false;
+	private static int coopStep = 0;
+
+	public static void startCoopSetup(){
+		coopMode = true;
+		coopOnline = false;
+		coopClient = false;
+		coopStep = 0;
+		GamesInProgress.selectedClass = null;
+	}
+
+	//online: the host only chooses their own hero, player 2 has chosen on their device
+	private static boolean coopOnline = false;
+
+	//online client: player 2 chooses their hero here and then waits for the host to start
+	private static boolean coopClient = false;
+	private static boolean clientReady = false;
+
+	public static void startOnlineClientSetup(){
+		startCoopSetup();
+		coopClient = true;
+		clientReady = false;
+		coopStep = 1;
+	}
+
+	//the online game started (or the setup was left)
+	public static void endOnlineClientSetup(){
+		if (coopClient){
+			coopMode = coopClient = clientReady = false;
+			coopStep = 0;
+		}
+	}
+
+	private boolean clientLostShown = false;
+	private WndMessage continuesShown = null;
+
+	//the connection broke while player 2 chooses or waits
+	private void checkClientConnection() {
+		//the host continues a saved game: the heroes are in the save, nothing to choose
+		if (coopClient && NetClient.hostContinues && continuesShown == null){
+			continuesShown = new WndMessage(Messages.get(HeroSelectScene.class, "host_continues"));
+			addToFront(continuesShown);
+		} else if (continuesShown != null && !NetClient.hostContinues){
+			continuesShown.hide();
+			continuesShown = null;
+		}
+		if (coopClient && !clientLostShown && (NetClient.state == NetClient.State.FAILED
+				|| NetClient.state == NetClient.State.REJECTED || NetClient.state == NetClient.State.IDLE)){
+			clientLostShown = true;
+			addToFront(new WndOptions(Messages.get(NetClient.class, "lost_title"),
+					Messages.get(NetClient.class, "lost"),
+					Messages.get(NetClient.class, "to_title")){
+				@Override
+				protected void onSelect( int index ) {
+					endOnlineClientSetup();
+					NetClient.leave();
+					ShatteredPixelDungeon.switchScene(TitleScene.class);
+				}
+
+				@Override
+				public void onBackPressed() {
+					onSelect(0);
+				}
+			});
+		}
+	}
+
+	public static void startOnlineHostSetup(){
+		startCoopSetup();
+		coopOnline = true;
+	}
+
 	private static boolean heroWasRandomized = true;
 	private static boolean chalWasRandomized = false;
 
@@ -101,7 +179,7 @@ public class HeroSelectScene extends PixelScene {
 	public void create() {
 		super.create();
 
-		Dungeon.hero = null;
+		Party.reset();
 
 		Badges.loadGlobal();
 		Journal.loadGlobal();
@@ -142,7 +220,11 @@ public class HeroSelectScene extends PixelScene {
 		fadeRight.angle = 180;
 		add(fadeRight);
 
-		title = PixelScene.renderTextBlock(Messages.get(this, "title"), 12);
+		String titleText = Messages.get(this, "title");
+		if (coopMode){
+			titleText = Messages.get(this, coopStep == 0 ? "coop_title_p1" : "coop_title_p2");
+		}
+		title = PixelScene.renderTextBlock(titleText, 12);
 		title.hardlight(Window.TITLE_COLOR);
 		PixelScene.align(title);
 		add(title);
@@ -154,10 +236,29 @@ public class HeroSelectScene extends PixelScene {
 
 				if (GamesInProgress.selectedClass == null) return;
 
-				Dungeon.hero = null;
+				if (coopMode && coopClient){
+					//the host starts the game, the new state then brings this device into it
+					if (clientReady || !Net.isClient()) return;
+					NetClient.chooseClass(GamesInProgress.selectedClass.ordinal());
+					clientReady = true;
+					text(Messages.titleCase(Messages.get(HeroSelectScene.class, "coop_waiting")));
+					setSize(reqWidth() + 8, 21);
+					enable(false);
+					return;
+				} else if (coopMode && coopOnline){
+					if (NetHost.clientClass < 0 || !Net.isHost()) return;
+					GamesInProgress.coopClass = HeroClass.values()[NetHost.clientClass];
+					coopMode = coopOnline = false;
+					coopStep = 0;
+				} else {
+					//coop fork, online only: no solo runs and no setup of both heroes on one device
+					return;
+				}
+
+				Party.reset();
 				Dungeon.daily = Dungeon.dailyReplay = false;
 				Dungeon.initSeed();
-				ActionIndicator.clearAction();
+				ActionIndicator.resetAll();
 				InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
 
 				Game.switchScene( InterlevelScene.class );
@@ -294,7 +395,9 @@ public class HeroSelectScene extends PixelScene {
 			heroDesc.setPos(insets.left, heroName.bottom()+5);
 			add(heroDesc);
 
-			startBtn.text(Messages.titleCase(Messages.get(this, "start")));
+			startBtn.text(Messages.titleCase(Messages.get(this, coopClient ? (clientReady ? "coop_waiting" : "coop_ready")
+					: coopMode && coopOnline && NetHost.clientClass < 0 ? "coop_waiting_p2"
+					: "start")));
 			startBtn.setSize(startBtn.reqWidth()+8, 21);
 			startBtn.setPos(insets.left + (leftArea - startBtn.width())/2f, title.top() + uiHeight - startBtn.height());
 			align(startBtn);
@@ -454,7 +557,7 @@ public class HeroSelectScene extends PixelScene {
 			infoButton.setPos(heroName.right(), heroName.top() + (heroName.height() - infoButton.height())/2f);
 			align(infoButton);
 
-			btnOptions.visible = btnOptions.active = !SPDSettings.intro();
+			btnOptions.visible = btnOptions.active = !SPDSettings.intro() && !coopClient;
 
 		} else {
 			title.visible = false;
@@ -469,7 +572,7 @@ public class HeroSelectScene extends PixelScene {
 			infoButton.visible = infoButton.active = true;
 			infoButton.setPos(startBtn.right(), startBtn.top());
 
-			btnOptions.visible = btnOptions.active = !SPDSettings.intro();
+			btnOptions.visible = btnOptions.active = !SPDSettings.intro() && !coopClient;
 			btnOptions.setPos(startBtn.left()-btnOptions.width(), startBtn.top());
 
 			optionsPane.setPos(heroBtns.get(0).left(), startBtn.top() - optionsPane.height() - 2);
@@ -481,9 +584,22 @@ public class HeroSelectScene extends PixelScene {
 
 	private float uiAlpha;
 
+	//online host: the start button waits until player 2 has chosen
+	private boolean shownWaitingP2 = false;
+
 	@Override
 	public void update() {
 		super.update();
+		checkClientConnection();
+		boolean waitingP2 = coopMode && coopOnline && NetHost.clientClass < 0;
+		if (waitingP2 != shownWaitingP2 && startBtn != null && GamesInProgress.selectedClass != null){
+			shownWaitingP2 = waitingP2;
+			startBtn.text(Messages.titleCase(Messages.get(this, waitingP2 ? "coop_waiting_p2" : "start")));
+			float cx = startBtn.left() + startBtn.width() / 2f;
+			startBtn.setSize(startBtn.reqWidth() + 8, 21);
+			startBtn.setPos(cx - startBtn.width() / 2f, startBtn.top());
+			align(startBtn);
+		}
 		if (SPDSettings.intro() && Rankings.INSTANCE.totalNumber > 0){
 			SPDSettings.intro(false);
 		}
@@ -555,6 +671,12 @@ public class HeroSelectScene extends PixelScene {
 
 	@Override
 	protected void onBackPressed() {
+		if (coopClient){
+			coopMode = coopClient = clientReady = false;
+			NetClient.leave();
+			ShatteredPixelDungeon.switchScene(TitleScene.class);
+			return;
+		}
 		if (btnExit.active){
 			ShatteredPixelDungeon.switchScene(TitleScene.class);
 		} else {
@@ -749,10 +871,11 @@ public class HeroSelectScene extends PixelScene {
 									Dungeon.dailyReplay = true;
 								}
 
-								Dungeon.hero = null;
+								Party.reset();
+								GamesInProgress.coopClass = null;
 								Dungeon.daily = true;
 								Dungeon.initSeed();
-								ActionIndicator.clearAction();
+								ActionIndicator.resetAll();
 								InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
 
 								Game.switchScene( InterlevelScene.class );
@@ -792,8 +915,11 @@ public class HeroSelectScene extends PixelScene {
 			};
 			dailyButton.leftJustify = true;
 			dailyButton.icon(Icons.get(Icons.CALENDAR));
-			add(dailyButton);
-			buttons.add(dailyButton);
+			//coop dailies are not available (yet)
+			if (!coopMode) {
+				add(dailyButton);
+				buttons.add(dailyButton);
+			}
 
 			challengeButton = new StyledButton(Chrome.Type.BLANK, Messages.get(WndChallenges.class, "title"), 6){
 				@Override
@@ -820,6 +946,20 @@ public class HeroSelectScene extends PixelScene {
 			challengeButton.icon(Icons.get(SPDSettings.challenges() > 0 ? Icons.CHALLENGE_COLOR : Icons.CHALLENGE_GREY));
 			add(challengeButton);
 			buttons.add(challengeButton);
+
+			//coop: strength and number of enemies (E52)
+			if (coopMode) {
+				StyledButton coopButton = new StyledButton(Chrome.Type.BLANK, Messages.get(WndCoopBalance.class, "title"), 6){
+					@Override
+					protected void onClick() {
+						ShatteredPixelDungeon.scene().addToFront(new WndCoopBalance());
+					}
+				};
+				coopButton.leftJustify = true;
+				coopButton.icon(Icons.get(Icons.WARNING));
+				add(coopButton);
+				buttons.add(coopButton);
+			}
 
 			int unlockedCount = 0;
 			for (HeroClass cls : HeroClass.values()){

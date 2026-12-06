@@ -1,0 +1,17 @@
+<b>Pixel Dungeon COOP</b> ist eine Koop-Version des Open-Source-Roguelikes <i>Shattered Pixel Dungeon</i> von Evan Debenham, das auf <i>Pixel Dungeon</i> von Watabou beruht. Zwei Helden erkunden gemeinsam denselben zufällig erzeugten Dungeon.
+
+<b>Gemeinsam spielen</b>
+• Online: Jeder Spieler spielt seinen Helden auf seinem eigenen Gerät.
+• Beide Helden teilen sich die Etage, das Gold und die alchemistische Energie, jeder Held hat sein eigenes Inventar.
+• Wer fällt, ist zuerst nur niedergestreckt und kann vom Partner wiederbelebt werden.
+• Gegner und Regeln sind auf zwei Spieler abgestimmt.
+
+<b>Online ohne Konto</b>
+• Der Host teilt eine Einladung (als Datei oder Text, z. B. über einen Messenger). Wer die Einladung hat, kann beitreten.
+• Die Geräte verbinden sich nach Möglichkeit direkt. Sonst laufen die Pakete über öffentliche MQTT-Relay-Server, die nur verschlüsselte Daten sehen. Die Liste der Relay-Server lässt sich im Koop-Menü ändern.
+• Der gesamte Spielverkehr ist Ende-zu-Ende-verschlüsselt (ECDH-Schlüsselaustausch, AES-GCM).
+
+<b>Alles aus Shattered Pixel Dungeon</b>
+Sechs Helden mit Unterklassen und Talenten, Hunderte Gegenstände, fünf Dungeon-Regionen mit 26 Ebenen, Bosse, Herausforderungen und Erfolge.
+
+Dies ist ein inoffizieller Fork, die Entwickler von Shattered Pixel Dungeon betreuen ihn nicht. Probleme mit dem Koop-Modus bitte bei diesem Projekt melden, nicht bei Shattered Pixel Dungeon.

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -57,6 +58,8 @@ public class BlacksmithSprite extends MobSprite {
 	public void link( Char ch ) {
 		super.link( ch );
 		
+		//coop: an online client links its sprites again with every state of the host, the old one has to go
+		if (emitter != null) emitter.killAndErase();
 		emitter = new Emitter();
 		emitter.autoKill = false;
 		emitter.pos( x + 7, y + 12 );
@@ -79,7 +82,7 @@ public class BlacksmithSprite extends MobSprite {
 		if (visible && emitter != null && anim == idle) {
 			emitter.burst( Speck.factory( Speck.FORGE ), 3 );
 			if (!Music.INSTANCE.paused()) {
-				float volume = 0.2f / (Dungeon.level.distance(ch.pos, Dungeon.hero.pos));
+				float volume = 0.2f / (Dungeon.level.distance(ch.pos, Party.nearestOrFirst(ch.pos).pos));
 				Sample.INSTANCE.play(Assets.Sounds.EVOKE, volume, volume, 0.8f);
 			}
 		}

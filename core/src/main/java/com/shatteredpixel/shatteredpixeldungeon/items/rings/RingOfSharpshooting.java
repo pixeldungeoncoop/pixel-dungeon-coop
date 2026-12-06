@@ -69,10 +69,10 @@ public class RingOfSharpshooting extends Ring {
 					levelDamageBonus(soloBonus()),
 					Messages.decimalFormat("#.##", 100f * (durabilityMultiplier(soloBuffedBonus()) - 1f)));
 
-			if (isEquipped(Dungeon.hero) && soloBuffedBonus() != combinedBuffedBonus(Dungeon.hero)){
+			if (isEquipped(holder()) && soloBuffedBonus() != combinedBuffedBonus(holder())){
 				info += "\n\n" + Messages.get(this, "combined_stats",
-						levelDamageBonus(getBonus(Dungeon.hero, RingOfMight.Might.class)),
-						Messages.decimalFormat("#.##", 100f * (durabilityMultiplier(combinedBuffedBonus(Dungeon.hero)) - 1f)));
+						levelDamageBonus(getBonus(holder(), RingOfMight.Might.class)),
+						Messages.decimalFormat("#.##", 100f * (durabilityMultiplier(combinedBuffedBonus(holder())) - 1f)));
 			}
 			return info;
 		} else {

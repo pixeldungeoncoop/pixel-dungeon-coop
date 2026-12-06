@@ -30,6 +30,7 @@ import com.badlogic.gdx.utils.Architecture;
 import com.badlogic.gdx.utils.Os;
 import com.badlogic.gdx.utils.SharedLibraryLoader;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.CoopInvite;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.NewsImpl;
@@ -41,8 +42,15 @@ import com.watabou.utils.Point;
 
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
 
 public class DesktopLauncher {
@@ -51,6 +59,17 @@ public class DesktopLauncher {
 
 		if (!DesktopLaunchValidator.verifyValidJVMState(args)){
 			return;
+		}
+
+		//an online coop invite or answer given as file (e.g. opened with the game)
+		for (String arg : args){
+			if (arg.endsWith(".spdkoop")){
+				try {
+					CoopInvite.receive(new String(java.nio.file.Files.readAllBytes(new java.io.File(arg).toPath()), "UTF-8"));
+				} catch (Exception e){
+					System.err.println("can't read " + arg + ": " + e);
+				}
+			}
 		}
 
 		//detection for FreeBSD (which is equivalent to linux for us)
@@ -146,26 +165,35 @@ public class DesktopLauncher {
 		}
 		vendor = vendor.split("\\.")[1];
 
+		//coop fork: the save folder keeps the fork's first name, so renaming the game doesn't lose saves
+		String saveTitle = "SPD Koop";
+
 		String basePath = "";
 		Files.FileType baseFileType = null;
 		if (SharedLibraryLoader.os == Os.Windows) {
 			if (System.getProperties().getProperty("os.name").equals("Windows XP")) {
-				basePath = "Application Data/." + vendor + "/" + title + "/";
+				basePath = "Application Data/." + vendor + "/" + saveTitle + "/";
 			} else {
-				basePath = "AppData/Roaming/." + vendor + "/" + title + "/";
+				basePath = "AppData/Roaming/." + vendor + "/" + saveTitle + "/";
 			}
 			baseFileType = Files.FileType.External;
 		} else if (SharedLibraryLoader.os == Os.MacOsX) {
-			basePath = "Library/Application Support/" + title + "/";
+			basePath = "Library/Application Support/" + saveTitle + "/";
 			baseFileType = Files.FileType.External;
 		} else if (SharedLibraryLoader.os == Os.Linux) {
 			String XDGHome = System.getenv("XDG_DATA_HOME");
 			if (XDGHome == null) XDGHome = System.getProperty("user.home") + "/.local/share";
 
-			String titleLinux = title.toLowerCase(Locale.ROOT).replace(" ", "-");
+			String titleLinux = saveTitle.toLowerCase(Locale.ROOT).replace(" ", "-");
 			basePath = XDGHome + "/." + vendor + "/" + titleLinux + "/";
 
 			baseFileType = Files.FileType.Absolute;
+		}
+
+		//coop fork: the vendor folder was ".cedric" in the old test builds (package com.cedric.spdkoop, labeled 1.0.0), saves move along once
+		if (!vendor.equals(OLD_VENDOR) && !basePath.isEmpty()){
+			migrateSaves( baseFileType == Files.FileType.Absolute ? basePath : System.getProperty("user.home") + "/" + basePath,
+					"/." + vendor + "/", "/." + OLD_VENDOR + "/" );
 		}
 
 		config.setPreferencesConfig( basePath, baseFileType );
@@ -190,5 +218,58 @@ public class DesktopLauncher {
 				"icons/icon_64.png", "icons/icon_128.png", "icons/icon_256.png");
 
 		new Lwjgl3Application(new ShatteredPixelDungeon(new DesktopPlatformSupport()), config);
+	}
+
+	private static final String OLD_VENDOR = "cedric";
+
+	/**
+	 * Copies the save folder of the old vendor name to the new one, if the new one doesn't exist yet.
+	 * The old folder stays as it is (a backup), so going back to an old version still finds its saves.
+	 */
+	static void migrateSaves( String newPath, String newPart, String oldPart ){
+		int i = newPath.lastIndexOf(newPart);
+		if (i < 0) return;
+		final Path target = Paths.get(newPath);
+		final Path source = Paths.get(newPath.substring(0, i) + oldPart + newPath.substring(i + newPart.length()));
+		if (java.nio.file.Files.exists(target) || !java.nio.file.Files.isDirectory(source)) return;
+		Path temp = target.resolveSibling(target.getFileName() + ".migrating");
+		try {
+			deleteTree(temp);
+			final Path tempDir = temp;
+			java.nio.file.Files.walkFileTree(source, new SimpleFileVisitor<Path>(){
+				@Override
+				public FileVisitResult preVisitDirectory( Path dir, BasicFileAttributes attrs ) throws IOException {
+					java.nio.file.Files.createDirectories(tempDir.resolve(source.relativize(dir).toString()));
+					return FileVisitResult.CONTINUE;
+				}
+				@Override
+				public FileVisitResult visitFile( Path file, BasicFileAttributes attrs ) throws IOException {
+					java.nio.file.Files.copy(file, tempDir.resolve(source.relativize(file).toString()), StandardCopyOption.COPY_ATTRIBUTES);
+					return FileVisitResult.CONTINUE;
+				}
+			});
+			//only a complete copy becomes the save folder, an interrupted one is started over next time
+			java.nio.file.Files.move(temp, target);
+		} catch (IOException e){
+			//the game isn't running yet, so only the console gets it; it starts with an empty folder then
+			e.printStackTrace();
+			try { deleteTree(temp); } catch (IOException ignored){ /* ignored */ }
+		}
+	}
+
+	private static void deleteTree( Path root ) throws IOException {
+		if (!java.nio.file.Files.exists(root)) return;
+		java.nio.file.Files.walkFileTree(root, new SimpleFileVisitor<Path>(){
+			@Override
+			public FileVisitResult visitFile( Path file, BasicFileAttributes attrs ) throws IOException {
+				java.nio.file.Files.delete(file);
+				return FileVisitResult.CONTINUE;
+			}
+			@Override
+			public FileVisitResult postVisitDirectory( Path dir, IOException e ) throws IOException {
+				java.nio.file.Files.delete(dir);
+				return FileVisitResult.CONTINUE;
+			}
+		});
 	}
 }

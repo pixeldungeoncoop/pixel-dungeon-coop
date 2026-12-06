@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.blobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -87,7 +88,7 @@ public class VaultFlameTraps extends Blob {
 
 					Char ch = Actor.findChar( cell );
 					if (ch != null && !ch.isImmune(getClass())) {
-						if (ch == Dungeon.hero) {
+						if (ch instanceof Hero) {
 							Sample.INSTANCE.play(Assets.Sounds.BURNING);
 							SFXLastPlayed = ShatteredPixelDungeon.realTime;
 							if (Imp.Quest.hazardFreebies > 0){

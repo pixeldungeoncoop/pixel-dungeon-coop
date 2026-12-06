@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -321,7 +323,7 @@ public abstract class Elemental extends Mob {
 				if (!candidates.isEmpty()){
 					targetingPos = Random.element(candidates);
 
-					float delay = GameMath.gate(attackDelay(), (int)Math.ceil(Dungeon.hero.cooldown()), 3*attackDelay());
+					float delay = GameMath.gate(attackDelay(), (int)Math.ceil(Party.nearestOrFirst(targetingPos).cooldown()), 3*attackDelay());
 
 					for (int i : PathFinder.NEIGHBOURS9){
 						if (!Dungeon.level.solid[targetingPos + i]) {
@@ -331,7 +333,7 @@ public abstract class Elemental extends Mob {
 
 					GLog.n(Messages.get(this, "charging"));
 					spend(delay);
-					Dungeon.hero.interrupt();
+					Party.interruptAll();
 					return true;
 				} else {
 					rangedCooldown = 1;
@@ -371,7 +373,7 @@ public abstract class Elemental extends Mob {
 						Char target = Actor.findChar(targetingPos + i);
 						if (target != null && target != this) {
 							Buff.affect(target, Burning.class).reignite(target);
-							if (target == Dungeon.hero){
+							if (target instanceof Hero){
 								Statistics.questScores[1] -= 200;
 							}
 						}
@@ -528,7 +530,7 @@ public abstract class Elemental extends Mob {
 			
 			for (Char ch : affected) {
 				ch.damage( Math.round( damage * 0.4f ), new Shocking() );
-				if (ch == Dungeon.hero && !ch.isAlive()){
+				if (ch instanceof Hero && !ch.isAlive()){
 					Badges.validateDeathFromEnemyMagic();
 					Dungeon.fail(this);
 					GLog.n( Messages.capitalize(Messages.get(Char.class, "kill", name())) );
@@ -549,7 +551,7 @@ public abstract class Elemental extends Mob {
 		@Override
 		protected void rangedProc( Char enemy ) {
 			Buff.affect( enemy, Blindness.class, Blindness.DURATION/2f );
-			if (enemy == Dungeon.hero) {
+			if (enemy instanceof Hero) {
 				GameScene.flash(0x80FFFFFF);
 			}
 		}

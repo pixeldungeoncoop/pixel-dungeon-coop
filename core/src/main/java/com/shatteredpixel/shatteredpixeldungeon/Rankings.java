@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
@@ -69,6 +70,10 @@ public enum Rankings {
 	
 	public ArrayList<Record> records;
 	public int lastRecord;
+
+	//coop runs have their own rankings (E43)
+	public ArrayList<Record> coopRecords = new ArrayList<>();
+	public int coopLastRecord = -1;
 	public int totalNumber;
 	public int wonNumber;
 
@@ -95,13 +100,20 @@ public enum Rankings {
 			rec.version = "";
 		}
 
-		EscapeCrystal crystal = Dungeon.hero.belongings.getItem(EscapeCrystal.class);
+		EscapeCrystal crystal = null;
+		Hero crystalHolder = null;
+		for (Hero h : Party.heroes){
+			if (crystal == null && h.belongings.getItem(EscapeCrystal.class) != null){
+				crystal = h.belongings.getItem(EscapeCrystal.class);
+				crystalHolder = h;
+			}
+		}
 		EscapeCrystal tempStore = new EscapeCrystal(); //yes we just use a second crystal to store current belongings lmao
 		if (crystal != null){
-			crystal.detachAll(Dungeon.hero.belongings.backpack);
-			tempStore.storeHeroBelongings(Dungeon.hero);
-			crystal.restoreHeroBelongings(Dungeon.hero, null);
-			tempStore.collect();
+			crystal.detachAll(crystalHolder.belongings.backpack);
+			tempStore.storePartyBelongings();
+			crystal.restorePartyBelongings(null, null);
+			tempStore.collect(crystalHolder.belongings.backpack);
 		}
 
 		DateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
@@ -109,9 +121,14 @@ public enum Rankings {
 
 		rec.cause = cause instanceof Class ? (Class)cause : cause.getClass();
 		rec.win		= win;
-		rec.heroClass	= Dungeon.hero.heroClass;
-		rec.armorTier	= Dungeon.hero.tier();
-		rec.herolevel	= Dungeon.hero.lvl;
+		rec.heroClass	= Party.first().heroClass;
+		rec.armorTier	= Party.first().tier();
+		rec.herolevel	= Party.first().lvl;
+		if (Party.isCoop()){
+			rec.coopClass = Party.get(1).heroClass;
+			rec.coopTier = Party.get(1).tier();
+			rec.coopLevel = Party.get(1).lvl;
+		}
 		if (Statistics.highestAscent == 0){
 			rec.depth = Statistics.deepestFloor;
 			rec.ascending = false;
@@ -145,67 +162,85 @@ public enum Rankings {
 			return;
 		}
 
-		records.add( rec );
+		//coop runs go into their own table and do not count towards solo statistics or badges
+		ArrayList<Record> table = rec.isCoop() ? coopRecords : records;
+		table.add( rec );
 		
-		Collections.sort( records, scoreComparator );
+		Collections.sort( table, scoreComparator );
 		
-		lastRecord = records.indexOf( rec );
-		int size = records.size();
+		int last = table.indexOf( rec );
+		int size = table.size();
 		while (size > TABLE_SIZE) {
 
-			if (lastRecord == size - 1) {
-				records.remove( size - 2 );
-				lastRecord--;
+			if (last == size - 1) {
+				table.remove( size - 2 );
+				last--;
 			} else {
-				records.remove( size - 1 );
+				table.remove( size - 1 );
 			}
 
-			size = records.size();
+			size = table.size();
 		}
 
-		if (rec.customSeed.isEmpty()) {
-			totalNumber++;
-			if (win) {
-				wonNumber++;
+		if (rec.isCoop()){
+			coopLastRecord = last;
+		} else {
+			lastRecord = last;
+
+			if (rec.customSeed.isEmpty()) {
+				totalNumber++;
+				if (win) {
+					wonNumber++;
+				}
 			}
-		}
 
-		Badges.validateGamesPlayed();
+			Badges.validateGamesPlayed();
+		}
 		
 		save();
 
 		if (crystal != null){
-			tempStore.restoreHeroBelongings(Dungeon.hero, null);
+			tempStore.detachAll(crystalHolder.belongings.backpack);
+			tempStore.restorePartyBelongings(null, null);
 		}
 	}
 
 	private int score( boolean win ) {
-		return (Statistics.goldCollected + Dungeon.hero.lvl * (win ? 26 : Dungeon.depth ) * 100) * (win ? 2 : 1);
+		return (Statistics.goldCollected + partyLevel() * (win ? 26 : Dungeon.depth ) * 100) * (win ? 2 : 1);
+	}
+
+	//coop: score uses the highest hero level
+	private static int partyLevel(){
+		int lvl = Party.first().lvl;
+		for (Hero h : Party.heroes) lvl = Math.max(lvl, h.lvl);
+		return lvl;
 	}
 
 	//assumes a ranking is loaded, or game is ending
 	public int calculateScore(){
 
 		if (Dungeon.initialVersion > ShatteredPixelDungeon.v1_2_3){
-			Statistics.progressScore = Dungeon.hero.lvl * Statistics.deepestFloor * 65;
+			Statistics.progressScore = partyLevel() * Statistics.deepestFloor * 65;
 			Statistics.progressScore = Math.min(Statistics.progressScore, 50_000);
 
 			if (Statistics.heldItemValue == 0) {
-				EscapeCrystal crystal = Dungeon.hero.belongings.getItem(EscapeCrystal.class);
+				EscapeCrystal crystal = Party.first().belongings.getItem(EscapeCrystal.class);
 				if (crystal != null && crystal.storedItems != null){
-					Belongings stored = new Belongings(Dungeon.hero);
+					Belongings stored = new Belongings(Party.first());
 					stored.restoreFromBundle(crystal.storedItems.getBundle(EscapeCrystal.BELONGINGS));
 
 					for (Item i : stored) {
 
 					}
 				}
-				for (Item i : Dungeon.hero.belongings) {
-					Statistics.heldItemValue += i.value();
-					if (i instanceof CorpseDust && Statistics.deepestFloor >= 10){
-						// in case player kept the corpse dust, for a necromancer run
-						//we also override the score here, ignoring penalties
-						Statistics.questScores[1] = 2000;
+				for (Hero hero : Party.heroes.isEmpty() ? java.util.Collections.singletonList(Party.first()) : Party.heroes) {
+					for (Item i : hero.belongings) {
+						Statistics.heldItemValue += i.value();
+						if (i instanceof CorpseDust && Statistics.deepestFloor >= 10) {
+							// in case player kept the corpse dust, for a necromancer run
+							//we also override the score here, ignoring penalties
+							Statistics.questScores[1] = 2000;
+						}
 					}
 				}
 			}
@@ -236,7 +271,7 @@ public enum Rankings {
 		//only progress and treasure score, and they are each up to 50% bigger
 		//win multiplier is a simple 2x if run was a win, challenge multi is the same as 1.3.0
 		} else {
-			Statistics.progressScore = Dungeon.hero.lvl * Statistics.deepestFloor * 100;
+			Statistics.progressScore = partyLevel() * Statistics.deepestFloor * 100;
 			Statistics.treasureScore = Math.min(Statistics.goldCollected, 30_000);
 
 			Statistics.exploreScore = Statistics.totalBossScore = Statistics.totalQuestScore = 0;
@@ -267,44 +302,61 @@ public enum Rankings {
 	public static final String DAILY	    = "daily";
 	public static final String DAILY_REPLAY	= "daily_replay";
 
-	public void saveGameData(Record rec){
-		if (Dungeon.hero == null){
-			rec.gameData = null;
-			return;
-		}
+	public static final String COOP_HEROES = "coop_heroes";
 
-		rec.gameData = new Bundle();
+	//removes the items and buffs which don't show up in the rankings window, returns the original backpack contents
+	private static ArrayList<Item> prepareForRecord( Hero hero ){
+		Belongings belongings = hero.belongings;
 
-		Belongings belongings = Dungeon.hero.belongings;
-
-		//save the hero and belongings
 		ArrayList<Item> allItems = (ArrayList<Item>) belongings.backpack.items.clone();
 		//remove items that won't show up in the rankings screen
 		for (Item item : belongings.backpack.items.toArray( new Item[0])) {
 			if (item instanceof Bag){
 				for (Item bagItem : ((Bag) item).items.toArray( new Item[0])){
-					if (Dungeon.quickslot.contains(bagItem)
-							&& !Dungeon.quickslot.contains(item)){
+					if (hero.quickslot.contains(bagItem)
+							&& !hero.quickslot.contains(item)){
 						belongings.backpack.items.add(bagItem);
 					}
 				}
 			}
 			if (!(item instanceof Trinket)
 					&& !(item instanceof EscapeCrystal)
-					&& !Dungeon.quickslot.contains(item)) {
+					&& !hero.quickslot.contains(item)) {
 				belongings.backpack.items.remove(item);
 			}
 		}
 
 		//remove all buffs (ones tied to equipment will be re-applied)
-		for(Buff b : Dungeon.hero.buffs()){
+		for(Buff b : hero.buffs()){
 			//except Duelist's melee weapon charge buff
 			if (!(b instanceof MeleeWeapon.Charger)) {
-				Dungeon.hero.remove(b);
+				hero.remove(b);
 			}
 		}
+		return allItems;
+	}
 
-		rec.gameData.put( HERO, Dungeon.hero );
+	public void saveGameData(Record rec){
+		if (!Party.inRun()){
+			rec.gameData = null;
+			return;
+		}
+
+		rec.gameData = new Bundle();
+
+		ArrayList<Hero> heroes = new ArrayList<>(Party.heroes);
+		if (heroes.isEmpty()) heroes.add(Party.first());
+
+		//save the heroes and their belongings
+		ArrayList<ArrayList<Item>> allItems = new ArrayList<>();
+		for (Hero h : heroes){
+			allItems.add(prepareForRecord(h));
+		}
+
+		rec.gameData.put( HERO, heroes.get(0) );
+		if (heroes.size() > 1){
+			rec.gameData.put( COOP_HEROES, heroes.subList(1, heroes.size()) );
+		}
 
 		//save stats
 		Bundle stats = new Bundle();
@@ -317,17 +369,23 @@ public enum Rankings {
 		rec.gameData.put( BADGES, badges);
 
 		//save handler information
+		ArrayList<Item> shownItems = new ArrayList<>();
+		for (Hero h : heroes){
+			shownItems.addAll(h.belongings.backpack.items);
+			//include potentially worn rings
+			if (h.belongings.misc != null)        shownItems.add(h.belongings.misc);
+			if (h.belongings.ring != null)        shownItems.add(h.belongings.ring);
+		}
 		Bundle handler = new Bundle();
-		Scroll.saveSelectively(handler, belongings.backpack.items);
-		Potion.saveSelectively(handler, belongings.backpack.items);
-		//include potentially worn rings
-		if (belongings.misc != null)        belongings.backpack.items.add(belongings.misc);
-		if (belongings.ring != null)        belongings.backpack.items.add(belongings.ring);
-		Ring.saveSelectively(handler, belongings.backpack.items);
+		Scroll.saveSelectively(handler, shownItems);
+		Potion.saveSelectively(handler, shownItems);
+		Ring.saveSelectively(handler, shownItems);
 		rec.gameData.put( HANDLERS, handler);
 
 		//restore items now that we're done saving
-		belongings.backpack.items = allItems;
+		for (int i = 0; i < heroes.size(); i++){
+			heroes.get(i).belongings.backpack.items = allItems.get(i);
+		}
 		
 		//save challenges
 		rec.gameData.put( CHALLENGES, Dungeon.challenges );
@@ -344,11 +402,10 @@ public enum Rankings {
 		Bundle data = rec.gameData;
 
 		Actor.clear();
-		Dungeon.hero = null;
+		Party.reset();
 		Dungeon.level = null;
 		Generator.fullReset();
 		Notes.reset();
-		Dungeon.quickslot.reset();
 		QuickSlotButton.reset();
 		Toolbar.swappedQuickslots = false;
 
@@ -361,8 +418,15 @@ public enum Rankings {
 
 		Badges.loadLocal(data.getBundle(BADGES));
 
-		Dungeon.hero = (Hero)data.get(HERO);
-		Dungeon.hero.belongings.identify();
+		Party.add((Hero)data.get(HERO));
+		if (data.contains(COOP_HEROES)){
+			for (Bundlable b : data.getCollection(COOP_HEROES)){
+				Party.add((Hero) b);
+			}
+		}
+		for (Hero h : Party.heroes) {
+			h.belongings.identify();
+		}
 
 		Statistics.restoreFromBundle(data.getBundle(STATS));
 		
@@ -388,6 +452,8 @@ public enum Rankings {
 	}
 	
 	private static final String RECORDS	= "records";
+	private static final String COOP_RECORDS	= "coop_records";
+	private static final String COOP_LATEST	= "coop_latest";
 	private static final String LATEST	= "latest";
 	private static final String TOTAL	= "total";
 	private static final String WON     = "won";
@@ -400,6 +466,8 @@ public enum Rankings {
 		Bundle bundle = new Bundle();
 		bundle.put( RECORDS, records );
 		bundle.put( LATEST, lastRecord );
+		bundle.put( COOP_RECORDS, coopRecords );
+		bundle.put( COOP_LATEST, coopLastRecord );
 		bundle.put( TOTAL, totalNumber );
 		bundle.put( WON, wonNumber );
 
@@ -439,6 +507,14 @@ public enum Rankings {
 				records.add( (Record)record );
 			}
 			lastRecord = bundle.getInt( LATEST );
+
+			coopRecords = new ArrayList<>();
+			if (bundle.contains( COOP_RECORDS )) {
+				for (Bundlable record : bundle.getCollection( COOP_RECORDS )) {
+					coopRecords.add( (Record)record );
+				}
+				coopLastRecord = bundle.getInt( COOP_LATEST );
+			}
 			
 			totalNumber = bundle.getInt( TOTAL );
 			if (totalNumber == 0) {
@@ -488,6 +564,9 @@ public enum Rankings {
 		private static final String WIN		= "win";
 		private static final String SCORE	= "score";
 		private static final String CLASS	= "class";
+		private static final String COOP_CLASS	= "coop_class";
+		private static final String COOP_TIER	= "coop_tier";
+		private static final String COOP_LEVEL	= "coop_level";
 		private static final String TIER	= "tier";
 		private static final String LEVEL	= "level";
 		private static final String DEPTH	= "depth";
@@ -506,6 +585,15 @@ public enum Rankings {
 		public HeroClass heroClass;
 		public int armorTier;
 		public int herolevel;
+
+		//coop partner, null for solo runs
+		public HeroClass coopClass;
+		public int coopTier;
+		public int coopLevel;
+
+		public boolean isCoop(){
+			return coopClass != null;
+		}
 		public int depth;
 		public boolean ascending;
 
@@ -555,6 +643,11 @@ public enum Rankings {
 			daily       = bundle.getBoolean( DAILY );
 
 			heroClass	= bundle.getEnum( CLASS, HeroClass.class );
+			if (bundle.contains( COOP_CLASS )){
+				coopClass = bundle.getEnum( COOP_CLASS, HeroClass.class );
+				coopTier = bundle.getInt( COOP_TIER );
+				coopLevel = bundle.getInt( COOP_LEVEL );
+			}
 			armorTier	= bundle.getInt( TIER );
 			herolevel   = bundle.getInt( LEVEL );
 			depth       = bundle.getInt( DEPTH );
@@ -585,6 +678,11 @@ public enum Rankings {
 			bundle.put( DAILY, daily );
 
 			bundle.put( CLASS, heroClass );
+			if (coopClass != null){
+				bundle.put( COOP_CLASS, coopClass );
+				bundle.put( COOP_TIER, coopTier );
+				bundle.put( COOP_LEVEL, coopLevel );
+			}
 			bundle.put( TIER, armorTier );
 			bundle.put( LEVEL, herolevel );
 			bundle.put( DEPTH, depth );

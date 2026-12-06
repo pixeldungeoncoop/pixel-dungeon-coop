@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.traps;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -77,8 +79,8 @@ public class DisarmingTrap extends Trap{
 			CellEmitter.get(pos).burst(Speck.factory(Speck.LIGHT), 4);
 		}
 
-		if (Dungeon.hero.pos == pos && !Dungeon.hero.flying){
-			Hero hero = Dungeon.hero;
+		if (Party.heroAt(pos) != null && !Party.heroAt(pos).flying){
+			Hero hero = Party.heroAt(pos);
 			KindOfWeapon weapon = hero.belongings.weapon;
 
 			if (weapon != null && !weapon.cursed) {
@@ -97,7 +99,7 @@ public class DisarmingTrap extends Trap{
 				}
 
 				hero.belongings.weapon = null;
-				Dungeon.quickslot.clearItem(weapon);
+				QuickSlot.of(weapon).clearItem(weapon);
 				weapon.updateQuickslot();
 
 				Dungeon.level.drop(weapon, cell).seen = true;

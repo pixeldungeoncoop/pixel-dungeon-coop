@@ -81,7 +81,7 @@ public class TrapMechanism extends Trinket {
 	private int shuffles = 0;
 
 	public static Level.Feeling getNextFeeling(){
-		TrapMechanism mech = Dungeon.hero.belongings.getItem(TrapMechanism.class);
+		TrapMechanism mech = trinketHolder(TrapMechanism.class) != null ? trinketHolder(TrapMechanism.class).belongings.getItem(TrapMechanism.class) : null;
 		if (mech == null) {
 			return Level.Feeling.NONE;
 		}

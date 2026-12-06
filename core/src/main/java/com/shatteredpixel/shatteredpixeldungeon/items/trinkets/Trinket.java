@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.Recipe;
@@ -46,17 +48,29 @@ public abstract class Trinket extends Item {
 	protected abstract int upgradeEnergyCost();
 
 	protected static int trinketLevel(Class<? extends Trinket> trinketType ){
-		if (Dungeon.hero == null || Dungeon.hero.belongings == null){
+		Hero holder = trinketHolder(trinketType);
+		if (holder == null){
 			return -1;
 		}
+		return holder.belongings.getItem(trinketType).buffedLvl();
+	}
 
-		Trinket trinket = Dungeon.hero.belongings.getItem(trinketType);
-
-		if (trinket != null){
-			return trinket.buffedLvl();
-		} else {
-			return -1;
+	//coop: the hero carrying the strongest trinket of this type, or null
+	public static Hero trinketHolder(Class<? extends Trinket> trinketType ){
+		if (!Party.inRun()){
+			return null;
 		}
+		Hero result = null;
+		int best = -1;
+		for (Hero h : Party.heroes){
+			if (h.belongings == null) continue;
+			Trinket trinket = h.belongings.getItem(trinketType);
+			if (trinket != null && (result == null || trinket.buffedLvl() > best)){
+				result = h;
+				best = trinket.buffedLvl();
+			}
+		}
+		return result;
 	}
 
 	@Override

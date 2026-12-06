@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.Ratmogrify;
@@ -43,9 +45,9 @@ public class Rat extends Mob {
 	protected boolean act() {
 		if (alignment != Alignment.ALLY
 				&& Dungeon.level.heroFOV[pos]
-				&& Dungeon.hero.armorAbility instanceof Ratmogrify){
+				&& Party.anyHero(h -> h.armorAbility instanceof Ratmogrify)){
 			alignment = Alignment.NEUTRAL;
-			if (enemy == Dungeon.hero) enemy = null;
+			if (enemy instanceof Hero) enemy = null;
 			if (state == SLEEPING) state = WANDERING;
 		}
 		return super.act();

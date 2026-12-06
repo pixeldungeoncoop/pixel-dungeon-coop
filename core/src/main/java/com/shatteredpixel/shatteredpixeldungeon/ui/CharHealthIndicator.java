@@ -21,7 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 
@@ -46,7 +48,15 @@ public class CharHealthIndicator extends HealthBar {
 	public void update() {
 		super.update();
 		
-		if (target != null && target.isAlive() && target.isActive() && target.sprite.visible) {
+		//the sprite must still be shown: online the client replaces characters with every state,
+		//the bar of a replaced (e.g. killed) one must not stay behind
+		if (target != null && target.isAlive() && target.isActive() && target.sprite != null
+				&& target.sprite.visible && target.sprite.alive && target.sprite.parent != null
+				//and only for what the heroes see: a character in the dark has no bar above the fog
+				//a character the level doesn't have anymore (online: replaced by the next state)
+				&& (Dungeon.level == null || !(target instanceof Mob) || Dungeon.level.mobs.contains(target))
+				&& (target.sprite.visibleOutOfFFOV || Dungeon.level == null || target.pos < 0
+					|| target.pos >= Dungeon.level.heroFOV.length || Dungeon.level.heroFOV[target.pos])) {
 			CharSprite sprite = target.sprite;
 			width = sprite.width()*(4/6f);
 			x = sprite.x + sprite.width()/6f;

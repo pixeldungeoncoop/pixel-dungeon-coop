@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.watabou.utils.Bundle;
@@ -36,12 +37,42 @@ import java.util.HashMap;
 public class GamesInProgress {
 	
 	public static final int MAX_SLOTS = HeroClass.values().length;
+
+	//coop fork: the running game always lives in this slot and every automatic save goes here.
+	//The numbered slots 1..MAX_SLOTS only change when the player saves into one of them (WndSaveSlot),
+	//loading one of them copies it into this slot first, so a defeat or an autosave never touches them.
+	public static final int AUTO_SLOT = 100;
+	//the numbered slot the running game was loaded from or last saved into, -1 if none
+	public static int loadedSlot = -1;
+
+	public static boolean isAutoSlot( int slot ){
+		return slot == AUTO_SLOT;
+	}
+
+	//called when a run starts or is continued: from now on the game is saved in the autosave slot only
+	public static void useAutoSlot( boolean continuing ){
+		if (continuing){
+			if (curSlot == AUTO_SLOT) return;
+			if (!com.shatteredpixel.shatteredpixeldungeon.coop.CoopSaves.copySlot( curSlot, AUTO_SLOT )){
+				//could not copy: keep playing in the loaded slot rather than losing the game
+				return;
+			}
+			loadedSlot = curSlot;
+		} else {
+			//a new run: the files of the previous run in the autosave slot are removed
+			if (FileUtils.dirExists( gameFolder( AUTO_SLOT ) )) Dungeon.deleteGame( AUTO_SLOT, true );
+			loadedSlot = -1;
+		}
+		curSlot = AUTO_SLOT;
+	}
 	
 	//null means we have loaded info and it is empty, no entry means unknown.
 	private static HashMap<Integer, Info> slotStates = new HashMap<>();
 	public static int curSlot;
 	
 	public static HeroClass selectedClass;
+	//class of player 2 when starting a coop run, null for solo runs
+	public static HeroClass coopClass;
 	public static boolean randomizedClass = false;
 	
 	private static final String GAME_FOLDER = "game%d";
@@ -83,6 +114,8 @@ public class GamesInProgress {
 			Info curr = check(i);
 			if (curr != null) result.add(curr);
 		}
+		Info auto = check(AUTO_SLOT);
+		if (auto != null) result.add(auto);
 		switch (SPDSettings.gamesInProgressSort()){
 			case "level": default:
 				Collections.sort(result, levelComparator);
@@ -90,6 +123,11 @@ public class GamesInProgress {
 			case "last_played":
 				Collections.sort(result, lastPlayedComparator);
 				break;
+		}
+		//the autosave is always listed first
+		if (auto != null){
+			result.remove(auto);
+			result.add(0, auto);
 		}
 
 		return result;
@@ -149,16 +187,21 @@ public class GamesInProgress {
 		info.daily = Dungeon.daily;
 		info.dailyReplay = Dungeon.dailyReplay;
 		
-		info.level = Dungeon.hero.lvl;
-		info.str = Dungeon.hero.STR;
-		info.strBonus = Dungeon.hero.STR() - Dungeon.hero.STR;
-		info.exp = Dungeon.hero.exp;
-		info.hp = Dungeon.hero.HP;
-		info.ht = Dungeon.hero.HT;
-		info.shld = Dungeon.hero.shielding();
-		info.heroClass = Dungeon.hero.heroClass;
-		info.subClass = Dungeon.hero.subClass;
-		info.armorTier = Dungeon.hero.tier();
+		info.level = Party.first().lvl;
+		info.str = Party.first().STR;
+		info.strBonus = Party.first().STR() - Party.first().STR;
+		info.exp = Party.first().exp;
+		info.hp = Party.first().HP;
+		info.ht = Party.first().HT;
+		info.shld = Party.first().shielding();
+		info.heroClass = Party.first().heroClass;
+		info.subClass = Party.first().subClass;
+		info.armorTier = Party.first().tier();
+
+		if (Party.isCoop()){
+			info.coopClass = Party.get(1).heroClass;
+			info.coopLevel = Party.get(1).lvl;
+		}
 		
 		info.goldCollected = Statistics.goldCollected;
 		info.maxDepth = Statistics.deepestFloor;
@@ -197,6 +240,10 @@ public class GamesInProgress {
 		public HeroClass heroClass;
 		public HeroSubClass subClass;
 		public int armorTier;
+
+		//partner in a coop run, null for solo runs
+		public HeroClass coopClass;
+		public int coopLevel;
 		
 		public int goldCollected;
 		public int maxDepth;

@@ -21,9 +21,12 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.DarkBlock;
 import com.shatteredpixel.shatteredpixeldungeon.effects.EmoIcon;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
@@ -154,7 +157,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		turnTo( ch.pos, Random.Int( Dungeon.level.length() ) );
 		renderShadow = true;
 		
-		if (ch != Dungeon.hero) {
+		if (!(ch instanceof Hero)) {
 			if (health == null) {
 				health = new CharHealthIndicator(ch);
 			} else {
@@ -197,10 +200,11 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 
 	public void showStatusWithIcon( int color, String text, int icon, Object... args ) {
+		if (args.length > 0) {
+			text = Messages.format( text, args );
+		}
+		if (Net.isHost()) NetEvents.status( ch, color, text, icon );
 		if (visible) {
-			if (args.length > 0) {
-				text = Messages.format( text, args );
-			}
 			float x = destinationCenter().x;
 			float y = destinationCenter().y - height()/2f;
 			int pos = DungeonTilemap.worldToTile(x, y + height(), Dungeon.level.width());
@@ -217,6 +221,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 	
 	public void move( int from, int to ) {
+		if (Net.isHost()) NetEvents.move( ch, from, to );
 		turnTo( from , to );
 
 		play( run );
@@ -258,6 +263,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 	
 	public synchronized void attack( int cell, Callback callback ) {
+		if (Net.isHost()) NetEvents.anim( ch, "a", cell );
 		animCallback = callback;
 		turnTo( ch.pos, cell );
 		play( attack );
@@ -268,6 +274,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 	
 	public synchronized void operate( int cell, Callback callback ) {
+		if (Net.isHost()) NetEvents.anim( ch, "o", cell );
 		animCallback = callback;
 		turnTo( ch.pos, cell );
 		play( operate );
@@ -278,11 +285,41 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 	
 	public synchronized void zap( int cell, Callback callback ) {
+		if (Net.isHost()) NetEvents.anim( ch, "z", cell );
 		animCallback = callback;
 		turnTo( ch.pos, cell );
 		play( zap );
 	}
 	
+	/**
+	 * Online coop client: plays an attack (a), operate (o) or zap (z) animation which happened on the host.
+	 * Sprites may run game logic when these animations end, so they finish with a neutral listener here.
+	 */
+	public synchronized void playRemote( String kind, int cell ) {
+		final Animation anim;
+		switch (kind){
+			case "a": anim = attack; break;
+			case "o": anim = operate; break;
+			case "z": anim = zap; break;
+			case "f": flash(); return;
+			default: anim = null;
+		}
+		if (anim == null || ch == null) return;
+		turnTo( ch.pos, cell );
+		listener = new Listener() {
+			@Override
+			public void onComplete( Animation completed ) {
+				listener = CharSprite.this;
+				if (completed == anim) {
+					idle();
+				} else {
+					CharSprite.this.onComplete( completed );
+				}
+			}
+		};
+		play( anim );
+	}
+
 	public void turnTo( int from, int to ) {
 		int fx = from % Dungeon.level.width();
 		int tx = to % Dungeon.level.width();
@@ -299,6 +336,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 
 	public void jump( int from, int to, float height, float duration,  Callback callback ) {
+		if (Net.isHost()) NetEvents.jump( ch, from, to, height, duration );
 		jumpCallback = callback;
 
 		jumpTweener = new JumpTweener( this, worldToCamera( to ), height, duration );
@@ -306,6 +344,15 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		parent.add( jumpTweener );
 
 		turnTo( from, to );
+	}
+
+	//used when a character gets back up after dying, e.g. a downed hero in coop
+	public void revive() {
+		play( idle, true );
+	}
+
+	public boolean showsDeath() {
+		return curAnim != null && curAnim == die;
 	}
 
 	public void die() {
@@ -357,6 +404,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	}
 	
 	public void flash() {
+		if (Net.isHost()) NetEvents.anim( ch, "f", -1 );
 		ra = ba = ga = 1f;
 		flashTime = FLASH_INTERVAL;
 	}
@@ -830,7 +878,12 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 				motion.killAndErase();
 				motion = null;
-				if (ch != null) ch.onMotionComplete();
+				//online clients only show the movement, the host handles what happens after it
+				if (Net.isClient()) {
+					if (looping()) idle();
+				} else if (ch != null) {
+					ch.onMotionComplete();
+				}
 
 				GameScene.sortMobSprites();
 				notifyAll();
@@ -846,6 +899,10 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 			Callback executing = animCallback;
 			animCallback = null;
 			executing.call();
+		} else if (Net.isClient()) {
+
+			if (anim == attack || anim == operate) idle();
+
 		} else {
 			
 			if (anim == attack) {

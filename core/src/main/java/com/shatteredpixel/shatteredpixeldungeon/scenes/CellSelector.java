@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -89,10 +92,10 @@ public class CellSelector extends ScrollArea {
 			//The extra check prevents large sprites from blocking the player from clicking adjacent tiles
 
 			//hero first
-			if (Dungeon.hero.sprite != null && Dungeon.hero.sprite.overlapsPoint( p.x, p.y )){
-				PointF c = DungeonTilemap.tileCenterToWorld(Dungeon.hero.pos);
+			if (Party.local().sprite != null && Party.local().sprite.overlapsPoint( p.x, p.y )){
+				PointF c = DungeonTilemap.tileCenterToWorld(Party.local().pos);
 				if (Math.abs(p.x - c.x) <= 12 && Math.abs(p.y - c.y) <= 12) {
-					select(Dungeon.hero.pos, event.button);
+					select(Party.local().pos, event.button);
 					return;
 				}
 			}
@@ -150,7 +153,11 @@ public class CellSelector extends ScrollArea {
 	}
 	
 	public void select( int cell, int button ) {
-		if (enabled && Dungeon.hero.ready && !GameScene.interfaceBlockingHero()
+		//online client: a quick tap after a wand is the target, not a walk
+		if (button != PointerEvent.RIGHT && GameScene.isDefaultListener( listener )
+				&& NetClient.holdTap( cell )) return;
+		//coop: the selector is disabled while the hero can't act, which doesn't apply to anytime listeners (e.g. a ping)
+		if ((enabled && Party.local().ready || listener instanceof AnytimeListener) && !GameScene.interfaceBlockingHero()
 				&& listener != null && cell != -1) {
 
 			switch (button){
@@ -163,7 +170,7 @@ public class CellSelector extends ScrollArea {
 			}
 			GameScene.ready();
 			
-		} else {
+		} else if (!CoopInput.planAhead( listener, cell )) {
 			
 			GameScene.cancel();
 			
@@ -328,7 +335,7 @@ public class CellSelector extends ScrollArea {
 
 			} else if (!directionFromAction(action).isZero()) {
 
-				Dungeon.hero.resting = false;
+				Party.local().resting = false;
 				lastCellMoved = -1;
 				if (heldAction1 == SPDAction.NONE){
 					heldAction1 = action;
@@ -341,8 +348,8 @@ public class CellSelector extends ScrollArea {
 				}
 
 				return true;
-			} else if (Dungeon.hero != null && Dungeon.hero.resting){
-				Dungeon.hero.resting = false;
+			} else if (Party.inRun() && Party.local().resting){
+				Party.local().resting = false;
 				return true;
 			}
 			
@@ -370,7 +377,7 @@ public class CellSelector extends ScrollArea {
 		if (newLeftStick != leftStickAction){
 			if (leftStickAction == SPDAction.NONE){
 				heldDelay = initialDelay();
-				Dungeon.hero.resting = false;
+				Party.local().resting = false;
 			} else if (newLeftStick == SPDAction.NONE && heldDelay > 0f){
 				heldDelay = 0f;
 				moveFromActions(leftStickAction);
@@ -384,7 +391,7 @@ public class CellSelector extends ScrollArea {
 
 		if ((heldAction1 == SPDAction.NONE && leftStickAction == SPDAction.NONE)){
 			lastCellMoved = -1;
-		} else if (Dungeon.hero.ready){
+		} else if (Party.local().ready){
 			processKeyHold();
 		}
 	}
@@ -393,7 +400,7 @@ public class CellSelector extends ScrollArea {
 	private int lastCellMoved = 0;
 
 	private boolean moveFromActions(GameAction... actions){
-		if (Dungeon.hero == null || !Dungeon.hero.ready){
+		if (!Party.inRun() || !Party.local().ready){
 			return false;
 		}
 
@@ -405,16 +412,14 @@ public class CellSelector extends ScrollArea {
 		for (GameAction action : actions) {
 			direction.offset(directionFromAction(action));
 		}
-		int cell = Dungeon.hero.pos;
+		int cell = Party.local().pos;
 		//clamp to adjacent values (-1 to +1)
 		cell += GameMath.gate(-1, direction.x, +1);
 		cell += GameMath.gate(-1, direction.y, +1) * Dungeon.level.width();
 
-		if (cell != Dungeon.hero.pos && cell != lastCellMoved){
+		if (cell != Party.local().pos && cell != lastCellMoved){
 			lastCellMoved = cell;
-			if (Dungeon.hero.handle( cell )) {
-				Dungeon.hero.next();
-			}
+			CoopInput.cell( cell );
 			return true;
 
 		} else {
@@ -464,17 +469,17 @@ public class CellSelector extends ScrollArea {
 	public void processKeyHold() {
 		//prioritize moving by controller stick over moving via keys
 		if (!directionFromAction(leftStickAction).isZero() && heldDelay < 0) {
-			enabled = Dungeon.hero.ready = true;
+			enabled = Party.local().ready = true;
 			Dungeon.observe();
 			if (moveFromActions(leftStickAction)) {
-				Dungeon.hero.ready = false;
+				Party.local().ready = false;
 			}
 		} else if (!(directionFromAction(heldAction1).offset(directionFromAction(heldAction2)).isZero())
 				&& heldDelay <= 0){
-			enabled = Dungeon.hero.ready = true;
+			enabled = Party.local().ready = true;
 			Dungeon.observe();
 			if (moveFromActions(heldAction1, heldAction2)) {
-				Dungeon.hero.ready = false;
+				Party.local().ready = false;
 			}
 		}
 	}
@@ -518,8 +523,13 @@ public class CellSelector extends ScrollArea {
 	public static abstract class Listener {
 		public abstract void onSelect( Integer cell );
 
+
 		public void onRightClick( Integer cell ){} //do nothing by default
 
 		public abstract String prompt();
+	}
+
+	//a selection which doesn't act for the hero (e.g. pointing at a cell in online coop), possible at any time
+	public interface AnytimeListener {
 	}
 }

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -196,7 +197,7 @@ public class SandalsOfNature extends Artifact {
 	public String desc() {
 		String desc = Messages.get(this, "desc_" + (level()+1));
 
-		if ( isEquipped ( Dungeon.hero ) ) {
+		if ( isEquipped ( holder() ) ) {
 			desc += "\n\n";
 
 			if (!cursed) {
@@ -308,7 +309,7 @@ public class SandalsOfNature extends Artifact {
 				if (level() < 3) seeds.add(0, item.getClass());
 				curSeedEffect = item.getClass();
 
-				Hero hero = Dungeon.hero;
+				Hero hero = curUser != null ? curUser : Party.local();
 				hero.sprite.operate( hero.pos );
 				Sample.INSTANCE.play( Assets.Sounds.PLANT );
 				hero.busy();
@@ -358,7 +359,7 @@ public class SandalsOfNature extends Artifact {
 					}
 
 					charge -= seedChargeReqs.get(curSeedEffect);
-					Talent.onArtifactUsed(Dungeon.hero);
+					Talent.onArtifactUsed(curUser);
 					updateQuickslot();
 					curUser.spendAndNext(1f);
 				}

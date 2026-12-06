@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -144,9 +146,9 @@ public class WndClericSpells extends Window {
 			this.tome = tome;
 			this.info = info;
 
-			if (!tome.canCast(Dungeon.hero, spell)){
+			if (!tome.canCast(Party.local(), spell)){
 				icon.alpha( 0.3f );
-			} else if (spell == GuidingLight.INSTANCE && spell.chargeUse(Dungeon.hero) == 0){
+			} else if (spell == GuidingLight.INSTANCE && spell.chargeUse(Party.local()) == 0){
 				icon.brightness(3);
 			}
 
@@ -157,7 +159,7 @@ public class WndClericSpells extends Window {
 		@Override
 		protected void onPointerDown() {
 			super.onPointerDown();
-			if (spell == GuidingLight.INSTANCE && spell.chargeUse(Dungeon.hero) == 0){
+			if (spell == GuidingLight.INSTANCE && spell.chargeUse(Party.local()) == 0){
 				icon.brightness(4);
 			}
 		}
@@ -165,9 +167,9 @@ public class WndClericSpells extends Window {
 		@Override
 		protected void onPointerUp() {
 			super.onPointerUp();
-			if (!tome.canCast(Dungeon.hero, spell)){
+			if (!tome.canCast(Party.local(), spell)){
 				icon.alpha( 0.3f );
-			} else if (spell == GuidingLight.INSTANCE && spell.chargeUse(Dungeon.hero) == 0){
+			} else if (spell == GuidingLight.INSTANCE && spell.chargeUse(Party.local()) == 0){
 				icon.brightness(3);
 			}
 		}
@@ -191,14 +193,14 @@ public class WndClericSpells extends Window {
 				hide();
 
 
-				if(!tome.canCast(Dungeon.hero, spell)){
+				if(!tome.canCast(Party.local(), spell)){
 					GLog.w(Messages.get(HolyTome.class, "no_spell"));
 				} else {
-					spell.onCast(tome, Dungeon.hero);
+					spell.onCast(tome, Party.local());
 
-					if (spell.targetingFlags() != -1 && Dungeon.quickslot.contains(tome)){
+					if (spell.targetingFlags() != -1 && QuickSlot.of(tome).contains(tome)){
 						tome.targetingSpell = spell;
-						QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(tome));
+						QuickSlotButton.useTargeting(QuickSlot.of(tome).getSlot(tome));
 					}
 				}
 
@@ -228,14 +230,14 @@ public class WndClericSpells extends Window {
 							break;
 						case 0:
 							hide();
-							if(!tome.canCast(Dungeon.hero, spell)){
+							if(!tome.canCast(Party.local(), spell)){
 								GLog.w(Messages.get(HolyTome.class, "no_spell"));
 							} else {
-								spell.onCast(tome, Dungeon.hero);
+								spell.onCast(tome, Party.local());
 
-								if (spell.targetingFlags() != -1 && Dungeon.quickslot.contains(tome)){
+								if (spell.targetingFlags() != -1 && QuickSlot.of(tome).contains(tome)){
 									tome.targetingSpell = spell;
-									QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(tome));
+									QuickSlotButton.useTargeting(QuickSlot.of(tome).getSlot(tome));
 								}
 							}
 							break;

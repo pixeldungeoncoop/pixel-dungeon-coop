@@ -1,0 +1,5 @@
+Erste Veröffentlichung von Pixel Dungeon COOP 0.1.0, basierend auf Shattered Pixel Dungeon 4.0.3.
+• Online-Koop für zwei Helden, jeder auf seinem eigenen Gerät, per Einladung.
+• Niedergestreckte Helden kann der Partner wiederbeleben.
+• Autospeicher-Platz und sechs Plätze zum manuellen Speichern.
+• Relay-Server für Online-Spiele lassen sich im Koop-Menü ändern.

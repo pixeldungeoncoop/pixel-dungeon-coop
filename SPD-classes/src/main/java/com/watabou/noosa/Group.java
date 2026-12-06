@@ -281,6 +281,16 @@ public class Group extends Gizmo {
 		}
 	}
 	
+	//a copy of the members, empty if the group was destroyed
+	public synchronized Gizmo[] membersCopy() {
+		if (members == null) return new Gizmo[0];
+		return members.toArray(new Gizmo[0]);
+	}
+
+	public synchronized boolean isDestroyed() {
+		return members == null;
+	}
+
 	public synchronized void clear() {
 		if (length == 0) return;
 		for (int i=0; i < length; i++) {

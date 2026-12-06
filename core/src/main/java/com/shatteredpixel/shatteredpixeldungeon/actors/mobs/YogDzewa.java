@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopBalance;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -177,7 +180,7 @@ public class YogDzewa extends Mob {
 		//end of char/mob logic
 
 		if (phase == 0){
-			if (Dungeon.hero.viewDistance >= Dungeon.level.distance(pos, Dungeon.hero.pos)) {
+			if (Party.anyHero(h -> h.viewDistance >= Dungeon.level.distance(pos, h.pos))) {
 				Dungeon.observe();
 			}
 			if (Dungeon.level.heroFOV[pos]) {
@@ -191,7 +194,7 @@ public class YogDzewa extends Mob {
 		} else {
 
 			//delay fire on a rooted hero
-			if (!targetedCells.isEmpty() && !Dungeon.hero.rooted) {
+			if (!targetedCells.isEmpty() && !Party.anyHero(h -> Party.isStanding(h) && h.rooted)) {
 				boolean terrainAffected = false;
 				HashSet<Char> affected = new HashSet<>();
 				for (int i : targetedCells) {
@@ -217,7 +220,7 @@ public class YogDzewa extends Mob {
 				Invisibility.dispel(this);
 				for (Char ch : affected) {
 
-					if (ch == Dungeon.hero) {
+					if (ch instanceof Hero) {
 						Statistics.bossScores[4] -= 500;
 					}
 
@@ -231,7 +234,7 @@ public class YogDzewa extends Mob {
 							ch.sprite.flash();
 							CellEmitter.center(pos).burst(PurpleParticle.BURST, Random.IntRange(1, 2));
 						}
-						if (!ch.isAlive() && ch == Dungeon.hero) {
+						if (!ch.isAlive() && ch instanceof Hero) {
 							Badges.validateDeathFromEnemyMagic();
 							Dungeon.fail(this);
 							GLog.n(Messages.get(Char.class, "kill", name()));
@@ -245,15 +248,18 @@ public class YogDzewa extends Mob {
 
 			if (abilityCooldown <= 0){
 
-				int beams = 1 + (HT - HP)/400;
+				int beams = 1 + (HT - HP)/(int)Math.round(400 * hpScale());
 				HashSet<Integer> affectedCells = new HashSet<>();
+				//coop: the first beam targets the current target, further beams alternate between the heroes (E30)
+				ArrayList<Hero> beamTargets = beamTargets();
 				for (int i = 0; i < beams; i++){
 
-					int targetPos = Dungeon.hero.pos;
-					if (i != 0){
+					Hero aim = beamTargets.get(i % beamTargets.size());
+					int targetPos = aim.pos;
+					if (i >= beamTargets.size()){
 						do {
-							targetPos = Dungeon.hero.pos + PathFinder.NEIGHBOURS8[Random.Int(8)];
-						} while (Dungeon.level.trueDistance(pos, Dungeon.hero.pos)
+							targetPos = aim.pos + PathFinder.NEIGHBOURS8[Random.Int(8)];
+						} while (Dungeon.level.trueDistance(pos, aim.pos)
 								> Dungeon.level.trueDistance(pos, targetPos));
 					}
 					targetedCells.add(targetPos);
@@ -261,20 +267,27 @@ public class YogDzewa extends Mob {
 					affectedCells.addAll(b.path);
 				}
 
-				//remove one beam if multiple shots would cause every cell next to the hero to be targeted
-				boolean allAdjTargeted = true;
-				for (int i : PathFinder.NEIGHBOURS9){
-					if (!affectedCells.contains(Dungeon.hero.pos + i) && Dungeon.level.passable[Dungeon.hero.pos + i]){
-						allAdjTargeted = false;
-						break;
+				//remove one beam if multiple shots would cause every cell next to a hero to be targeted
+				for (Hero aim : beamTargets) {
+					boolean allAdjTargeted = true;
+					for (int i : PathFinder.NEIGHBOURS9) {
+						if (!affectedCells.contains(aim.pos + i) && Dungeon.level.passable[aim.pos + i]) {
+							allAdjTargeted = false;
+							break;
+						}
 					}
-				}
-				if (allAdjTargeted){
-					targetedCells.remove(targetedCells.size()-1);
+					if (allAdjTargeted && targetedCells.size() > 1) {
+						targetedCells.remove(targetedCells.size() - 1);
+					}
 				}
 
 				//don't want to overly punish players with slow move or attack speed
-				float delay = GameMath.gate(TICK, (int)Math.ceil(Dungeon.hero.cooldown()), 3*TICK);
+				//coop: the warning time depends on the slower hero
+				float slowest = 0;
+				for (Hero h : beamTargets){
+					slowest = Math.max(slowest, h.cooldown());
+				}
+				float delay = GameMath.gate(TICK, (int)Math.ceil(slowest), 3*TICK);
 
 				for (int i : targetedCells){
 					Ballistica b = new Ballistica(pos, i, Ballistica.WONT_STOP);
@@ -285,7 +298,7 @@ public class YogDzewa extends Mob {
 				}
 
 				spend( delay );
-				Dungeon.hero.interrupt();
+				Party.interruptAll();
 
 				abilityCooldown += Random.NormalFloat(MIN_ABILITY_CD, MAX_ABILITY_CD);
 				abilityCooldown -= (phase - 1);
@@ -303,7 +316,8 @@ public class YogDzewa extends Mob {
 				int spawnPos = -1;
 				for (int i : PathFinder.NEIGHBOURS8){
 					if (Actor.findChar(pos+i) == null){
-						if (spawnPos == -1 || Dungeon.level.trueDistance(Dungeon.hero.pos, spawnPos) > Dungeon.level.trueDistance(Dungeon.hero.pos, pos+i)){
+						Hero near = Party.nearestOrFirst(pos);
+						if (spawnPos == -1 || Dungeon.level.trueDistance(near.pos, spawnPos) > Dungeon.level.trueDistance(near.pos, pos+i)){
 							spawnPos = pos + i;
 						}
 					}
@@ -313,7 +327,8 @@ public class YogDzewa extends Mob {
 				if (spawnPos == -1){
 					for (int i : PathFinder.NEIGHBOURS8){
 						if (Actor.findChar(pos+i) instanceof Sheep){
-							if (spawnPos == -1 || Dungeon.level.trueDistance(Dungeon.hero.pos, spawnPos) > Dungeon.level.trueDistance(Dungeon.hero.pos, pos+i)){
+							Hero near = Party.nearestOrFirst(pos);
+							if (spawnPos == -1 || Dungeon.level.trueDistance(near.pos, spawnPos) > Dungeon.level.trueDistance(near.pos, pos+i)){
 								spawnPos = pos + i;
 							}
 						}
@@ -327,7 +342,7 @@ public class YogDzewa extends Mob {
 					summon.pos = spawnPos;
 					GameScene.add( summon );
 					Actor.add( new Pushing( summon, pos, summon.pos ) );
-					summon.beckon(Dungeon.hero.pos);
+					summon.beckon(Party.nearestOrFirst(summon.pos).pos);
 					Dungeon.level.occupyCell(summon);
 
 					summonCooldown += Random.NormalFloat(MIN_SUMMON_CD, MAX_SUMMON_CD);
@@ -397,9 +412,9 @@ public class YogDzewa extends Mob {
 		if (phase == 0 || findFist() != null) return;
 
 		if (phase < 4) {
-			HP = Math.max(HP, HT - 300 * phase);
+			HP = Math.max(HP, HT - Math.round(300 * hpScale()) * phase);
 		} else if (phase == 4) {
-			HP = Math.max(HP, 100);
+			HP = Math.max(HP, Math.round(100 * hpScale()));
 		}
 		int dmgTaken = preHP - HP;
 
@@ -408,7 +423,7 @@ public class YogDzewa extends Mob {
 			summonCooldown -= dmgTaken / 10f;
 		}
 
-		if (phase < 4 && HP <= HT - 300*phase){
+		if (phase < 4 && HP <= HT - Math.round(300 * hpScale())*phase){
 
 			phase++;
 
@@ -431,10 +446,13 @@ public class YogDzewa extends Mob {
 
 		}
 
-		LockedFloor lock = Dungeon.hero.buff(LockedFloor.class);
-		if (lock != null && !isImmune(src.getClass()) && !isInvulnerable(src.getClass())){
-			if (Dungeon.isChallenged(Challenges.STRONGER_BOSSES))   lock.addTime(dmgTaken/3f);
-			else                                                    lock.addTime(dmgTaken/2f);
+		//coop: the lock timer of every hero is affected
+		for (Hero lockHero : Party.heroes) {
+			LockedFloor lock = lockHero.buff(LockedFloor.class);
+			if (lock != null && !isImmune(src.getClass()) && !isInvulnerable(src.getClass())){
+				if (Dungeon.isChallenged(Challenges.STRONGER_BOSSES))   lock.addTime(dmgTaken/3f);
+				else                                                    lock.addTime(dmgTaken/2f);
+			}
 		}
 
 	}
@@ -471,6 +489,25 @@ public class YogDzewa extends Mob {
 		Dungeon.level.occupyCell(fist);
 	}
 
+	//coop: the standing heroes in beam order, the current target first
+	private ArrayList<Hero> beamTargets(){
+		ArrayList<Hero> result = new ArrayList<>();
+		if (enemy instanceof Hero && Party.isStanding((Hero) enemy)){
+			result.add((Hero) enemy);
+		}
+		for (Hero h : Party.heroes){
+			if (!result.contains(h) && Party.isStanding(h)) result.add(h);
+		}
+		if (result.isEmpty()) result.add(Party.nearestOrFirst(pos));
+		return result;
+	}
+
+	//boss health is scaled in coop, thresholds which depend on absolute health scale with it.
+	//The factor it was scaled with counts, not the current setting.
+	protected float hpScale(){
+		return coopScaled ? coopHpMult : 1f;
+	}
+
 	public void updateVisibility( Level level ){
 		int viewDistance = 4;
 		if (phase > 1 && isAlive()){
@@ -480,9 +517,11 @@ public class YogDzewa extends Mob {
 			viewDistance = Math.min(viewDistance, 2);
 		}
 		level.viewDistance = viewDistance;
-		if (Dungeon.hero != null) {
-			if (Dungeon.hero.buff(Light.class) == null) {
-				Dungeon.hero.viewDistance = level.viewDistance;
+		if (Party.inRun()) {
+			for (Hero h : Party.heroes) {
+				if (h.buff(Light.class) == null) {
+					h.viewDistance = level.viewDistance;
+				}
 			}
 			Dungeon.observe();
 		}

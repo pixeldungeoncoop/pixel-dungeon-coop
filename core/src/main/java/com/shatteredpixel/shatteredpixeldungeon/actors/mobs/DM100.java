@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -104,7 +105,7 @@ public class DM100 extends Mob {
 					enemy.sprite.flash();
 				}
 				
-				if (enemy == Dungeon.hero) {
+				if (enemy instanceof Hero) {
 					
 					PixelScene.shake( 2, 0.3f );
 					

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
@@ -77,7 +78,7 @@ public class VialOfBlood extends Trinket {
 	}
 
 	public static int maxHealPerTurn(int level){
-		int maxHP = Dungeon.hero == null ? 20 : Dungeon.hero.HT;
+		int maxHP = !Party.inRun() ? 20 : (trinketHolder(VialOfBlood.class) != null ? trinketHolder(VialOfBlood.class).HT : Party.first().HT);
 		if (level == -1){
 			return maxHP;
 		} else {

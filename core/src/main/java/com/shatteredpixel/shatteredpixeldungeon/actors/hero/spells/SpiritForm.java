@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -78,7 +81,7 @@ public class SpiritForm extends ClericSpell {
 
 	@Override
 	public String desc() {
-		return Messages.get(this, "desc", ringLevel(), artifactLevel()) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Dungeon.hero));
+		return Messages.get(this, "desc", ringLevel(), artifactLevel()) + "\n\n" + Messages.get(this, "charge_cost", (int)chargeUse(Party.local()));
 	}
 
 	@Override
@@ -99,11 +102,11 @@ public class SpiritForm extends ClericSpell {
 	}
 
 	public static int ringLevel(){
-		return Dungeon.hero.pointsInTalent(Talent.SPIRIT_FORM);
+		return Party.acting().pointsInTalent(Talent.SPIRIT_FORM);
 	}
 
 	public static int artifactLevel(){
-		return 2 + 2*Dungeon.hero.pointsInTalent(Talent.SPIRIT_FORM);
+		return 2 + 2*Party.acting().pointsInTalent(Talent.SPIRIT_FORM);
 	}
 
 	public static class SpiritFormBuff extends FlavourBuff{
@@ -135,7 +138,7 @@ public class SpiritForm extends ClericSpell {
 			this.effect = effect;
 			if (effect instanceof RingOfMight){
 				((Ring) effect).level(ringLevel());
-				Dungeon.hero.updateHT( false );
+				hero().updateHT( false );
 			}
 		}
 
@@ -143,7 +146,7 @@ public class SpiritForm extends ClericSpell {
 		public void detach() {
 			super.detach();
 			if (effect instanceof RingOfMight){
-				Dungeon.hero.updateHT( false );
+				hero().updateHT( false );
 			}
 		}
 
@@ -193,14 +196,15 @@ public class SpiritForm extends ClericSpell {
 
 	public static void applyActiveArtifactEffect(ClassArmor armor, Artifact effect){
 		if (effect instanceof AlchemistsToolkit){
-			Talent.onArtifactUsed(Dungeon.hero);
+			Talent.onArtifactUsed(Party.acting());
+			if (WndAlchemy.openRemote(Party.acting(), (AlchemistsToolkit) effect)) return;
 			AlchemyScene.assignToolkit((AlchemistsToolkit) effect);
 			Game.switchScene(AlchemyScene.class);
 
 		} else if (effect instanceof DriedRose){
 			ArrayList<Integer> spawnPoints = new ArrayList<>();
 			for (int i = 0; i < PathFinder.NEIGHBOURS8.length; i++) {
-				int p = Dungeon.hero.pos + PathFinder.NEIGHBOURS8[i];
+				int p = Party.acting().pos + PathFinder.NEIGHBOURS8[i];
 				if (Actor.findChar(p) == null && !Dungeon.level.solid[p]) {
 					spawnPoints.add(p);
 				}
@@ -211,22 +215,22 @@ public class SpiritForm extends ClericSpell {
 				w.HP = w.HT = 20 + 8*artifactLevel();
 				Buff.affect(w, Corruption.class);
 			}
-			Talent.onArtifactUsed(Dungeon.hero);
-			Dungeon.hero.spendAndNext(1f);
+			Talent.onArtifactUsed(Party.acting());
+			Party.acting().spendAndNext(1f);
 
 		} else if (effect instanceof EtherealChains){
 			GameScene.selectCell(((EtherealChains) effect).caster);
-			if (Dungeon.quickslot.contains(armor)) {
-				QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(armor));
+			if (QuickSlot.of(armor).contains(armor)) {
+				QuickSlotButton.useTargeting(QuickSlot.of(armor).getSlot(armor));
 			}
 
 		} else if (effect instanceof HornOfPlenty){
-			((HornOfPlenty) effect).doEatEffect(Dungeon.hero, 1);
+			((HornOfPlenty) effect).doEatEffect(Party.acting(), 1);
 
 		} else if (effect instanceof MasterThievesArmband){
 			GameScene.selectCell(((MasterThievesArmband) effect).targeter);
-			if (Dungeon.quickslot.contains(armor)) {
-				QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(armor));
+			if (QuickSlot.of(armor).contains(armor)) {
+				QuickSlotButton.useTargeting(QuickSlot.of(armor).getSlot(armor));
 			}
 
 		} else if (effect instanceof SandalsOfNature){
@@ -236,19 +240,19 @@ public class SpiritForm extends ClericSpell {
 			);
 
 			GameScene.selectCell(((SandalsOfNature) effect).cellSelector);
-			if (Dungeon.quickslot.contains(armor)) {
-				QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(armor));
+			if (QuickSlot.of(armor).contains(armor)) {
+				QuickSlotButton.useTargeting(QuickSlot.of(armor).getSlot(armor));
 			}
 
 		} else if (effect instanceof TalismanOfForesight){
 			GameScene.selectCell(((TalismanOfForesight) effect).scry);
 
 		} else if (effect instanceof TimekeepersHourglass){
-			Buff.affect(Dungeon.hero, Swiftthistle.TimeBubble.class).reset(artifactLevel());
-			Dungeon.hero.spendAndNext(1f);
+			Buff.affect(Party.acting(), Swiftthistle.TimeBubble.class).reset(artifactLevel());
+			Party.acting().spendAndNext(1f);
 
 		} else if (effect instanceof UnstableSpellbook){
-			((UnstableSpellbook) effect).doReadEffect(Dungeon.hero);
+			((UnstableSpellbook) effect).doReadEffect(Party.acting());
 
 		} else if (effect instanceof SkeletonKey){
 			GameScene.selectCell(((SkeletonKey) effect).targeter);

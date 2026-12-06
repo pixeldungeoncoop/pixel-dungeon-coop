@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
@@ -105,7 +107,9 @@ public class Enchanting extends ItemSprite {
 
 	public static void show( Char ch, Item item ) {
 
-		if (!ch.sprite.visible) {
+		if (Net.isHost()) NetEvents.enchanting( ch, item );
+
+		if (ch.sprite == null || !ch.sprite.visible) {
 			return;
 		}
 

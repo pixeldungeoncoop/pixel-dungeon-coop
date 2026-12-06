@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -418,29 +422,60 @@ public class Badges {
 		displayBadge( badge );
 	}
 	
+	//coop: the highest value of any hero
+	private static int maxHeroLevel(){
+		int lvl = 0;
+		for (Hero h : Party.heroes) lvl = Math.max(lvl, h.lvl);
+		return lvl;
+	}
+
+	private static int maxHeroSTR(){
+		int str = 0;
+		for (Hero h : Party.heroes) str = Math.max(str, h.STR);
+		return str;
+	}
+
+	/**
+	 * Coop: only badges which can clearly be attributed to one hero are awarded (E43),
+	 * so that solo badges stay meaningful.
+	 */
+	private static boolean coopAllowed( Badge badge ){
+		if (!Party.isCoop()) return true;
+		switch (badge){
+			case LEVEL_REACHED_1: case LEVEL_REACHED_2: case LEVEL_REACHED_3: case LEVEL_REACHED_4: case LEVEL_REACHED_5:
+			case STRENGTH_ATTAINED_1: case STRENGTH_ATTAINED_2: case STRENGTH_ATTAINED_3: case STRENGTH_ATTAINED_4: case STRENGTH_ATTAINED_5:
+			case MASTERY_WARRIOR: case MASTERY_MAGE: case MASTERY_ROGUE: case MASTERY_HUNTRESS: case MASTERY_DUELIST: case MASTERY_CLERIC:
+			case UNLOCK_MAGE: case UNLOCK_ROGUE: case UNLOCK_HUNTRESS: case UNLOCK_DUELIST: case UNLOCK_CLERIC:
+			case MASTERY_COMBO: case TAKING_THE_MICK: case FOUND_RATMOGRIFY:
+				return true;
+			default:
+				return badge.type == BadgeType.JOURNAL;
+		}
+	}
+
 	public static void validateLevelReached() {
 		Badge badge = null;
 		
-		if (!local.contains( Badge.LEVEL_REACHED_1 ) && Dungeon.hero.lvl >= 6) {
+		if (!local.contains( Badge.LEVEL_REACHED_1 ) && maxHeroLevel() >= 6) {
 			badge = Badge.LEVEL_REACHED_1;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.LEVEL_REACHED_2 ) && Dungeon.hero.lvl >= 12) {
+		if (!local.contains( Badge.LEVEL_REACHED_2 ) && maxHeroLevel() >= 12) {
 			if (badge != null) unlock(badge);
 			badge = Badge.LEVEL_REACHED_2;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.LEVEL_REACHED_3 ) && Dungeon.hero.lvl >= 18) {
+		if (!local.contains( Badge.LEVEL_REACHED_3 ) && maxHeroLevel() >= 18) {
 			if (badge != null) unlock(badge);
 			badge = Badge.LEVEL_REACHED_3;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.LEVEL_REACHED_4 ) && Dungeon.hero.lvl >= 24) {
+		if (!local.contains( Badge.LEVEL_REACHED_4 ) && maxHeroLevel() >= 24) {
 			if (badge != null) unlock(badge);
 			badge = Badge.LEVEL_REACHED_4;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.LEVEL_REACHED_5 ) && Dungeon.hero.lvl >= 30) {
+		if (!local.contains( Badge.LEVEL_REACHED_5 ) && maxHeroLevel() >= 30) {
 			if (badge != null) unlock(badge);
 			badge = Badge.LEVEL_REACHED_5;
 			local.add( badge );
@@ -452,26 +487,26 @@ public class Badges {
 	public static void validateStrengthAttained() {
 		Badge badge = null;
 		
-		if (!local.contains( Badge.STRENGTH_ATTAINED_1 ) && Dungeon.hero.STR >= 12) {
+		if (!local.contains( Badge.STRENGTH_ATTAINED_1 ) && maxHeroSTR() >= 12) {
 			badge = Badge.STRENGTH_ATTAINED_1;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.STRENGTH_ATTAINED_2 ) && Dungeon.hero.STR >= 14) {
+		if (!local.contains( Badge.STRENGTH_ATTAINED_2 ) && maxHeroSTR() >= 14) {
 			if (badge != null) unlock(badge);
 			badge = Badge.STRENGTH_ATTAINED_2;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.STRENGTH_ATTAINED_3 ) && Dungeon.hero.STR >= 16) {
+		if (!local.contains( Badge.STRENGTH_ATTAINED_3 ) && maxHeroSTR() >= 16) {
 			if (badge != null) unlock(badge);
 			badge = Badge.STRENGTH_ATTAINED_3;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.STRENGTH_ATTAINED_4 ) && Dungeon.hero.STR >= 18) {
+		if (!local.contains( Badge.STRENGTH_ATTAINED_4 ) && maxHeroSTR() >= 18) {
 			if (badge != null) unlock(badge);
 			badge = Badge.STRENGTH_ATTAINED_4;
 			local.add( badge );
 		}
-		if (!local.contains( Badge.STRENGTH_ATTAINED_5 ) && Dungeon.hero.STR >= 20) {
+		if (!local.contains( Badge.STRENGTH_ATTAINED_5 ) && maxHeroSTR() >= 20) {
 			if (badge != null) unlock(badge);
 			badge = Badge.STRENGTH_ATTAINED_5;
 			local.add( badge );
@@ -701,7 +736,7 @@ public class Badges {
 		//doesn't actually use catalogs, but triggers at the same time effectively
 		if (!local.contains(Badge.CATALOG_POTIONS_SCROLLS)
 				&& Potion.allKnown() && Scroll.allKnown()
-				&& Dungeon.hero != null && Dungeon.hero.isAlive()){
+				&& Party.inRun() && !Party.allDowned()){
 			local.add(Badge.CATALOG_POTIONS_SCROLLS);
 			displayBadge(Badge.CATALOG_POTIONS_SCROLLS);
 		}
@@ -864,7 +899,7 @@ public class Badges {
 			displayBadge( badge );
 			
 			if (badge == Badge.BOSS_SLAIN_1) {
-				badge = firstBossClassBadges.get(Dungeon.hero.heroClass);
+				badge = firstBossClassBadges.get(Party.first().heroClass);
 				if (badge == null) return;
 				local.add( badge );
 				unlock(badge);
@@ -885,7 +920,7 @@ public class Badges {
 				}
 			} else if (badge == Badge.BOSS_SLAIN_3) {
 
-				badge = thirdBossSubclassBadges.get(Dungeon.hero.subClass);
+				badge = thirdBossSubclassBadges.get(Party.first().subClass);
 				if (badge == null) return;
 				local.add( badge );
 				unlock(badge);
@@ -905,7 +940,7 @@ public class Badges {
 				}
 			}
 
-			if (Statistics.qualifiedForBossRemainsBadge && Dungeon.hero.belongings.getItem(RemainsItem.class) != null){
+			if (Statistics.qualifiedForBossRemainsBadge && Party.first().belongings.getItem(RemainsItem.class) != null){
 				badge = Badge.BOSS_SLAIN_REMAINS;
 				local.add( badge );
 				displayBadge( badge );
@@ -941,9 +976,13 @@ public class Badges {
 	}
 	
 	public static void validateMastery() {
+		validateMastery( Party.first() );
+	}
+
+	public static void validateMastery( Hero hero ) {
 		
 		Badge badge = null;
-		switch (Dungeon.hero.heroClass) {
+		switch (hero.heroClass) {
 			case WARRIOR:
 				badge = Badge.MASTERY_WARRIOR;
 				break;
@@ -990,18 +1029,21 @@ public class Badges {
 	}
 
 	public static void validateDuelistUnlock(){
-		if (!isUnlocked(Badge.UNLOCK_DUELIST) && Dungeon.hero != null
-				&& Dungeon.hero.belongings.weapon instanceof MeleeWeapon
-				&& ((MeleeWeapon) Dungeon.hero.belongings.weapon).tier >= 2
-				&& ((MeleeWeapon) Dungeon.hero.belongings.weapon).STRReq() <= Dungeon.hero.STR()){
+		if (!Party.inRun()) return;
+		for (Hero hero : Party.heroes) {
+			if (!isUnlocked(Badge.UNLOCK_DUELIST)
+					&& hero.belongings.weapon instanceof MeleeWeapon
+					&& ((MeleeWeapon) hero.belongings.weapon).tier >= 2
+					&& ((MeleeWeapon) hero.belongings.weapon).STRReq() <= hero.STR()) {
 
-			if (Dungeon.hero.belongings.weapon.isIdentified() &&
-					((MeleeWeapon) Dungeon.hero.belongings.weapon).STRReq() <= Dungeon.hero.STR()) {
-				displayBadge(Badge.UNLOCK_DUELIST);
+				if (hero.belongings.weapon.isIdentified() &&
+						((MeleeWeapon) hero.belongings.weapon).STRReq() <= hero.STR()) {
+					displayBadge(Badge.UNLOCK_DUELIST);
 
-			} else if (!Dungeon.hero.belongings.weapon.isIdentified() &&
-					((MeleeWeapon) Dungeon.hero.belongings.weapon).STRReq(0) <= Dungeon.hero.STR()){
-				displayBadge(Badge.UNLOCK_DUELIST);
+				} else if (!hero.belongings.weapon.isIdentified() &&
+						((MeleeWeapon) hero.belongings.weapon).STRReq(0) <= hero.STR()) {
+					displayBadge(Badge.UNLOCK_DUELIST);
+				}
 			}
 		}
 	}
@@ -1028,14 +1070,14 @@ public class Badges {
 
 		//technically player can also not spend talent points if they want for some reason
 		if (Statistics.qualifiedForRandomVictoryBadge
-				&& Dungeon.hero.subClass != null
-				&& Dungeon.hero.armorAbility != null){
+				&& Party.first().subClass != null
+				&& Party.first().armorAbility != null){
 			badge = Badge.VICTORY_RANDOM;
 			local.add( badge );
 			displayBadge( badge );
 		}
 
-		badge = victoryClassBadges.get(Dungeon.hero.heroClass);
+		badge = victoryClassBadges.get(Party.first().heroClass);
 		if (badge == null) return;
 		local.add( badge );
 		unlock(badge);
@@ -1054,9 +1096,10 @@ public class Badges {
 	}
 
 	public static void validateTakingTheMick(Object cause){
-		if ((cause == Dungeon.hero || cause instanceof Explosive.ExplosiveCurseBomb)
-				&& Dungeon.hero.belongings.attackingWeapon() instanceof Pickaxe
-				&& Dungeon.hero.belongings.attackingWeapon().level() >= 20){
+		Hero hero = cause instanceof Hero ? (Hero) cause : Party.acting();
+		if ((cause instanceof Hero || cause instanceof Explosive.ExplosiveCurseBomb)
+				&& hero.belongings.attackingWeapon() instanceof Pickaxe
+				&& hero.belongings.attackingWeapon().level() >= 20){
 			local.add( Badge.TAKING_THE_MICK );
 			displayBadge(Badge.TAKING_THE_MICK);
 		}
@@ -1146,7 +1189,7 @@ public class Badges {
 		local.add( Badge.HAPPY_END );
 		displayBadge( Badge.HAPPY_END );
 
-		if( Dungeon.hero.belongings.getItem(RemainsItem.class) != null ){
+		if( Party.first().belongings.getItem(RemainsItem.class) != null ){
 			local.add( Badge.HAPPY_END_REMAINS );
 			displayBadge( Badge.HAPPY_END_REMAINS );
 		}
@@ -1177,9 +1220,12 @@ public class Badges {
 	
 	private static void displayBadge( Badge badge ) {
 
-		if (badge == null || (badge.type != BadgeType.JOURNAL && !Dungeon.customSeedText.isEmpty())) {
+		if (badge == null || (badge.type != BadgeType.JOURNAL && !Dungeon.customSeedText.isEmpty()) || !coopAllowed(badge)) {
 			return;
 		}
+
+		//online coop: the partner plays the same run and earns the badge on their device too
+		if (Net.isHost()) NetHost.forwardBadge( badge );
 		
 		if (isUnlocked( badge )) {
 			
@@ -1198,6 +1244,14 @@ public class Badges {
 		}
 	}
 	
+	//online coop client: a badge earned in the host's game
+	public static void unlockFromHost( Badge badge ){
+		if (badge == null || isUnlocked(badge)) return;
+		unlock(badge);
+		PixelScene.showBadge( badge );
+		saveGlobal();
+	}
+
 	public static boolean isUnlocked( Badge badge ) {
 		return global.contains( badge );
 	}
@@ -1214,6 +1268,7 @@ public class Badges {
 	}
 	
 	public static void unlock( Badge badge ){
+		if (badge != null && !coopAllowed(badge)) return;
 		if (!isUnlocked(badge) && (badge.type == BadgeType.JOURNAL || Dungeon.customSeedText.isEmpty())){
 			global.add( badge );
 			saveNeeded = true;

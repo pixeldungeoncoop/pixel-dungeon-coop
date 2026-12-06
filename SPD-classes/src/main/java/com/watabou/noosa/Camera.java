@@ -233,9 +233,13 @@ public class Camera extends Gizmo {
 		return x >= this.x && y >= this.y && x < this.x + screenWidth && y < this.y + screenHeight;
 	}
 	
+	//true after the player moved the camera by hand, until something points it somewhere on purpose
+	public boolean userMoved = false;
+
 	public synchronized void shift( PointF point ){
 		scroll.offset(point);
 		panIntensity = 0f;
+		userMoved = true;
 	}
 
 	public synchronized void setCenterOffset( float x, float y ){
@@ -249,6 +253,7 @@ public class Camera extends Gizmo {
 	}
 	
 	public synchronized void snapTo(float x, float y ) {
+		userMoved = false;
 		scroll.set( x - width / 2f, y - height / 2f ).offset(centerOffset);
 		panIntensity = 0f;
 		followTarget = null;
@@ -259,6 +264,7 @@ public class Camera extends Gizmo {
 	}
 	
 	public synchronized void panTo( PointF dst, float intensity ){
+		userMoved = false;
 		panTarget = dst.offset(centerOffset);
 		panIntensity = intensity;
 		followTarget = null;

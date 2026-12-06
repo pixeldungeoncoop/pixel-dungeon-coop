@@ -96,6 +96,8 @@ public abstract class CrystalWispSprite extends MobSprite {
 	@Override
 	public void link(Char ch) {
 		super.link(ch);
+		//coop: an online client links its sprites again with every state of the host, the old one has to go
+		if (light != null) light.killAndErase();
 		light = new TorchHalo( this );
 		light.hardlight(blood() & 0x00FFFFFF);
 		light.alpha(0.3f);

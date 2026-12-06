@@ -140,6 +140,19 @@ public class NinePatch extends Visual {
 		dirty = true;
 	}
 	
+	//texture coordinates of the whole patch
+	public RectF outerUV() {
+		return outterF;
+	}
+
+	public boolean flippedHorizontal() {
+		return flipHorizontal;
+	}
+
+	public boolean flippedVertical() {
+		return flipVertical;
+	}
+
 	public int marginLeft() {
 		return marginLeft;
 	}

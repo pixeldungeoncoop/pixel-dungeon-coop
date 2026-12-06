@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -60,7 +61,7 @@ public class Dread extends Buff {
 	public boolean act() {
 
 		if (!Dungeon.level.heroFOV[target.pos]
-				&& Dungeon.level.distance(target.pos, Dungeon.hero.pos) >= 6) {
+				&& Dungeon.level.distance(target.pos, Party.nearestOrFirst(target.pos).pos) >= 6) {
 			if (target instanceof Mob){
 				((Mob) target).EXP /= 2;
 			}

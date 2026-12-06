@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.traps;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -46,7 +47,7 @@ public class ExplosiveTrap extends Trap {
 		}
 
 		new Bomb().explode(pos);
-		if (reclaimed && !Dungeon.hero.isAlive()) {
+		if (reclaimed && Party.allDowned()) {
 			Badges.validateDeathFromFriendlyMagic();
 		}
 	}

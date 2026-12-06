@@ -49,7 +49,11 @@ public class PhaseShift extends TargetedSpell {
 		final Char ch = Actor.findChar(bolt.collisionPos);
 		
 		if (ch != null) {
-			if (ScrollOfTeleportation.teleportChar(ch)){
+			//phase shift only moves its target (E44)
+			ScrollOfTeleportation.bringPartners = false;
+			boolean teleported = ScrollOfTeleportation.teleportChar(ch);
+			ScrollOfTeleportation.bringPartners = true;
+			if (teleported){
 
 				if (ch instanceof Mob) {
 					if (((Mob) ch).state == ((Mob) ch).HUNTING) ((Mob) ch).state = ((Mob) ch).WANDERING;

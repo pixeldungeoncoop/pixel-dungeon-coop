@@ -32,6 +32,22 @@ import com.watabou.utils.Random;
 import java.util.HashMap;
 
 public class Splash {
+
+	//coop: the factory of a splash, for an online client which shows it too
+	public static Emitter.Factory factory( int color, float dir, float cone ){
+		SplashFactory fact = new SplashFactory();
+		fact.color = color;
+		fact.dir = dir;
+		fact.cone = cone;
+		return fact;
+	}
+
+	public static float[] describe( Emitter.Factory f ){
+		if (!(f instanceof SplashFactory)) return null;
+		SplashFactory s = (SplashFactory) f;
+		return new float[]{ s.color, s.dir, s.cone };
+	}
+
 	
 	public static void at( int cell, final int color, int n ) {
 		at( DungeonTilemap.tileCenterToWorld( cell ), color, n );

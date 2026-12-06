@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
@@ -30,6 +32,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HoldFast;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -108,7 +111,7 @@ public class Toolbar extends Component {
 			@Override
 			protected void onClick() {
 				if (QuickSlotButton.targetingSlot != -1){
-					int cell = QuickSlotButton.autoAim(QuickSlotButton.lastTarget, Dungeon.quickslot.getItem(QuickSlotButton.targetingSlot));
+					int cell = QuickSlotButton.autoAim(QuickSlotButton.lastTarget, Party.local().quickslot.getItem(QuickSlotButton.targetingSlot));
 
 					if (cell != -1){
 						GameScene.handleCell(cell);
@@ -119,15 +122,15 @@ public class Toolbar extends Component {
 					return;
 				}
 
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
 
 					String[] slotNames = new String[6];
 					Image[] slotIcons = new Image[6];
 					for (int i = 0; i < 6; i++){
-						Item item = Dungeon.quickslot.getItem(i);
+						Item item = Party.local().quickslot.getItem(i);
 
-						if (item != null && !Dungeon.quickslot.isPlaceholder(i) &&
-								(!Dungeon.hero.belongings.lostInventory() || item.keptThroughLostInventory())){
+						if (item != null && !Party.local().quickslot.isPlaceholder(i) &&
+								(!Party.local().belongings.lostInventory() || item.keptThroughLostInventory())){
 							slotNames[i] = Messages.titleCase(item.name());
 							slotIcons[i] = new ItemSprite(item);
 						} else {
@@ -150,10 +153,10 @@ public class Toolbar extends Component {
 					Game.scene().addToFront(new RadialMenu(Messages.get(Toolbar.class, "quickslot_prompt"), info, slotNames, slotIcons) {
 						@Override
 						public void onSelect(int idx, boolean alt) {
-							Item item = Dungeon.quickslot.getItem(idx);
+							Item item = Party.local().quickslot.getItem(idx);
 
-							if (item == null || Dungeon.quickslot.isPlaceholder(idx)
-									|| (Dungeon.hero.belongings.lostInventory() && !item.keptThroughLostInventory())
+							if (item == null || Party.local().quickslot.isPlaceholder(idx)
+									|| (Party.local().belongings.lostInventory() && !item.keptThroughLostInventory())
 									|| alt){
 								//TODO would be nice to use a radial menu for this too
 								// Also a bunch of code could be moved out of here into subclasses of RadialMenu
@@ -177,7 +180,7 @@ public class Toolbar extends Component {
 								});
 							} else {
 
-								item.execute(Dungeon.hero);
+								CoopInput.item(item, null);
 								if (item.usesTargeting) {
 									QuickSlotButton.useTargeting(idx);
 								}
@@ -198,9 +201,9 @@ public class Toolbar extends Component {
 		add(btnWait = new Tool(24, 0, 20, 26) {
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null &&  Dungeon.hero.ready && !GameScene.cancel()) {
+				if (Party.inRun() &&  Party.local().ready && !GameScene.cancel()) {
 					examining = false;
-					Dungeon.hero.rest(false);
+					CoopInput.rest(false);
 				}
 			}
 			
@@ -220,9 +223,9 @@ public class Toolbar extends Component {
 			}
 
 			protected boolean onLongClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
 					examining = false;
-					Dungeon.hero.rest(true);
+					CoopInput.rest(true);
 				}
 				return true;
 			}
@@ -233,9 +236,9 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
 					examining = false;
-					Dungeon.hero.rest(true);
+					CoopInput.rest(true);
 				}
 			}
 
@@ -250,29 +253,16 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
-					Dungeon.hero.waitOrPickup = true;
-					if ((Dungeon.level.heaps.get(Dungeon.hero.pos) != null || Dungeon.hero.canSelfTrample())
-						&& Dungeon.hero.handle(Dungeon.hero.pos)){
-						//trigger hold fast and patient strike here, even if the hero didn't specifically wait
-						if (Dungeon.hero.hasTalent(Talent.HOLD_FAST)){
-							Buff.affect(Dungeon.hero, HoldFast.class).pos = Dungeon.hero.pos;
-						}
-						if (Dungeon.hero.hasTalent(Talent.PATIENT_STRIKE)){
-							Buff.affect(Dungeon.hero, Talent.PatientStrikeTracker.class).pos = Dungeon.hero.pos;
-						}
-						Dungeon.hero.next();
-					} else {
-						examining = false;
-						Dungeon.hero.rest(false);
-					}
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+					examining = false;
+					CoopInput.waitOrPickup();
 				}
 			}
 
 			protected boolean onLongClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
 					examining = false;
-					Dungeon.hero.rest(true);
+					CoopInput.rest(true);
 				}
 				return true;
 			}
@@ -287,13 +277,18 @@ public class Toolbar extends Component {
 		add(btnSearch = new Tool(44, 0, 20, 26) {
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready) {
-					if (!examining && !GameScene.cancel()) {
+				//online: examining is possible at any time, only searching needs the own turn
+				boolean ready = Party.local().ready;
+				if (Party.inRun() && (ready || Net.isOnline())) {
+					//outside the own turn the hero's planned way stays, only a selection is cancelled
+					if (!examining && !(ready ? GameScene.cancel() : GameScene.cancelCellSelector())) {
 						GameScene.selectCell(informer);
 						examining = true;
 					} else if (examining) {
-						informer.onSelect(null);
-						Dungeon.hero.search(true);
+						//coop: the selection has to end here, an online client keeps a selection which is
+						//still active when its turn comes again (GameScene.clientReady)
+						GameScene.cancelCellSelector();
+						if (ready) CoopInput.search();
 					}
 				}
 			}
@@ -310,7 +305,7 @@ public class Toolbar extends Component {
 			
 			@Override
 			protected boolean onLongClick() {
-				Dungeon.hero.search(true);
+				CoopInput.search();
 				return true;
 			}
 		});
@@ -323,12 +318,12 @@ public class Toolbar extends Component {
 
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null && (Dungeon.hero.ready || !Dungeon.hero.isAlive())) {
+				if (Party.inRun() && (Party.local().ready || Party.allDowned() || Net.isOnline())) {
 					if (SPDSettings.interfaceSize() == 2) {
 						GameScene.toggleInvPane();
 					} else {
 						if (!GameScene.cancel()) {
-							GameScene.show(new WndBag(Dungeon.hero.belongings.backpack));
+							GameScene.show(new WndBag(Party.local().belongings.backpack));
 						}
 					}
 				}
@@ -394,8 +389,8 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
-					ArrayList<Bag> bags = Dungeon.hero.belongings.getBags();
+				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+					ArrayList<Bag> bags = Party.local().belongings.getBags();
 					String[] names = new String[bags.size()];
 					Image[] images = new Image[bags.size()];
 					for (int i = 0; i < bags.size(); i++){
@@ -420,11 +415,11 @@ public class Toolbar extends Component {
 
 							for(Item i : bag.items){
 								if (i instanceof Bag) items.remove(i);
-								if (Dungeon.hero.belongings.lostInventory() && !i.keptThroughLostInventory()) items.remove(i);
+								if (Party.local().belongings.lostInventory() && !i.keptThroughLostInventory()) items.remove(i);
 							}
 
 							if (idx == 0){
-								Belongings b = Dungeon.hero.belongings;
+								Belongings b = Party.local().belongings;
 								if (b.ring() != null) items.add(0, b.ring());
 								if (b.misc() != null) items.add(0, b.misc());
 								if (b.artifact() != null) items.add(0, b.artifact());
@@ -462,7 +457,7 @@ public class Toolbar extends Component {
 									super.onSelect(idx, alt);
 									Item item = items.get(idx);
 									if (alt && item.defaultAction() != null) {
-										item.execute(Dungeon.hero);
+										CoopInput.item(item, null);
 									} else {
 										InventoryPane.clearTargetingSlot();
 										Game.scene().addToFront(new WndUseItem(null, item));
@@ -488,12 +483,12 @@ public class Toolbar extends Component {
 				add(new Button(){
 					@Override
 					protected void onClick() {
-						if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
-							ArrayList<Bag> bags = Dungeon.hero.belongings.getBags();
+						if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+							ArrayList<Bag> bags = Party.local().belongings.getBags();
 							if (index <= bags.size()){
 								GameScene.show(new WndBag(bags.get(index-1)));
 							} else {
-								GameScene.show(new WndBag(Dungeon.hero.belongings.backpack));
+								GameScene.show(new WndBag(Party.local().belongings.backpack));
 							}
 
 						}
@@ -690,8 +685,8 @@ public class Toolbar extends Component {
 	public void update() {
 		super.update();
 		
-		if (lastEnabled != (Dungeon.hero.ready && Dungeon.hero.isAlive())) {
-			lastEnabled = (Dungeon.hero.ready && Dungeon.hero.isAlive());
+		if (lastEnabled != (Party.local().ready && Party.local().isAlive())) {
+			lastEnabled = (Party.local().ready && Party.local().isAlive());
 			
 			for (Gizmo tool : members.toArray(new Gizmo[0])) {
 				if (tool instanceof Tool) {
@@ -700,8 +695,11 @@ public class Toolbar extends Component {
 			}
 		}
 		
-		if (!Dungeon.hero.isAlive()) {
+		if (Party.allDowned() || (Net.isOnline() && Party.inRun())) {
 			btnInventory.enable(true);
+		}
+		if (Net.isOnline() && Party.inRun()) {
+			btnSearch.enable(true);
 		}
 	}
 
@@ -722,7 +720,8 @@ public class Toolbar extends Component {
 			btnInventory.centerY());
 	}
 	
-	private static CellSelector.Listener informer = new CellSelector.Listener() {
+	//online coop: an anytime listener, examining doesn't act for the hero
+	private static class Informer extends CellSelector.Listener implements CellSelector.AnytimeListener {
 		@Override
 		public void onSelect( Integer cell ) {
 			if (instance != null) {
@@ -734,7 +733,9 @@ public class Toolbar extends Component {
 		public String prompt() {
 			return Messages.get(Toolbar.class, "examine_prompt");
 		}
-	};
+	}
+
+	private static CellSelector.Listener informer = new Informer();
 	
 	private static class Tool extends Button {
 		
@@ -897,11 +898,11 @@ public class Toolbar extends Component {
 			}
 
 			for (int i = 1; i < 4; i++){
-				if (items[i] == Dungeon.quickslot.getItem(slot)){
+				if (items[i] == Party.local().quickslot.getItem(slot)){
 					slot += slotDir;
 					continue;
 				} else {
-					items[i] = Dungeon.quickslot.getItem(slot);
+					items[i] = Party.local().quickslot.getItem(slot);
 				}
 				if (icons[i] != null){
 					icons[i].killAndErase();
@@ -910,7 +911,7 @@ public class Toolbar extends Component {
 				if (items[i] != null){
 					icons[i] = new ItemSprite(items[i]);
 					icons[i].scale.set(PixelScene.align(0.45f));
-					if (Dungeon.quickslot.isPlaceholder(slot)) icons[i].alpha(0.29f);
+					if (Party.local().quickslot.isPlaceholder(slot)) icons[i].alpha(0.29f);
 					add(icons[i]);
 				}
 				slot += slotDir;

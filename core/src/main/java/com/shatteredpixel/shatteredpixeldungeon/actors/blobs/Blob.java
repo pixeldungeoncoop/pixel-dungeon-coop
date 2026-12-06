@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.blobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopState;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
@@ -39,7 +42,16 @@ public class Blob extends Actor {
 	}
 	
 	public int volume = 0;
-	
+
+	//coop: the hero who most recently seeded this blob, -1 if none
+	public int sourceHeroId = -1;
+
+	//the hero who caused this blob, falls back to player 1
+	public Hero sourceHero(){
+		Hero h = sourceHeroId != -1 ? Party.byId(sourceHeroId) : null;
+		return h != null ? h : Party.first();
+	}
+
 	public int[] cur;
 	protected int[] off;
 	
@@ -51,11 +63,13 @@ public class Blob extends Actor {
 
 	private static final String CUR		= "cur";
 	private static final String START	= "start";
+	private static final String SOURCE_HERO	= "source_hero";
 	private static final String LENGTH	= "length";
 	
 	@Override
 	public void storeInBundle( Bundle bundle ) {
 		super.storeInBundle( bundle );
+		if (sourceHeroId != -1) bundle.put( SOURCE_HERO, sourceHeroId );
 		
 		if (volume > 0) {
 		
@@ -90,6 +104,8 @@ public class Blob extends Actor {
 	public void restoreFromBundle( Bundle bundle ) {
 		
 		super.restoreFromBundle( bundle );
+
+		if (bundle.contains( SOURCE_HERO )) sourceHeroId = bundle.getInt( SOURCE_HERO );
 
 		if (bundle.contains( CUR )) {
 
@@ -267,6 +283,9 @@ public class Blob extends Actor {
 		if (gas != null){
 			level.blobs.put( type, gas );
 			gas.seed( level, cell, amount );
+			//coop: blobs remember the hero who most recently added to them
+			Hero source = CoopState.contextHero();
+			if (source != null) gas.sourceHeroId = source.id();
 		}
 		
 		return gas;

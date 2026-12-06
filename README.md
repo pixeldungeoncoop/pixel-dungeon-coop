@@ -1,45 +1,94 @@
-# Shattered Pixel Dungeon
+# Pixel Dungeon COOP
 
-[Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/) is an open-source traditional roguelike dungeon crawler with randomized levels and enemies, and hundreds of items to collect and use. It's based on the [source code of Pixel Dungeon](https://github.com/00-Evan/pixel-dungeon-gradle), by [Watabou](https://watabou.itch.io/).
+**Pixel Dungeon COOP** is a co-op version of [Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/), the
+open-source traditional roguelike by Evan Debenham, which is based on
+[Pixel Dungeon](https://github.com/00-Evan/pixel-dungeon-gradle) by [Watabou](https://watabou.itch.io/).
+Two heroes explore the same randomly generated dungeon together online, each player on their own device.
 
-Shattered Pixel Dungeon currently compiles for Android, iOS, and Desktop platforms. You can find official releases of the game on:
+> This is an unofficial fork. It is not made, supported or endorsed by the Shattered Pixel Dungeon developer.
+> Please report problems with this version here, **not** to Shattered Pixel Dungeon.
 
-[![Get it on Google Play](https://shatteredpixel.com/assets/images/badges/gplay.png)](https://play.google.com/store/apps/details?id=com.shatteredpixel.shatteredpixeldungeon)
-[![Download on the App Store](https://shatteredpixel.com/assets/images/badges/appstore.png)](https://apps.apple.com/app/shattered-pixel-dungeon/id1563121109)
-[![Steam](https://shatteredpixel.com/assets/images/badges/steam.png)](https://store.steampowered.com/app/1769170/Shattered_Pixel_Dungeon/)<br>
-[![GOG.com](https://shatteredpixel.com/assets/images/badges/gog.png)](https://www.gog.com/game/shattered_pixel_dungeon)
-[![Itch.io](https://shatteredpixel.com/assets/images/badges/itch.png)](https://shattered-pixel.itch.io/shattered-pixel-dungeon)
-[![Github Releases](https://shatteredpixel.com/assets/images/badges/github.png)](https://github.com/00-Evan/shattered-pixel-dungeon/releases)
+Current version: **0.1.0**, based on Shattered Pixel Dungeon 4.0.3. Android is the main target; the desktop
+version (Windows, macOS, Linux) works too and is used for testing.
 
-- If you like this game, please consider [supporting me on Patreon](https://www.patreon.com/ShatteredPixel)!
-- There is an official blog for this project at [ShatteredPixel.com](https://www.shatteredpixel.com/blog/).
-- The game also has a translation project hosted on [Transifex](https://explore.transifex.com/shattered-pixel/shattered-pixel-dungeon/).
+Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Download: the APK is attached to every
+[release](https://github.com/pixeldungeoncoop/pixel-dungeon-coop/releases); F-Droid is planned.
 
-## Notes for Developers:
+## Features
 
-(Last Updated November 2026)
+- **Two heroes, one dungeon.** Both heroes share the floor, the gold and the alchemical energy; every hero keeps
+  their own inventory. Enemies and rules are adjusted for two players.
+- **Knocked down, not dead.** A hero who falls is knocked down first and can be revived by the partner.
+- **Online co-op only.** Every player plays their hero on their own device over the internet. There is no solo
+  play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run).
+- **Online without an account.** The host shares an invite (a small file or a line of text, e.g. through a
+  messenger); whoever has the invite can join.
+- **Saves.** An autosave slot plus six manual save slots. All saves can be exported to a file and imported on
+  another device (coop menu → *Transfer saves*).
+- Everything else from Shattered Pixel Dungeon: six heroes with subclasses and talents, hundreds of items,
+  five regions with 26 floors, bosses, challenges and badges.
 
-### Contributing
+## Online play, network and privacy
 
-Thank you for the interest, but **this repository does not accept pull requests!** The code here is provided in hopes that others may find it useful for their own projects, not to allow community contribution. 
+The devices connect directly where possible (local network, IPv6, UDP hole punching). If that doesn't work, the
+game packets are relayed through **public MQTT brokers** (by default `broker.hivemq.com`, `broker.emqx.io` and
+`test.mosquitto.org`, over TLS). The list can be changed in the game (coop menu → *Relay servers*); the joining
+player automatically also uses the brokers of the host.
 
-Issue reports of all kinds (bug reports, feature requests, etc.) are welcome.
+- All game traffic is **encrypted end to end** (ECDH key exchange per session, AES-GCM). Only the two holders of
+  the invite can read or inject packets; the relay brokers only see encrypted data, IP addresses and data volume.
+- To find its public address the game asks public **STUN** servers (Google, Cloudflare). If a broker's name can't
+  be resolved, it falls back to **DNS over HTTPS** (Cloudflare, Google).
+- These third-party services are why the app carries F-Droid's *NonFreeNet* anti-feature. The game needs a network
+  connection to be played.
 
-### Use of Generative AI
+Details: [docs/networking.md](docs/networking.md).
 
-Shattered Pixel Dungeon is made by humans (me, I'm the human), for humans. Generative AI in its current form is privately owned technology built on mass-theft, which is actively attempting to replace the very people it has stolen from. **This project does not use genAI/LLMs in ANY way.**
+## Building
 
-If you are considering using genAI when making your own Pixel Dungeon version, **DON'T**. If you do use AI, do not message me asking for help, advice, permission, etc. I don't want anything to do with you.
+Requirements: JDK 21, and for Android the Android SDK (path in `local.properties`, `sdk.dir=...`).
 
-### Documentation
+```sh
+./gradlew desktop:debug                # run the desktop version
+./gradlew android:assembleDebug        # debug APK (package com.ceddie.pixeldungeoncoop.indev)
+./gradlew android:assembleRelease      # unsigned release APK
+./gradlew SPD-classes:test core:test   # unit tests (one test talks to the public MQTT brokers)
+```
 
-If you'd like to work with the code, you can find the following guides in `/docs`:
-- [Quick Setup (desktop only)](docs/quick-setup.md)
-- [Getting Started](docs/getting-started.md)
-  - [Compiling for Android](docs/compiling-for-android.md)
-  - [Compiling for Desktop Platforms](docs/compiling-for-desktop.md)
-  - [Compiling for iOS](docs/compiling-for-ios.md)
-- [Recommended changes for making your own version](docs/recommended-changes.md)
-  - **This section has important details If you plan to distribute your PD version on storefronts like Google Play!**
+Release builds use R8 and need about 2 GB of free memory. On small machines, limit Gradle, e.g.
+`./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1g -XX:MaxMetaspaceSize=384m" android:assembleRelease`.
 
-Please also feel free to message me if you'd like any help/advice working with the code, or have suggestions for other things you'd like to see explained here! I am actively trying to make Shattered's codebase easier for humans (not AI) to work with, and so I hope to expand these docs soon.
+Two desktop instances can play against each other for testing, driven by a small debug interface:
+see [tools/coop-test/README.md](tools/coop-test/README.md).
+
+The F-Droid build recipe and the release steps are in [tools/fdroid](tools/fdroid/README.md); the store texts and
+images are in [metadata](metadata).
+
+## Documentation
+
+- [docs/coop-design.md](docs/coop-design.md) – game rules for two heroes, all design decisions, code map
+- [docs/networking.md](docs/networking.md) – online play: state sync, transport, connecting, encryption
+- [docs/balancing.md](docs/balancing.md) – all balance values and the balance log
+
+Shattered Pixel Dungeon's own guides for working with the code also apply:
+[Getting Started](docs/getting-started.md), [Compiling for Android](docs/compiling-for-android.md),
+[Compiling for Desktop](docs/compiling-for-desktop.md), [Recommended changes for your own version](docs/recommended-changes.md).
+
+## How this fork was made
+
+This fork was developed with the help of an AI coding assistant (Claude by Anthropic). Shattered Pixel Dungeon
+itself is made without generative AI, and its developer has asked not to be contacted about AI-assisted versions,
+so please direct all questions about this fork here.
+
+## Credits and license
+
+- **Pixel Dungeon** by Watabou (Oleg Dolya), **Shattered Pixel Dungeon** by Evan Debenham, with art by
+  Aleksandar Komitov, PumpkinVolt and Alastair Braun, music by Lumine Haaristo and Cube Code, sound effects by
+  Celesti and the freesound.org authors listed in the game (*About*), and translations by Shattered's community
+  translators on Transifex.
+- Built with [libGDX](https://libgdx.com/).
+- Co-op version by ceddie.
+
+Pixel Dungeon COOP is free software under the **GNU General Public License v3 or later**, like the games it is
+based on; see [LICENSE.txt](LICENSE.txt). If you like the original game, please consider supporting
+[Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/).

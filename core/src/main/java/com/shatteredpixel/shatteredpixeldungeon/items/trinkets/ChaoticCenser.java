@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -113,9 +114,10 @@ public class ChaoticCenser extends Trinket {
 							&& target.alignment == Char.Alignment.ENEMY
 							&& (!(target instanceof Mob) || ((Mob) target).state != ((Mob) target).PASSIVE)){
 
-						if (produceGas(target)){
+						Hero hero = (Hero) CenserGasTracker.this.target;
+						if (produceGas(hero, target)){
 							Sample.INSTANCE.play(Assets.Sounds.GAS, 0.5f);
-							Dungeon.hero.interrupt();
+							hero.interrupt();
 							left += Random.IntRange((int) (avgTurns * 0.9f), (int) (avgTurns * 1.1f));
 						}
 					}
@@ -148,7 +150,7 @@ public class ChaoticCenser extends Trinket {
 		}
 	}
 
-	private static boolean produceGas( Char target ){
+	private static boolean produceGas( Hero hero, Char target ){
 		int level = trinketLevel(ChaoticCenser.class);
 
 		if (level < 0 || level > 3){
@@ -175,7 +177,7 @@ public class ChaoticCenser extends Trinket {
 		}
 
 		HashMap<Integer, Float> candidateCells = new HashMap<>();
-		PathFinder.buildDistanceMap(Dungeon.hero.pos, BArray.not(Dungeon.level.solid, null), 6);
+		PathFinder.buildDistanceMap(hero.pos, BArray.not(Dungeon.level.solid, null), 6);
 
 		//spawn gas in a random visible cell 2-6 tiles away
 		for (int i = 0; i < Dungeon.level.length(); i++){
@@ -188,11 +190,11 @@ public class ChaoticCenser extends Trinket {
 
 		//strongly prefer cells closer to target
 		int targetpos = target.pos;
-		if (Dungeon.level.trueDistance(target.pos, Dungeon.hero.pos) >= 4){
+		if (Dungeon.level.trueDistance(target.pos, hero.pos) >= 4){
 			//if target is a distance from the hero, aim in front of them instead
 			for (int i : PathFinder.NEIGHBOURS8){
 				while (!Dungeon.level.solid[target.pos+i]
-						&& Dungeon.level.trueDistance(target.pos+i, Dungeon.hero.pos) < Dungeon.level.trueDistance(targetpos, Dungeon.hero.pos)){
+						&& Dungeon.level.trueDistance(target.pos+i, hero.pos) < Dungeon.level.trueDistance(targetpos, hero.pos)){
 					targetpos = target.pos+i;
 				}
 			}
@@ -218,10 +220,10 @@ public class ChaoticCenser extends Trinket {
 		if (!candidateCells.isEmpty()) {
 			Integer targetCell = Random.chances(candidateCells);
 			if (targetCell != null) {
-				Buff.affect(Dungeon.hero, GasSpewer.class, Dungeon.hero.cooldown()).set(targetCell, gasToSpawn, (int)gasQuantity);
+				Buff.affect(hero, GasSpewer.class, hero.cooldown()).set(targetCell, gasToSpawn, (int)gasQuantity);
 				GLog.w(Messages.get(ChaoticCenser.class, "spew", Messages.titleCase(Messages.get(gasToSpawn, "name")) ));
 				if (target.sprite != null && target.sprite.parent != null) {
-					GameScene.targetedCell(targetCell, Dungeon.hero.cooldown());
+					GameScene.targetedCell(targetCell, hero.cooldown());
 				}
 				return true;
 			}
@@ -262,7 +264,7 @@ public class ChaoticCenser extends Trinket {
 					((CorrosiveGas)Dungeon.level.blobs.get(CorrosiveGas.class)).setStrength( 2 + Dungeon.scalingDepth()/5, ChaoticCenser.class);
 				}
 
-				MagicMissile.boltFromChar(Dungeon.hero.sprite.parent, MISSILE_VFX.get(gasType), Dungeon.hero.sprite, targetCell, null);
+				MagicMissile.boltFromChar(target.sprite.parent, MISSILE_VFX.get(gasType), target.sprite, targetCell, null);
 				Sample.INSTANCE.play(Assets.Sounds.GAS);
 			}
 

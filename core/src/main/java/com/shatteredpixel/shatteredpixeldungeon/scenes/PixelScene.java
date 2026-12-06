@@ -21,6 +21,11 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -408,8 +413,22 @@ public class PixelScene extends Scene {
 	}
 	
 	public static void shake( float magnitude, float duration){
+		if (Net.isHost()) NetEvents.shake( magnitude, duration );
+		shakeLocal( magnitude, duration );
+	}
+
+	public static void shakeLocal( float magnitude, float duration){
 		magnitude *= SPDSettings.screenShake();
 		Camera.main.shake(magnitude, duration);
+	}
+
+	//coop: shakes only the screen of the player whose hero it is about (e.g. a rooted hero who tries to move)
+	public static void shakeFor( Char hero, float magnitude, float duration ){
+		if (Net.isHost() && hero instanceof Hero && Party.isRemote( (Hero) hero )){
+			NetEvents.shake( magnitude, duration );
+		} else {
+			shakeLocal( magnitude, duration );
+		}
 	}
 
 	//returns insets for the common case of all on top/bottom and only blocking on left/right

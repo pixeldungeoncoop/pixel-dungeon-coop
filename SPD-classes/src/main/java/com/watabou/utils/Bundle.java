@@ -163,6 +163,21 @@ public class Bundle {
 		return getBundle( key ).get();
 	}
 
+	//creates the object this bundle describes (it must have been stored with put( key, Bundlable ))
+	public Bundlable instantiate() {
+		return get();
+	}
+
+	//online coop: compact tree form of this bundle and back, see StateTree
+	public StateTree.Node toTree() {
+		return StateTree.fromJson( data );
+	}
+
+	public static Bundle fromTree( StateTree.Node node ) {
+		Object json = StateTree.toJson( node );
+		return new Bundle( json instanceof JSONObject ? (JSONObject) json : null );
+	}
+
 	public <E extends Enum<E>> E getEnum( String key, Class<E> enumClass ) {
 		try {
 			return Enum.valueOf( enumClass, data.getString( key ) );
@@ -383,6 +398,29 @@ public class Bundle {
 				Game.reportException(e);
 			}
 		}
+	}
+
+	public void put( String key, Bundle[] array ) {
+		try {
+			JSONArray jsonArray = new JSONArray();
+			for (int i=0; i < array.length; i++) {
+				jsonArray.put( i, array[i].data );
+			}
+			data.put( key, jsonArray );
+		} catch (JSONException e) {
+			Game.reportException(e);
+		}
+	}
+
+	//parses a bundle from a single line of JSON, e.g. a network message. Returns null if it is malformed.
+	public static Bundle fromString( String json ) {
+		try {
+			Object o = new JSONTokener( json ).nextValue();
+			if (o instanceof JSONObject) return new Bundle( (JSONObject) o );
+		} catch (Exception e) {
+			//malformed input, handled by the caller
+		}
+		return null;
 	}
 
 	public void put( String key, int[] array ) {

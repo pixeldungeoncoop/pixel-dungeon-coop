@@ -88,6 +88,10 @@ public class RenderedText extends Image {
 		measure();
 	}
 
+	public int size(){
+		return size;
+	}
+
 	public void renderOverlapping( boolean value ){
 		renderOverlapping = value;
 		measure();

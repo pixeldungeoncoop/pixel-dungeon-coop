@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.utils;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.DebugLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.watabou.utils.DeviceCompat;
 import com.watabou.utils.Signal;
@@ -38,8 +42,12 @@ public class GLog {
 	
 	public static Signal<String> update = new Signal<>();
 
+	//online host: a message which the client shows by itself (e.g. arriving on a floor), not forwarded
+	public static boolean localOnly = false;
+
 	public static void newLine(){
 		update.dispatch( NEW_LINE );
+		if (Net.isHost()) NetHost.forwardLog( NEW_LINE );
 	}
 	
 	public static void i( String text, Object... args ) {
@@ -47,9 +55,13 @@ public class GLog {
 		if (args.length > 0) {
 			text = Messages.format( text, args );
 		}
+
+		text = CoopUI.logPrefix( text );
+		DebugLog.gameLog( text );
 		
 		DeviceCompat.log( TAG, text );
 		update.dispatch( text );
+		if (Net.isHost() && !localOnly) NetHost.forwardLog( text );
 	}
 	
 	public static void p( String text, Object... args ) {

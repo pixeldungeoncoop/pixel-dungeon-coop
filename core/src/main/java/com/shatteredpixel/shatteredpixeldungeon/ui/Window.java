@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.watabou.noosa.Gizmo;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.effects.ShadowBox;
@@ -144,6 +145,19 @@ public class Window extends Group implements Signal.Listener<KeyEvent> {
 		shadow.boxRect( camera.x / camera.zoom, camera.y / camera.zoom, chrome.width(), chrome.height );
 	}
 
+	public int windowWidth(){
+		return width;
+	}
+
+	public int windowHeight(){
+		return height;
+	}
+
+	//parts of the window frame which are not part of its content (used to mirror windows in online coop)
+	public boolean isFramePart( Gizmo g ){
+		return g == blocker || g == shadow;
+	}
+
 	public Point getOffset(){
 		return new Point(xOffset, yOffset);
 	}
@@ -222,6 +236,15 @@ public class Window extends Group implements Signal.Listener<KeyEvent> {
 	
 	public void onBackPressed() {
 		hide();
+	}
+
+	//for windows which must not close by accident, e.g. an online lobby: taps outside are ignored
+	protected void ignoreOutsideTaps(){
+		remove( blocker );
+		blocker.destroy();
+		blocker = new PointerArea( 0, 0, PixelScene.uiCamera.width, PixelScene.uiCamera.height );
+		blocker.camera = PixelScene.uiCamera;
+		addToBack( blocker );
 	}
 
 }

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -50,18 +52,18 @@ public class LootIndicator extends Tag {
 
 			@Override
 			protected void onPointerDown() {
-				if (Dungeon.hero.ready) brightnessWithColor(1.5f);
+				if (Party.local().ready) brightnessWithColor(1.5f);
 			}
 
 			@Override
 			protected void onPointerUp() {
-				if (Dungeon.hero.ready) brightnessWithColor(1f);
+				if (Party.local().ready) brightnessWithColor(1f);
 			}
 
 			protected void onClick() {
 				LootIndicator.this.onClick();
-				if (Dungeon.hero.ready && Dungeon.hero.handle(Dungeon.hero.pos)){
-					Dungeon.hero.next();
+				if (Party.local().ready){
+					CoopInput.cell(Party.local().pos);
 				}
 
 			}
@@ -97,8 +99,8 @@ public class LootIndicator extends Tag {
 	@Override
 	public void update() {
 		
-		if (Dungeon.hero.ready) {
-			Heap heap = Dungeon.level.heaps.get( Dungeon.hero.pos );
+		if (Party.local().ready) {
+			Heap heap = Dungeon.level.heaps.get( Party.local().pos );
 			if (heap != null) {
 				
 				Item item =
@@ -126,7 +128,7 @@ public class LootIndicator extends Tag {
 			}
 		}
 		
-		slot.enable( visible && Dungeon.hero.ready );
+		slot.enable( visible && Party.local().ready );
 		
 		super.update();
 	}

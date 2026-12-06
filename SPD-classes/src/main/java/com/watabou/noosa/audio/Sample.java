@@ -105,7 +105,14 @@ public enum Sample {
 		return play( id, volume, volume, pitch );
 	}
 	
+	//notified of every played sound, e.g. to send it to another device
+	public interface PlayListener {
+		void played( Object id, float leftVolume, float rightVolume, float pitch );
+	}
+	public static PlayListener playListener = null;
+
 	public synchronized long play( Object id, float leftVolume, float rightVolume, float pitch ) {
+		if (playListener != null) playListener.played( id, leftVolume, rightVolume, pitch );
 		float volume = Math.max(leftVolume, rightVolume);
 		float pan = rightVolume - leftVolume;
 		if (enabled && ids.containsKey( id )) {

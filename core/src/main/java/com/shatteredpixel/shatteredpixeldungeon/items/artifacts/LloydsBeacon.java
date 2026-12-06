@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -107,6 +108,10 @@ public class LloydsBeacon extends Artifact {
 	public void execute( Hero hero, String action ) {
 
 		super.execute( hero, action );
+
+		if (action == AC_RETURN && !CoopRules.canChangeFloorVoluntarily(hero)) {
+			return;
+		}
 
 		if (action == AC_SET || action == AC_RETURN) {
 			

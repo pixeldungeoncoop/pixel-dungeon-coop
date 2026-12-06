@@ -56,11 +56,11 @@ public class Stone extends Armor.Glyph {
 			accuracy *= buff.evasionAndAccuracyFactor();
 		}
 		accuracy *= AscensionChallenge.statModifier(attacker);
-		if (Dungeon.hero.heroClass != HeroClass.CLERIC
-				&& Dungeon.hero.hasTalent(Talent.BLESS)
+		if (Char.blessTalentPoints() > 0
+				
 				&& attacker.alignment == Char.Alignment.ALLY){
 			// + 3%/5%
-			accuracy *= 1.01f + 0.02f*Dungeon.hero.pointsInTalent(Talent.BLESS);
+			accuracy *= 1.01f + 0.02f*Char.blessTalentPoints();
 		}
 
 		if (defender.buff(Bless.class) != null) evasion *= 1.25f;
@@ -70,11 +70,11 @@ public class Stone extends Armor.Glyph {
 			evasion *= buff.evasionAndAccuracyFactor();
 		}
 		evasion *= AscensionChallenge.statModifier(defender);
-		if (Dungeon.hero.heroClass != HeroClass.CLERIC
-				&& Dungeon.hero.hasTalent(Talent.BLESS)
+		if (Char.blessTalentPoints() > 0
+				
 				&& defender.alignment == Char.Alignment.ALLY){
 			// + 3%/5%
-			evasion *= 1.01f + 0.02f*Dungeon.hero.pointsInTalent(Talent.BLESS);
+			evasion *= 1.01f + 0.02f*Char.blessTalentPoints();
 		}
 		evasion *= FerretTuft.evasionMultiplier();
 

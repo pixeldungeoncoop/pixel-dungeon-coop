@@ -21,12 +21,19 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.android;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.UriPermission;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Rect;
 import android.net.ConnectivityManager;
@@ -49,6 +56,9 @@ import com.watabou.noosa.Game;
 import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.RectF;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
@@ -57,13 +67,177 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class AndroidPlatformSupport extends PlatformSupport {
+
+	//the system's file picker, the result arrives in AndroidLauncher.onActivityResult
+	@Override
+	public boolean pickTextFile( String title, final TextFileListener listener ) {
+		final AndroidLauncher app = (AndroidLauncher) AndroidLauncher.instance;
+		app.runOnUiThread( new Runnable() {
+			@Override
+			public void run() {
+				Intent pick = new Intent( Intent.ACTION_OPEN_DOCUMENT );
+				pick.addCategory( Intent.CATEGORY_OPENABLE );
+				pick.setType( "*/*" );
+				try {
+					app.pickFile( pick, listener );
+				} catch (Exception e) {
+					Game.reportException( e );
+					listener.onText( null );
+				}
+			}
+		} );
+		return true;
+	}
+
+	//online coop invites: the system's share dialog with the file and the text (e.g. for a messenger)
+	@Override
+	public String shareFile( final String fileName, final String mimeType, final byte[] data, final String text ) {
+		final AndroidApplication app = AndroidLauncher.instance;
+		try {
+			File f = new File( InviteProvider.folder( app ), fileName );
+			FileOutputStream out = new FileOutputStream( f );
+			out.write( data );
+			out.close();
+		} catch (IOException e) {
+			Game.reportException( e );
+			return super.shareFile( fileName, mimeType, data, text );
+		}
+		app.runOnUiThread( new Runnable() {
+			@Override
+			public void run() {
+				Uri uri = InviteProvider.uriFor( app, fileName );
+				Intent send = new Intent( Intent.ACTION_SEND );
+				send.setType( mimeType );
+				send.putExtra( Intent.EXTRA_STREAM, uri );
+				send.putExtra( Intent.EXTRA_TEXT, text );
+				//the receiving app may only read this one file
+				send.setClipData( ClipData.newRawUri( fileName, uri ) );
+				send.addFlags( Intent.FLAG_GRANT_READ_URI_PERMISSION );
+				try {
+					app.startActivity( Intent.createChooser( send, null ) );
+				} catch (Exception e) {
+					Game.reportException( e );
+				}
+			}
+		} );
+		return null;
+	}
 	
+	@Override
+	public void notifyEvent( String title, String text ) {
+		Context context = AndroidLauncher.instance != null ? AndroidLauncher.instance.getApplicationContext() : null;
+		if (context == null) return;
+		try {
+			NotificationManager nm = (NotificationManager) context.getSystemService( Context.NOTIFICATION_SERVICE );
+			Notification.Builder b;
+			if (Build.VERSION.SDK_INT >= 26) {
+				//its own channel: this one may make a sound, the connection notification is silent
+				if (nm.getNotificationChannel( "coop_events" ) == null) {
+					nm.createNotificationChannel( new NotificationChannel( "coop_events", title, NotificationManager.IMPORTANCE_HIGH ) );
+				}
+				b = new Notification.Builder( context, "coop_events" );
+			} else {
+				b = new Notification.Builder( context );
+				b.setPriority( Notification.PRIORITY_HIGH );
+				b.setDefaults( Notification.DEFAULT_ALL );
+			}
+			Intent open = new Intent( context, AndroidLauncher.class );
+			open.setFlags( Intent.FLAG_ACTIVITY_SINGLE_TOP );
+			PendingIntent tap = PendingIntent.getActivity( context, 1, open,
+					Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0 );
+			b.setSmallIcon( R.mipmap.ic_launcher_monochrome )
+					.setContentTitle( title )
+					.setContentText( text )
+					.setContentIntent( tap )
+					.setAutoCancel( true );
+			nm.notify( 2, b.build() );
+		} catch (RuntimeException e) {
+			//no permission for notifications, the sound and vibration remain
+		}
+	}
+
+	@Override
+	public boolean shareFileNow( String fileName, String mimeType, byte[] data, String text ) {
+		Context context = AndroidLauncher.instance != null ? AndroidLauncher.instance.getApplicationContext() : null;
+		if (context == null) return false;
+		try {
+			File f = new File( InviteProvider.folder( context ), fileName );
+			FileOutputStream out = new FileOutputStream( f );
+			out.write( data );
+			out.close();
+			Uri uri = InviteProvider.uriFor( context, fileName );
+			Intent send = new Intent( Intent.ACTION_SEND );
+			send.setType( mimeType );
+			send.putExtra( Intent.EXTRA_STREAM, uri );
+			send.putExtra( Intent.EXTRA_TEXT, text );
+			send.setClipData( ClipData.newRawUri( fileName, uri ) );
+			send.addFlags( Intent.FLAG_GRANT_READ_URI_PERMISSION );
+			//its own task: the dialog stays when the crashed game ends
+			Intent chooser = Intent.createChooser( send, null );
+			chooser.addFlags( Intent.FLAG_ACTIVITY_NEW_TASK );
+			context.startActivity( chooser );
+			return true;
+		} catch (Throwable e) {
+			return false;
+		}
+	}
+
 	public void updateDisplaySize(){
 		AndroidLauncher.instance.setRequestedOrientation( SPDSettings.landscape() ?
 				ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE :
 				ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED );
 
 		ShatteredPixelDungeon.seamlessResetScene();
+	}
+
+	@Override
+	public void setKeepScreenOn( final boolean value ) {
+		AndroidLauncher.instance.runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				if (value) {
+					AndroidLauncher.instance.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+				} else {
+					AndroidLauncher.instance.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+				}
+			}
+		});
+	}
+
+	private static boolean askedForNotifications = false;
+
+	@Override
+	public void setOnlineSession( final boolean active, final String title, final String text ) {
+		final AndroidApplication launcher = AndroidLauncher.instance;
+		if (launcher == null) return;
+		launcher.runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				Intent service = new Intent(launcher, CoopService.class);
+				if (!active) {
+					launcher.stopService(service);
+					return;
+				}
+				//Android 13+ only shows the notification with permission, the service runs either way
+				if (Build.VERSION.SDK_INT >= 33 && !askedForNotifications
+						&& launcher.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+					askedForNotifications = true;
+					launcher.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
+				}
+				service.putExtra(CoopService.EXTRA_TITLE, title);
+				service.putExtra(CoopService.EXTRA_TEXT, text);
+				try {
+					if (Build.VERSION.SDK_INT >= 26) {
+						launcher.startForegroundService(service);
+					} else {
+						launcher.startService(service);
+					}
+				} catch (RuntimeException e) {
+					//e.g. not allowed from the background, the game works without it
+					Game.reportException(e);
+				}
+			}
+		});
 	}
 
 	public boolean supportsFullScreen(){

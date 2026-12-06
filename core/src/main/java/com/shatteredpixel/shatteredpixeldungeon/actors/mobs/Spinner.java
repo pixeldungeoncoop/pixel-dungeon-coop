@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -107,7 +108,7 @@ public class Spinner extends Mob {
 				if (enemy != null && enemySeen) {
 					lastEnemyPos = enemy.pos;
 				} else {
-					lastEnemyPos = Dungeon.hero.pos;
+					lastEnemyPos = Party.nearestOrFirst(pos).pos;
 				}
 			}
 			shotWebVisually = false;
@@ -199,7 +200,7 @@ public class Spinner extends Mob {
 			webCoolDown = 10;
 
 			if (Dungeon.level.heroFOV[enemy.pos]){
-				Dungeon.hero.interrupt();
+				Party.interruptAll();
 			}
 		}
 		next();

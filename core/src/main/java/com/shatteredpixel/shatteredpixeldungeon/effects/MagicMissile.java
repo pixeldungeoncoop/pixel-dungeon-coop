@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.BloodParticle;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.CorrosionParticle;
@@ -115,6 +117,7 @@ public class MagicMissile extends Emitter {
 	}
 
 	public void reset( int type, PointF from, PointF to, Callback callback ) {
+		if (Net.isHost()) NetEvents.bolt( type, from, to );
 		this.callback = callback;
 		
 		this.to = to;

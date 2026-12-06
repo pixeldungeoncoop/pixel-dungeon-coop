@@ -92,7 +92,19 @@ public class Emitter extends Group {
 		startDelayed( factory, interval, quantity, Random.Float(interval));
 	}
 
+	//a limited burst of particles was started, e.g. for an online game to show it on another device too.
+	//Endless emitters (quantity 0) belong to lasting visuals, which every device creates itself
+	public interface StartListener {
+		void started( Emitter emitter, Factory factory, float interval, int quantity, float delay );
+	}
+	public static StartListener startListener;
+
+	public Visual target(){
+		return target;
+	}
+
 	public void startDelayed( Factory factory, float interval, int quantity, float delay ) {
+		if (startListener != null && quantity > 0) startListener.started( this, factory, interval, quantity, delay );
 		this.factory = factory;
 		this.lightMode = factory.lightMode();
 

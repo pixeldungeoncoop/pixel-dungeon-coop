@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.bombs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -75,11 +77,11 @@ public class FlashBangBomb extends Bomb {
 			if (ch.isAlive()) Buff.prolong(ch, Paralysis.class, Paralysis.DURATION);
 			arcs.add(new Lightning.Arc(DungeonTilemap.tileCenterToWorld(cell), ch.sprite.center()));
 
-			if (ch == Dungeon.hero){
+			if (ch instanceof Hero){
 				GameScene.flash(0x80FFFFFF);
 			}
 
-			if (ch == Dungeon.hero && !ch.isAlive()) {
+			if (ch instanceof Hero && !ch.isAlive()) {
 				Badges.validateDeathFromFriendlyMagic();
 				GLog.n(Messages.get(this, "ondeath"));
 				Dungeon.fail(this);
@@ -87,7 +89,7 @@ public class FlashBangBomb extends Bomb {
 		}
 
 		CellEmitter.center(cell).burst(SparkParticle.FACTORY, 20);
-		Dungeon.hero.sprite.parent.addToFront(new Lightning(arcs, null));
+		Party.local().sprite.parent.addToFront(new Lightning(arcs, null));
 		Sample.INSTANCE.play( Assets.Sounds.LIGHTNING );
 	}
 	

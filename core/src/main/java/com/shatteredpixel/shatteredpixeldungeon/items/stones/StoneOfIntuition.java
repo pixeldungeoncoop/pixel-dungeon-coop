@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.stones;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -77,8 +78,8 @@ public class StoneOfIntuition extends InventoryStone {
 	@Override
 	public String desc() {
 		String text = super.desc();
-		if (Dungeon.hero != null){
-			if (Dungeon.hero.buff(IntuitionUseTracker.class) == null){
+		if (Party.inRun()){
+			if (Party.local().buff(IntuitionUseTracker.class) == null){
 				text += "\n\n" + Messages.get(this, "break_info");
 			} else {
 				text += "\n\n" + Messages.get(this, "break_warn");

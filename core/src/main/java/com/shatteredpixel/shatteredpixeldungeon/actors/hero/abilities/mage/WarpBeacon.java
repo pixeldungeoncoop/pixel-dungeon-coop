@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.mage;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -62,8 +64,8 @@ public class WarpBeacon extends ArmorAbility {
 
 	@Override
 	public String targetingPrompt() {
-		if (Dungeon.hero.buff(WarpBeaconTracker.class) == null
-				&& Dungeon.hero.hasTalent(Talent.REMOTE_BEACON)){
+		if (Party.local().buff(WarpBeaconTracker.class) == null
+				&& Party.local().hasTalent(Talent.REMOTE_BEACON)){
 			return Messages.get(this, "prompt");
 		}
 		return super.targetingPrompt();
@@ -103,7 +105,7 @@ public class WarpBeacon extends ArmorAbility {
 						float chargeNeeded = chargeUse(hero);
 
 						if (tracker.depth != Dungeon.depth){
-							chargeNeeded *= 1.833f - 0.333f*Dungeon.hero.pointsInTalent(Talent.LONGRANGE_WARP);
+							chargeNeeded *= 1.833f - 0.333f*hero.pointsInTalent(Talent.LONGRANGE_WARP);
 						}
 
 						if (armor.charge < chargeNeeded){
@@ -174,6 +176,10 @@ public class WarpBeacon extends ArmorAbility {
 							AttackIndicator.updateState();
 
 						} else {
+
+							if (!CoopRules.canChangeFloorVoluntarily(hero)){
+								return;
+							}
 
 							if (!Dungeon.interfloorTeleportAllowed()){
 								GLog.w( Messages.get(ScrollOfTeleportation.class, "no_tele") );

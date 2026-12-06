@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 
@@ -40,8 +42,11 @@ public class TargetHealthIndicator extends HealthBar {
 	public void update() {
 		super.update();
 		
+		//coop: an online client gets new characters with every state, an old one (e.g. a mob which vanished)
+		//must not keep its bar; the same conditions as for CharHealthIndicator
 		if (target != null && target.isAlive() && target.isActive()
-				&& target.sprite != null && target.sprite.visible) {
+				&& target.sprite != null && target.sprite.visible && target.sprite.parent != null
+				&& (Dungeon.level == null || !(target instanceof Mob) || Dungeon.level.mobs.contains( target ))) {
 			CharSprite sprite = target.sprite;
 			width = sprite.width();
 			x = sprite.x;

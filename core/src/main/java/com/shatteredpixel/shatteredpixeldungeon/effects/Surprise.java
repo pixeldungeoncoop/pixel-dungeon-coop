@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
@@ -76,6 +79,7 @@ public class Surprise extends Image {
 	}
 
 	public static void hit(Char ch, float angle) {
+		if (Net.isHost()) NetEvents.mark( "surprise", ch, angle );
 		if (ch.sprite != null && ch.sprite.parent != null) {
 			Surprise s = (Surprise) ch.sprite.parent.recycle(Surprise.class);
 			ch.sprite.parent.bringToFront(s);
@@ -89,7 +93,7 @@ public class Surprise extends Image {
 	}
 
 	public static void hit(int pos, float angle) {
-		Group parent = Dungeon.hero.sprite.parent;
+		Group parent = Party.local().sprite.parent;
 		Surprise s = (Surprise) parent.recycle(Surprise.class);
 		parent.bringToFront(s);
 		s.reset(pos);

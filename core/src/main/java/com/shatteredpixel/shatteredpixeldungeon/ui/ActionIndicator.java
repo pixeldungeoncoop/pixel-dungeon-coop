@@ -21,6 +21,11 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import java.util.HashMap;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -122,7 +127,7 @@ public class ActionIndicator extends Tag {
 				needsRefresh = false;
 			}
 
-			if (!Dungeon.hero.ready) {
+			if (!Party.local().ready) {
 				if (primaryVis != null) primaryVis.alpha(0.5f);
 				if (secondVis != null) secondVis.alpha(0.5f);
 			} else {
@@ -135,19 +140,19 @@ public class ActionIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (action != null && Dungeon.hero.ready) brightnessWithColor(1.5f);
+		if (action != null && Party.local().ready) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (action != null && Dungeon.hero.ready) brightnessWithColor(1f);
+		if (action != null && Party.local().ready) brightnessWithColor(1f);
 	}
 
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (action != null && Dungeon.hero.ready) {
-			action.doAction();
+		if (action != null && Party.local().ready) {
+			CoopInput.action(action);
 		}
 	}
 
@@ -161,10 +166,24 @@ public class ActionIndicator extends Tag {
 		}
 	}
 
+	//each hero has their own action, only the action of the hero shown in the UI is displayed
+	private static final HashMap<Hero, Action> heroActions = new HashMap<>();
+
+	private static Hero ownerOf( Action action ){
+		if (action instanceof Buff && ((Buff) action).target instanceof Hero){
+			return (Hero) ((Buff) action).target;
+		}
+		return Party.local();
+	}
+
 	public static void setAction(Action action){
 		synchronized (ActionIndicator.class) {
-			ActionIndicator.action = action;
-			refresh();
+			Hero owner = ownerOf(action);
+			heroActions.put(owner, action);
+			if (owner == Party.local()) {
+				ActionIndicator.action = action;
+				refresh();
+			}
 		}
 	}
 
@@ -174,9 +193,37 @@ public class ActionIndicator extends Tag {
 
 	public static void clearAction(Action action){
 		synchronized (ActionIndicator.class) {
+			if (action == null) {
+				heroActions.remove(Party.local());
+			} else {
+				for (Hero h : heroActions.keySet().toArray(new Hero[0])){
+					if (heroActions.get(h) == action) heroActions.remove(h);
+				}
+			}
 			if (action == null || ActionIndicator.action == action) {
 				ActionIndicator.action = null;
 			}
+		}
+	}
+
+	//called when the hero shown in the UI changes
+	public static void onHeroSwitch(){
+		synchronized (ActionIndicator.class) {
+			ActionIndicator.action = heroActions.get(Party.local());
+			refresh();
+		}
+	}
+
+	public static Action actionOf( Hero hero ){
+		synchronized (ActionIndicator.class) {
+			return heroActions.get(hero);
+		}
+	}
+
+	public static void resetAll(){
+		synchronized (ActionIndicator.class) {
+			heroActions.clear();
+			ActionIndicator.action = null;
 		}
 	}
 

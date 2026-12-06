@@ -127,6 +127,14 @@ public class TextureCache {
 		
 	}
 	
+	//reverse lookup of the key a texture was loaded with, null if it is not cached
+	public synchronized static Object keyOf( SmartTexture texture ) {
+		for (java.util.Map.Entry<Object, SmartTexture> e : all.entrySet()){
+			if (e.getValue() == texture) return e.getKey();
+		}
+		return null;
+	}
+
 	public synchronized static void clear() {
 		
 		for (Texture txt : all.values()) {

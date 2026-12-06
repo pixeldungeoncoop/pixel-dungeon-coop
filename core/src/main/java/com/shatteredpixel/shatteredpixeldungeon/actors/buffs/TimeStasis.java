@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -42,7 +43,7 @@ public class TimeStasis extends FlavourBuff {
 			target.paralysed++;
 			target.next();
 
-			if (Dungeon.hero != null) {
+			if (Party.isHero(target)) {
 				Dungeon.observe();
 			}
 

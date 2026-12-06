@@ -25,6 +25,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewConfiguration;
@@ -42,6 +43,8 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeType;
 import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.coop.SaveTransfer;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.CoopInvite;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.NewsImpl;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.UpdateImpl;
@@ -50,6 +53,10 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
 import com.watabou.utils.FileUtils;
+import com.watabou.utils.PlatformSupport;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 public class AndroidLauncher extends AndroidApplication {
 	
@@ -168,7 +175,91 @@ public class AndroidLauncher extends AndroidApplication {
 		Button.longClick = ViewConfiguration.getLongPressTimeout()/1000f;
 		
 		initialize(new ShatteredPixelDungeon(support), config);
-		
+
+		receiveInvite(getIntent());
+	}
+
+	@Override
+	protected void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		setIntent(intent);
+		receiveInvite(intent);
+	}
+
+	private static final int REQUEST_PICK_FILE = 4711;
+	private PlatformSupport.TextFileListener pickListener;
+
+	//lets the player choose a file, e.g. a saved coop invite or answer
+	void pickFile( Intent pick, PlatformSupport.TextFileListener listener ){
+		pickListener = listener;
+		startActivityForResult( pick, REQUEST_PICK_FILE );
+	}
+
+	@Override
+	protected void onActivityResult( int requestCode, int resultCode, Intent data ) {
+		super.onActivityResult( requestCode, resultCode, data );
+		if (requestCode != REQUEST_PICK_FILE || pickListener == null) return;
+		final PlatformSupport.TextFileListener listener = pickListener;
+		pickListener = null;
+		if (resultCode != RESULT_OK || data == null || data.getData() == null){
+			listener.onText( null );
+			return;
+		}
+		final Uri uri = data.getData();
+		new Thread(){
+			@Override
+			public void run() {
+				String text = readSmallText( uri );
+				listener.onText( text == null ? "" : text );
+			}
+		}.start();
+	}
+
+	//the content of a small file, null if it can't be read
+	private String readSmallText( Uri uri ){
+		try {
+			InputStream in = getContentResolver().openInputStream(uri);
+			if (in == null) return null;
+			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+			byte[] buf = new byte[4096];
+			int n;
+			//invites are small, save exports can be some MB; anything larger is something else
+			while ((n = in.read(buf)) > 0){
+				if (bytes.size() + n > SaveTransfer.MAX_BYTES){
+					in.close();
+					return null;
+				}
+				bytes.write(buf, 0, n);
+			}
+			in.close();
+			return new String(bytes.toByteArray(), "UTF-8");
+		} catch (Exception e) {
+			Game.reportException(e);
+			return null;
+		}
+	}
+
+	//an online coop invite or answer which was opened with or shared to the game, e.g. from a messenger
+	private void receiveInvite(final Intent intent){
+		if (intent == null) return;
+		final String action = intent.getAction();
+		if (!Intent.ACTION_VIEW.equals(action) && !Intent.ACTION_SEND.equals(action)) return;
+
+		final String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+		if (CoopInvite.isInvite(text) || CoopInvite.isAnswer(text)){
+			CoopInvite.receive(text);
+			return;
+		}
+		Uri uri = Intent.ACTION_VIEW.equals(action) ? intent.getData()
+				: (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+		if (uri == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0){
+			uri = intent.getClipData().getItemAt(0).getUri();
+		}
+		if (uri == null) return;
+		//read right away: the permission the messenger granted with the intent may not last
+		//(a later read from another thread failed with Signal). Invites are only a few hundred bytes.
+		String fileText = readSmallText(uri);
+		if (fileText != null) CoopInvite.receive(fileText);
 	}
 
 	@Override
@@ -183,6 +274,13 @@ public class AndroidLauncher extends AndroidApplication {
 			finishAndRemoveTask();
 		}
 		super.onResume();
+	}
+
+	@Override
+	protected void onDestroy() {
+		//the game ends, the online connection with it
+		if (isFinishing()) stopService(new Intent(this, CoopService.class));
+		super.onDestroy();
 	}
 
 	@SuppressLint("GestureBackNavigation")

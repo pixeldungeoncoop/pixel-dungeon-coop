@@ -24,6 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -62,7 +63,7 @@ public class Belongings implements Iterable<Item> {
 					cap++;
 				}
 			}
-			if (Dungeon.hero != null && Dungeon.hero.belongings.secondWep != null){
+			if (owner instanceof Hero && ((Hero) owner).belongings.secondWep != null){
 				//secondary weapons still occupy an inv. slot
 				cap--;
 			}
@@ -174,7 +175,8 @@ public class Belongings implements Iterable<Item> {
 	private static final String SECOND_WEP = "second_wep";
 
 	public void storeInBundle( Bundle bundle ) {
-		
+
+		QuickSlot.bundling = owner.quickslot;
 		backpack.storeInBundle( bundle );
 		
 		bundle.put( WEAPON, weapon );
@@ -183,12 +185,14 @@ public class Belongings implements Iterable<Item> {
 		bundle.put( MISC, misc );
 		bundle.put( RING, ring );
 		bundle.put( SECOND_WEP, secondWep );
+		QuickSlot.bundling = null;
 	}
 
 	public static boolean bundleRestoring = false;
 	
 	public void restoreFromBundle( Bundle bundle ) {
 		bundleRestoring = true;
+		QuickSlot.bundling = owner.quickslot;
 		backpack.clear();
 		backpack.restoreFromBundle( bundle );
 		
@@ -211,6 +215,7 @@ public class Belongings implements Iterable<Item> {
 		if (secondWep() != null)    secondWep().activate(owner);
 
 		bundleRestoring = false;
+		QuickSlot.bundling = null;
 	}
 
 	public void clear(){

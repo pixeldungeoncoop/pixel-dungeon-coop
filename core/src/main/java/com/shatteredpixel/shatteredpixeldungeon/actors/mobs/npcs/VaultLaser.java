@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -99,7 +100,7 @@ public class VaultLaser extends NPC {
 						ch.sprite.flash();
 						CellEmitter.center( pos ).burst( PurpleParticle.BURST, Random.IntRange( 1, 2 ) );
 					}
-					if (ch == Dungeon.hero){
+					if (ch instanceof Hero){
 						Sample.INSTANCE.play( Assets.Sounds.RAY );
 						SFXLastPlayed = ShatteredPixelDungeon.realTime;
 						if (Imp.Quest.hazardFreebies > 0){
@@ -155,9 +156,9 @@ public class VaultLaser extends NPC {
 			if (visible){
 				for (int cell : nextBeam.subPath(1, nextBeam.dist)) {
 					GameScene.targetedCell(cell, 1);
-					if (Actor.findChar(cell) == Dungeon.hero){
+					if (Actor.findChar(cell) instanceof Hero){
 						//mainly to prevent the hero from auto-picking up items when targeted
-						Dungeon.hero.interrupt();
+						((Hero) Actor.findChar(cell)).interrupt();
 					}
 				}
 			}

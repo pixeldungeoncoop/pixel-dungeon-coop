@@ -1,0 +1,10 @@
+// init script for coop-test.sh: prints the runtime classpath of the desktop launcher
+allprojects {
+	afterEvaluate { p ->
+		if (p.name == 'desktop') {
+			p.tasks.register('printCoopTestClasspath') {
+				doLast { println 'CP=' + p.sourceSets.main.runtimeClasspath.asPath }
+			}
+		}
+	}
+}

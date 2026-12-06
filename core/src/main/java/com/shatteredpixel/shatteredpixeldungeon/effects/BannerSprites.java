@@ -35,20 +35,22 @@ public class BannerSprites {
 		GAME_OVER,
 	}
 
+	//coop fork: the title logos ("PIXEL DUNGEON / COOP") are in the lower half of the texture,
+	//made by tools/title-logo/make_title.py from the original logo in the upper half
 	public static Image get( Type type ) {
 		Image icon = new Image( Assets.Interfaces.BANNERS );
 		switch (type) {
 			case TITLE_PORT:
-				icon.frame( icon.texture.uvRect( 0, 0, 139, 100 ) );
+				icon.frame( icon.texture.uvRect( 0, 256, 139, 356 ) );
 				break;
 			case TITLE_GLOW_PORT:
-				icon.frame( icon.texture.uvRect( 139, 0, 278, 100 ) );
+				icon.frame( icon.texture.uvRect( 139, 256, 278, 356 ) );
 				break;
 			case TITLE_LAND:
-				icon.frame( icon.texture.uvRect( 0, 100, 240, 157) );
+				icon.frame( icon.texture.uvRect( 0, 356, 240, 420 ) );
 				break;
 			case TITLE_GLOW_LAND:
-				icon.frame( icon.texture.uvRect( 240, 100, 480, 157 ) );
+				icon.frame( icon.texture.uvRect( 240, 356, 480, 420 ) );
 				break;
 			case BOSS_SLAIN:
 				icon.frame( icon.texture.uvRect( 0, 157, 127, 225 ) );

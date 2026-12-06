@@ -116,14 +116,14 @@ public class PotionOfDivineInspiration extends ExoticPotion {
 					curUser.spendAndNext(1f);
 
 					boolean unspentTalents = false;
-					for (int i = 1; i <= Dungeon.hero.talents.size(); i++){
-						if (Dungeon.hero.talentPointsAvailable(i) > 0){
+					for (int i = 1; i <= curUser.talents.size(); i++){
+						if (curUser.talentPointsAvailable(i) > 0){
 							unspentTalents = true;
 							break;
 						}
 					}
 					if (unspentTalents){
-						StatusPane.talentBlink = 10f;
+						StatusPane.blinkTalents( curUser );
 						WndHero.lastIdx = 1;
 					}
 

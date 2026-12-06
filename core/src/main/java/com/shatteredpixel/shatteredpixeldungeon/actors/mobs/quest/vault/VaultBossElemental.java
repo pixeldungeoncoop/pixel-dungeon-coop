@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -79,6 +80,18 @@ import java.util.Collections;
 import java.util.HashSet;
 
 public class VaultBossElemental extends Mob {
+
+	//coop: the hero the elemental's attacks focus on, its current target or the nearest hero
+	private static Hero targetHero(){
+		for (Mob m : Dungeon.level.mobs){
+			if (m instanceof VaultBossElemental){
+				Char e = ((VaultBossElemental) m).enemy;
+				if (e instanceof Hero && e.isAlive()) return (Hero) e;
+				return Party.nearestOrFirst(m.pos);
+			}
+		}
+		return Party.first();
+	}
 
 	{
 		HP = HT = 600;
@@ -242,7 +255,7 @@ public class VaultBossElemental extends Mob {
 		envAttackCooldown--;
 		if (state == HUNTING && paralysed == 0  && enemy != null){
 			if (spAttackCooldown <= 0){
-				spend(GameMath.gate(attackDelay(), (int)Math.ceil(Dungeon.hero.cooldown()), 3*attackDelay()));
+				spend(GameMath.gate(attackDelay(), (int)Math.ceil(targetHero().cooldown()), 3*attackDelay()));
 				if (form == ElementalForm.FIRE){
 					setupFireBall(enemy);
 				} else if (form == ElementalForm.FROST){
@@ -251,7 +264,7 @@ public class VaultBossElemental extends Mob {
 					setupLightningBolt(enemy);
 				}
 
-				Dungeon.hero.interrupt();
+				Party.interruptAll();
 				lastEnemyPos = enemy.pos;
 				return true;
 			} else if (envAttackCooldown <= 0){
@@ -271,7 +284,7 @@ public class VaultBossElemental extends Mob {
 					envAttackCooldown = (int) (envAttackCooldown*0.67f);
 				}
 
-				Dungeon.hero.interrupt();
+				Party.interruptAll();
 				lastEnemyPos = enemy.pos;
 				return true;
 			}
@@ -286,7 +299,7 @@ public class VaultBossElemental extends Mob {
 			if (enemy != null) {
 				lastEnemyPos = enemy.pos;
 			} else {
-				lastEnemyPos = Dungeon.hero.pos;
+				lastEnemyPos = targetHero().pos;
 			}
 		}
 
@@ -320,7 +333,7 @@ public class VaultBossElemental extends Mob {
 
 	@Override
 	public int defenseProc(Char enemy, int damage) {
-		if (form == ElementalForm.SHOCK && enemy == Dungeon.hero && !(Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon)){
+		if (form == ElementalForm.SHOCK && enemy instanceof Hero && !(((Hero) enemy).belongings.attackingWeapon() instanceof MissileWeapon)){
 			enemy.sprite.parent.addToFront( new Lightning( sprite.center(), enemy.sprite.center(), null ) );
 			enemy.damage( Random.IntRange(5, 10), new Shocking() );
 			Sample.INSTANCE.play(Assets.Sounds.LIGHTNING);
@@ -351,7 +364,7 @@ public class VaultBossElemental extends Mob {
 					spAttackCooldown -= 3;
 					envAttackCooldown -= 5;
 				}
-			} else if (src == Dungeon.hero && Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon){
+			} else if (src instanceof Hero && ((Hero) src).belongings.attackingWeapon() instanceof MissileWeapon){
 				if (!weakAnnounced){
 					GLog.p(Messages.get(this, "fire_weak"));
 					weakAnnounced = true;
@@ -361,11 +374,11 @@ public class VaultBossElemental extends Mob {
 			}
 		//frost form is resistant to thrown weapons and weak to melee (only from the hero though!)
 		} else if ( form == ElementalForm.FROST ){
-			if (src == Dungeon.hero && Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon){
+			if (src instanceof Hero && ((Hero) src).belongings.attackingWeapon() instanceof MissileWeapon){
 				GLog.w(Messages.get(this, "frost_resist"));
 				//penalty is that the weapon sticks
 				dmg /= 4;
-			} else if (src == Dungeon.hero && !(Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon)){
+			} else if (src instanceof Hero && !(((Hero) src).belongings.attackingWeapon() instanceof MissileWeapon)){
 				if (!weakAnnounced){
 					GLog.p(Messages.get(this, "frost_weak"));
 					weakAnnounced = true;
@@ -382,11 +395,11 @@ public class VaultBossElemental extends Mob {
 				}
 				//all wands get a little charge
 				if (src instanceof Wand || src instanceof ClericSpell){
-					Dungeon.hero.belongings.charge(0.2f);
+					Party.sourceHero(src).belongings.charge(0.2f);
 				}
 				Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
 				dmg += 10;
-			} else if (src instanceof Char && !(src == Dungeon.hero && Dungeon.hero.belongings.attackingWeapon() instanceof MissileWeapon)){
+			} else if (src instanceof Char && !(src instanceof Hero && ((Hero) src).belongings.attackingWeapon() instanceof MissileWeapon)){
 				//resisted text already in defenseproc, as well as shock penalty (only for the hero)
 				dmg /= 4;
 			}
@@ -562,7 +575,7 @@ public class VaultBossElemental extends Mob {
 			int closestDist = 100;
 			for (int i = 0; i < Dungeon.level.length(); i++){
 				if (PathFinder.distance[i] == 2){
-					int dist = Dungeon.level.distance(i, Dungeon.hero.pos);
+					int dist = Dungeon.level.distance(i, targetHero().pos);
 					if (dist > 1) {
 						if (dist < closestDist){
 							closestDist = dist;
@@ -583,7 +596,7 @@ public class VaultBossElemental extends Mob {
 			ArrayList<Integer> existingStacks = new ArrayList<>();
 
 			for (int i : candidates.toArray(new Integer[0])){
-				int dist = Dungeon.level.distance(i, Dungeon.hero.pos);
+				int dist = Dungeon.level.distance(i, targetHero().pos);
 				if (dist <= closestDist || dist >= furthestDist){
 					candidates.remove((Integer)i);
 				} else {
@@ -663,7 +676,7 @@ public class VaultBossElemental extends Mob {
 			if (ch != null && !(ch instanceof VaultBossElemental)){
 				//at this depth fire deals ~32 damage, already loads
 				Buff.affect(ch, Burning.class).reignite(ch);
-				if (ch == Dungeon.hero){
+				if (ch instanceof Hero){
 					Statistics.questScores[3] -= 100;
 				}
 			}
@@ -681,7 +694,7 @@ public class VaultBossElemental extends Mob {
 		ArrayList<Integer> wallDistances = new ArrayList<>();
 
 		//0,1,2,3 for left,top,right,bottom
-		Point heroPos = Dungeon.level.cellToPoint(Dungeon.hero.pos);
+		Point heroPos = Dungeon.level.cellToPoint(targetHero().pos);
 		wallDistances.add(0, heroPos.x - (c.x-6));
 		wallDistances.add(1, heroPos.y - (c.y-6));
 		wallDistances.add(2, (c.x+6) - heroPos.x);
@@ -776,7 +789,7 @@ public class VaultBossElemental extends Mob {
 						Char ch = Actor.findChar(cells[i]+j*direction);
 						if (ch != null && !(ch instanceof VaultBossElemental)){
 							Buff.affect(ch, Burning.class).reignite(ch, 5); //~20 effective damage
-							if (ch == Dungeon.hero){
+							if (ch instanceof Hero){
 								Sample.INSTANCE.play(Assets.Sounds.BURNING);
 								Statistics.questScores[3] -= 100;
 							}
@@ -931,7 +944,7 @@ public class VaultBossElemental extends Mob {
 						ch.damage(Random.NormalIntRange(10, 15), new Frost());
 						Buff.affect(ch, Frost.class, 5f);
 						Buff.affect(ch, FrostResist.class);
-						if (ch == Dungeon.hero){
+						if (ch instanceof Hero){
 							Statistics.questScores[3] -= 100;
 							Sample.INSTANCE.play(Assets.Sounds.SHATTER);
 							if (!ch.isAlive()){
@@ -1024,7 +1037,7 @@ public class VaultBossElemental extends Mob {
 
 	public void setupFrostVortex(){
 		FrostVortex vortex = Buff.append(this, FrostVortex.class);
-		vortex.targetCell = Dungeon.hero.pos;
+		vortex.targetCell = targetHero().pos;
 	}
 
 	public static class FrostVortex extends Buff {
@@ -1086,7 +1099,7 @@ public class VaultBossElemental extends Mob {
 					if (ch != null && !(ch instanceof VaultBossElemental) && ch.buff(FrostResist.class) == null){
 						Buff.affect(ch, Frost.class, 5f);
 						Buff.affect(ch, FrostResist.class);
-						if (ch == Dungeon.hero){
+						if (ch instanceof Hero){
 							Sample.INSTANCE.play(Assets.Sounds.SHATTER);
 							Statistics.questScores[3] -= 100;
 						}
@@ -1249,7 +1262,7 @@ public class VaultBossElemental extends Mob {
 				Buff.affect(ch, ShockResist.class);
 				ch.sprite.centerEmitter().burst(SparkParticle.FACTORY, 3);
 				ch.sprite.flash();
-				if (ch == Dungeon.hero){
+				if (ch instanceof Hero){
 					Sample.INSTANCE.play(Assets.Sounds.LIGHTNING);
 					PixelScene.shake( 2, 0.3f );
 					Statistics.questScores[3] -= 100;
@@ -1335,7 +1348,7 @@ public class VaultBossElemental extends Mob {
 				curPos.x += 0.5f;
 				curPos.y += 0.5f;
 
-				direction = PointF.angle(curPos, new PointF(Dungeon.level.cellToPoint(Dungeon.hero.pos)));
+				direction = PointF.angle(curPos, new PointF(Dungeon.level.cellToPoint(targetHero().pos)));
 
 				//just started, so do initial bolt visuals
 
@@ -1374,7 +1387,7 @@ public class VaultBossElemental extends Mob {
 				curPos.x += 0.5f;
 				curPos.y += 0.5f;
 
-				float targetAngle = PointF.angle(curPos, new PointF(Dungeon.level.cellToPoint(Dungeon.hero.pos)));
+				float targetAngle = PointF.angle(curPos, new PointF(Dungeon.level.cellToPoint(targetHero().pos)));
 
 				if (Math.abs(direction - targetAngle) > PointF.PI){
 					if (direction > targetAngle){
@@ -1429,7 +1442,7 @@ public class VaultBossElemental extends Mob {
 			Buff.affect(ch, ShockResist.class);
 			ch.sprite.centerEmitter().burst(SparkParticle.FACTORY, 3);
 			ch.sprite.flash();
-			if (ch == Dungeon.hero){
+			if (ch instanceof Hero){
 				Sample.INSTANCE.play(Assets.Sounds.LIGHTNING);
 				PixelScene.shake( 2, 0.3f );
 				Statistics.questScores[3] -= 100;

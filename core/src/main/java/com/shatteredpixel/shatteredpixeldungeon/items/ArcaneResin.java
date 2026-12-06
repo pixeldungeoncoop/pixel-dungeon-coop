@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -128,7 +129,7 @@ public class ArcaneResin extends Item {
 					if (resinToUse < quantity()){
 						quantity(quantity()-resinToUse);
 					} else {
-						detachAll(Dungeon.hero.belongings.backpack);
+						detachAll(curUser.belongings.backpack);
 					}
 
 					w.resinBonus++;
@@ -190,8 +191,8 @@ public class ArcaneResin extends Item {
 			int level = w.level() - w.resinBonus;
 			int quantity = 2*(level+1);
 
-			if (Dungeon.hero.heroClass != HeroClass.MAGE && Dungeon.hero.hasTalent(Talent.WAND_PRESERVATION)){
-				quantity += Dungeon.hero.pointsInTalent(Talent.WAND_PRESERVATION);
+			if (Party.local().heroClass != HeroClass.MAGE && Party.local().hasTalent(Talent.WAND_PRESERVATION)){
+				quantity += Party.local().pointsInTalent(Talent.WAND_PRESERVATION);
 			}
 			return quantity;
 		}

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -38,6 +39,10 @@ public class ScrollOfPassage extends ExoticScroll {
 	
 	@Override
 	public void doRead() {
+
+		if (!CoopRules.canChangeFloorVoluntarily(curUser)) {
+			return;
+		}
 
 		detach(curUser.belongings.backpack);
 		identify();

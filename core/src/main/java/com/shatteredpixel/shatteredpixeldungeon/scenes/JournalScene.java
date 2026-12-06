@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -59,7 +60,7 @@ public class JournalScene extends PixelScene {
 
 		super.create();
 
-		Dungeon.hero = null;
+		Party.reset();
 		Badges.loadGlobal();
 		Journal.loadGlobal();
 

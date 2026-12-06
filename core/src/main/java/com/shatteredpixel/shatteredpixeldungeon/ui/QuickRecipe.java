@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.ArcaneResin;
@@ -71,6 +72,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWea
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
@@ -125,13 +127,13 @@ public class QuickRecipe extends Component {
 
 				@Override
 				protected void onClick() {
-					ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(in));
+					showInfo(new WndInfoItem(in));
 				}
 			};
 
 			int quantity = 0;
-			if (Dungeon.hero != null) {
-				ArrayList<Item> similar = Dungeon.hero.belongings.getAllSimilar(in);
+			if (Party.inRun()) {
+				ArrayList<Item> similar = Party.local().belongings.getAllSimilar(in);
 				for (Item sim : similar) {
 					//if we are looking for a specific item, it must be IDed
 					if (sim.getClass() != in.getClass() || sim.isIdentified())
@@ -183,10 +185,10 @@ public class QuickRecipe extends Component {
 
 			@Override
 			protected void onClick() {
-				ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(output));
+				showInfo(new WndInfoItem(output));
 			}
 		};
-		if (Dungeon.hero != null && !hasInputs){
+		if (Party.inRun() && !hasInputs){
 			this.output.sprite.alpha(0.3f);
 		}
 		this.output.showExtraInfo(false);
@@ -217,6 +219,13 @@ public class QuickRecipe extends Component {
 		width += padding;
 	}
 	
+	//coop: in the game scene through GameScene.show, so the window reaches the partner's device
+	// when the recipes were opened from their alchemy window (WndAlchemy)
+	private static void showInfo( WndInfoItem wnd ){
+		if (ShatteredPixelDungeon.scene() instanceof GameScene) GameScene.show(wnd);
+		else ShatteredPixelDungeon.scene().addToFront(wnd);
+	}
+
 	//used to ensure that un-IDed items are not spoiled
 	private void anonymize(Item item){
 		if (item instanceof Potion){
@@ -278,7 +287,7 @@ public class QuickRecipe extends Component {
 				}
 			}
 			
-			((AlchemyScene)ShatteredPixelDungeon.scene()).populate(ingredients, Dungeon.hero.belongings);
+			((AlchemyScene)ShatteredPixelDungeon.scene()).populate(ingredients, Party.local().belongings);
 		}
 		
 		public void hardlightText(int color ){

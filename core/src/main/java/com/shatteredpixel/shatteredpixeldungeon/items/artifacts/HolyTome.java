@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
@@ -143,7 +145,7 @@ public class HolyTome extends Artifact {
 	}
 
 	public boolean canCast( Hero hero, ClericSpell spell ){
-		return (isEquipped(hero) || (Dungeon.hero.hasTalent(Talent.LIGHT_READING) && hero.belongings.contains(this)))
+		return (isEquipped(hero) || (hero.hasTalent(Talent.LIGHT_READING) && hero.belongings.contains(this)))
 				&& hero.buff(MagicImmune.class) == null
 				&& charge >= spell.chargeUse(hero)
 				&& spell.canCast(hero);
@@ -157,7 +159,7 @@ public class HolyTome extends Artifact {
 		}
 
 		//target hero level is 1 + 2*tome level
-		int lvlDiffFromTarget = Dungeon.hero.lvl - (1+level()*2);
+		int lvlDiffFromTarget = holder().lvl - (1+level()*2);
 		//plus an extra one for each level after 6
 		if (level() >= 7){
 			lvlDiffFromTarget -= level()-6;
@@ -292,8 +294,8 @@ public class HolyTome extends Artifact {
 					float turnsToCharge = (45 - missing);
 					turnsToCharge /= rechargeSpeedMultiplier(target);
 					float chargeToGain = (1f / turnsToCharge);
-					if (!isEquipped(Dungeon.hero)){
-						chargeToGain *= 0.75f*Dungeon.hero.pointsInTalent(Talent.LIGHT_READING)/3f;
+					if (!isEquipped((Hero) target)){
+						chargeToGain *= 0.75f*((Hero) target).pointsInTalent(Talent.LIGHT_READING)/3f;
 					}
 					partialCharge += chargeToGain;
 				}
@@ -329,7 +331,7 @@ public class HolyTome extends Artifact {
 
 		@Override
 		public int indicatorColor() {
-			if (quickSpell == GuidingLight.INSTANCE && quickSpell.chargeUse(Dungeon.hero) == 0){
+			if (quickSpell == GuidingLight.INSTANCE && quickSpell.chargeUse((Hero) target) == 0){
 				return 0x0063ff;
 			} else {
 				return 0x002157;
@@ -343,13 +345,13 @@ public class HolyTome extends Artifact {
 				return;
 			}
 
-			if (!canCast(Dungeon.hero, quickSpell)){
+			if (!canCast((Hero) target, quickSpell)){
 				GLog.w(Messages.get(HolyTome.this, "no_spell"));
 				return;
 			}
 
 			if (QuickSlotButton.targetingSlot != -1 &&
-					Dungeon.quickslot.getItem(QuickSlotButton.targetingSlot) == HolyTome.this) {
+					Party.local().quickslot.getItem(QuickSlotButton.targetingSlot) == HolyTome.this) {
 				targetingSpell = quickSpell;
 				int cell = QuickSlotButton.autoAim(QuickSlotButton.lastTarget, HolyTome.this);
 
@@ -360,11 +362,11 @@ public class HolyTome extends Artifact {
 					GameScene.handleCell( QuickSlotButton.lastTarget.pos );
 				}
 			} else {
-				quickSpell.onCast(HolyTome.this, Dungeon.hero);
+				quickSpell.onCast(HolyTome.this, (Hero) target);
 
-				if (quickSpell.targetingFlags() != -1 && Dungeon.quickslot.contains(HolyTome.this)){
+				if (quickSpell.targetingFlags() != -1 && QuickSlot.of(HolyTome.this).contains(HolyTome.this)){
 					targetingSpell = quickSpell;
-					QuickSlotButton.useTargeting(Dungeon.quickslot.getSlot(HolyTome.this));
+					QuickSlotButton.useTargeting(QuickSlot.of(HolyTome.this).getSlot(HolyTome.this));
 				}
 			}
 		}

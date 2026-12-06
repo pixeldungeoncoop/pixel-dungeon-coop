@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -108,7 +109,7 @@ public class SuperNovaTracker extends Buff {
 					//6x when along straight edge
 					//3x when outside straight edge
 					Dungeon.level.destroy(i);
-					if (Actor.findChar(i) == Dungeon.hero){
+					if (Actor.findChar(i) == Party.local()){
 						GameScene.flash(0x80FFFFFF);
 					}
 				}

@@ -76,12 +76,70 @@ public abstract class PlatformSupport {
 		}
 	}
 
+	//keeps the display on, e.g. during online games where the other player may take a while
+	public void setKeepScreenOn( boolean value ){
+		//does nothing by default
+	}
+
+	/**
+	 * Called when an online game starts or ends. A platform can keep the game alive in the background
+	 * meanwhile (Android: foreground service with a notification showing title and text).
+	 */
+	public void setOnlineSession( boolean active, String title, String text ){
+		//does nothing by default
+	}
+
+	/**
+	 * Opens the share dialog right away from any thread, also from a crashing thread just before the
+	 * app ends (Android: the system's share dialog runs on its own). Returns false if that isn't possible.
+	 */
+	public boolean shareFileNow( String fileName, String mimeType, byte[] data, String text ){
+		return false;
+	}
+
+	/**
+	 * Tells the player about something important while the game is in the background, e.g. that the
+	 * partner joined while the host is still in the messenger (Android: a notification).
+	 */
+	public void notifyEvent( String title, String text ){
+		//does nothing by default
+	}
+
 	public void setHonorSilentSwitch( boolean value ){
 		//does nothing by default
 	}
 
 	public boolean openURI( String uri ){
 		return Gdx.net.openURI( uri );
+	}
+
+	/**
+	 * Hands a small file and a matching text to another app (e.g. a messenger), used for online coop invites.
+	 * Returns null if the system's share dialog was opened. Otherwise the text is copied to the clipboard
+	 * and the result describes where the file was saved, or is empty if it wasn't saved.
+	 */
+	public String shareFile( String fileName, String mimeType, byte[] data, String text ){
+		Gdx.app.getClipboard().setContents( text );
+		return "";
+	}
+
+	public interface TextFileListener {
+		//called on any thread with the content of the chosen file, or null if nothing was chosen
+		void onText( String text );
+	}
+
+	/**
+	 * Lets the player choose a small text file (e.g. a coop invite or answer saved from a messenger).
+	 * Returns false if this platform has no file dialog.
+	 */
+	public boolean pickTextFile( String title, TextFileListener listener ){
+		return false;
+	}
+
+	//text from the clipboard, e.g. an invite copied from a messenger
+	public String clipboardText(){
+		String s = Gdx.app.getClipboard().getContents();
+		return s == null ? "" : s;
 	}
 
 	public void setOnscreenKeyboardVisible(boolean value, boolean multiline){

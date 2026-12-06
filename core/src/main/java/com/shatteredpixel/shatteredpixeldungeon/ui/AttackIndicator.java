@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -100,9 +102,9 @@ public class AttackIndicator extends Tag {
 			active = true;
 			if (bg.width > 0 && sprite != null)sprite.visible = true;
 
-			if (Dungeon.hero.isAlive()) {
+			if (Party.local().isAlive()) {
 
-				enable(Dungeon.hero.ready);
+				enable(Party.local().ready);
 
 			} else {
 				visible( false );
@@ -114,10 +116,10 @@ public class AttackIndicator extends Tag {
 	private synchronized void checkEnemies() {
 
 		candidates.clear();
-		int v = Dungeon.hero.visibleEnemies();
+		int v = Party.local().visibleEnemies();
 		for (int i=0; i < v; i++) {
-			Mob mob = Dungeon.hero.visibleEnemy( i );
-			if ( Dungeon.hero.canAttack( mob) ) {
+			Mob mob = Party.local().visibleEnemy( i );
+			if ( Party.local().canAttack( mob) ) {
 				candidates.add( mob );
 			}
 		}
@@ -179,21 +181,19 @@ public class AttackIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (enabled && Dungeon.hero.ready) brightnessWithColor(1.5f);
+		if (enabled && Party.local().ready) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (enabled && Dungeon.hero.ready) brightnessWithColor(1f);
+		if (enabled && Party.local().ready) brightnessWithColor(1f);
 	}
 	
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (enabled && Dungeon.hero.ready) {
-			if (Dungeon.hero.handle( lastTarget.pos )) {
-				Dungeon.hero.next();
-			}
+		if (enabled && Party.local().ready) {
+			CoopInput.cell( lastTarget.pos );
 		}
 	}
 

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -197,25 +198,27 @@ public class ShardOfOblivion extends Trinket {
 		if (level < 0) return 1f;
 
 		int wornUnIDed = 0;
-		if (Dungeon.hero.belongings.weapon() != null && !Dungeon.hero.belongings.weapon().isIdentified()){
+		//coop: counts the items of the hero carrying the shard
+		Hero hero = trinketHolder(ShardOfOblivion.class) != null ? trinketHolder(ShardOfOblivion.class) : Party.first();
+		if (hero.belongings.weapon() != null && !hero.belongings.weapon().isIdentified()){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.belongings.secondWep() != null && !Dungeon.hero.belongings.secondWep().isIdentified()){
+		if (hero.belongings.secondWep() != null && !hero.belongings.secondWep().isIdentified()){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.belongings.armor() != null && !Dungeon.hero.belongings.armor().isIdentified()){
+		if (hero.belongings.armor() != null && !hero.belongings.armor().isIdentified()){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.belongings.ring() != null && !Dungeon.hero.belongings.ring().isIdentified()){
+		if (hero.belongings.ring() != null && !hero.belongings.ring().isIdentified()){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.belongings.misc() != null && !Dungeon.hero.belongings.misc().isIdentified()){
+		if (hero.belongings.misc() != null && !hero.belongings.misc().isIdentified()){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.buff(WandUseTracker.class) != null){
+		if (hero.buff(WandUseTracker.class) != null){
 			wornUnIDed++;
 		}
-		if (Dungeon.hero.buff(ThrownUseTracker.class) != null){
+		if (hero.buff(ThrownUseTracker.class) != null){
 			wornUnIDed++;
 		}
 

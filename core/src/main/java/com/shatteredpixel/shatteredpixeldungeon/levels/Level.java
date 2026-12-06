@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopBalance;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -63,6 +64,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Sheep;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.FlowParticle;
@@ -99,11 +101,13 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndChooseFloor;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
+import com.watabou.utils.Callback;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.BArray;
@@ -224,11 +228,17 @@ public abstract class Level implements Bundlable {
 		//TODO maybe just make this part of RegularLevel?
 		if (!Dungeon.bossLevel() && Dungeon.branch == 0) {
 
-			addItemToSpawn(Generator.random(Generator.Category.FOOD));
+			//coop: more food, as two heroes get hungry (E12)
+			for (int i = 0; i < CoopBalance.foodMult(); i++) {
+				addItemToSpawn(Generator.random(Generator.Category.FOOD));
+			}
 
 			if (Dungeon.posNeeded()) {
 				Dungeon.LimitedDrops.STRENGTH_POTIONS.count++;
-				addItemToSpawn( new PotionOfStrength() );
+				//coop: every hero gets their strength potions (E11)
+				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+					addItemToSpawn( new PotionOfStrength() );
+				}
 			}
 			if (Dungeon.souNeeded()) {
 				Dungeon.LimitedDrops.UPGRADE_SCROLLS.count++;
@@ -237,20 +247,30 @@ public abstract class Level implements Bundlable {
 				//for 0 levelgen impact, we need to do something like give the player all SOU, but nerf them
 				//or give a random scroll (from a separate RNG) instead of every 2nd SOU
 				if (!Dungeon.isChallenged(Challenges.NO_SCROLLS) || Dungeon.LimitedDrops.UPGRADE_SCROLLS.count%2 != 0){
-					addItemToSpawn(new ScrollOfUpgrade());
+					//coop: every hero gets their upgrades (E11)
+					for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+						addItemToSpawn(new ScrollOfUpgrade());
+					}
 				}
 			}
+			//coop: these limited drops are for each hero as well (E12)
 			if (Dungeon.asNeeded()) {
 				Dungeon.LimitedDrops.ARCANE_STYLI.count++;
-				addItemToSpawn( new Stylus() );
+				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+					addItemToSpawn( new Stylus() );
+				}
 			}
 			if ( Dungeon.enchStoneNeeded() ){
 				Dungeon.LimitedDrops.ENCH_STONE.drop();
-				addItemToSpawn( new StoneOfEnchantment() );
+				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+					addItemToSpawn( new StoneOfEnchantment() );
+				}
 			}
 			if ( Dungeon.intStoneNeeded() ){
 				Dungeon.LimitedDrops.INT_STONE.drop();
-				addItemToSpawn( new StoneOfIntuition() );
+				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+					addItemToSpawn( new StoneOfIntuition() );
+				}
 			}
 			if ( Dungeon.trinketCataNeeded() ){
 				Dungeon.LimitedDrops.TRINKET_CATA.drop();
@@ -276,7 +296,9 @@ public abstract class Level implements Bundlable {
 						break;
 					case 4:
 						feeling = Feeling.LARGE;
-						addItemToSpawn(Generator.random(Generator.Category.FOOD));
+						for (int i = 0; i < CoopBalance.foodMult(); i++) {
+							addItemToSpawn(Generator.random(Generator.Category.FOOD));
+						}
 						break;
 					case 5:
 						feeling = Feeling.TRAPS;
@@ -321,6 +343,11 @@ public abstract class Level implements Bundlable {
 		
 		createMobs();
 		createItems();
+
+		//coop: enemies have more health (E13, E35)
+		for (Mob m : mobs){
+			CoopBalance.scaleMob(m);
+		}
 
 		Random.popGenerator();
 	}
@@ -599,6 +626,26 @@ public abstract class Level implements Bundlable {
 			return false;
 		}
 
+		//stairs up lead to any floor above, chosen in a window (E77)
+		if (WndChooseFloor.offered(transition)){
+			Game.runOnRenderThread(new Callback() {
+				@Override
+				public void call() {
+					GameScene.show( new WndChooseFloor( hero, transition ) );
+				}
+			});
+			return false;
+		}
+
+		return goThrough(hero, transition);
+	}
+
+	//the transition itself, without asking anything first
+	public boolean goThrough(Hero hero, LevelTransition transition){
+		if (locked){
+			return false;
+		}
+
 		beforeTransition();
 		InterlevelScene.curTransition = transition;
 		if (transition.type == LevelTransition.Type.REGULAR_EXIT
@@ -614,35 +661,41 @@ public abstract class Level implements Bundlable {
 	//some buff effects have special logic or are cancelled from the hero before transitioning levels
 	public static void beforeTransition(){
 
-		//time freeze effects need to resolve their pressed cells before transitioning
-		TimekeepersHourglass.timeFreeze timeFreeze = Dungeon.hero.buff(TimekeepersHourglass.timeFreeze.class);
-		if (timeFreeze != null) timeFreeze.disarmPresses();
-		Swiftthistle.TimeBubble timeBubble = Dungeon.hero.buff(Swiftthistle.TimeBubble.class);
-		if (timeBubble != null) timeBubble.disarmPresses();
+		for (Hero hero : Party.heroes) {
+			//time freeze effects need to resolve their pressed cells before transitioning
+			TimekeepersHourglass.timeFreeze timeFreeze = hero.buff(TimekeepersHourglass.timeFreeze.class);
+			if (timeFreeze != null) timeFreeze.disarmPresses();
+			Swiftthistle.TimeBubble timeBubble = hero.buff(Swiftthistle.TimeBubble.class);
+			if (timeBubble != null) timeBubble.disarmPresses();
 
-		//These buffs do not persist between floors
-		Talent.WarriorFoodImmunity foodImmune = Dungeon.hero.buff(Talent.WarriorFoodImmunity.class);
-		if (foodImmune != null) foodImmune.detach();
-		ScrollOfChallenge.ChallengeArena arena = Dungeon.hero.buff(ScrollOfChallenge.ChallengeArena.class);
-		if (arena != null) arena.detach();
-		Challenge.DuelParticipant duel = Dungeon.hero.buff(Challenge.DuelParticipant.class);
-		if (duel != null) duel.detach();
-		//awareness also doesn't, honestly it's weird that it's a buff
-		Awareness awareness = Dungeon.hero.buff(Awareness.class);
-		if (awareness != null) awareness.detach();
+			//These buffs do not persist between floors
+			Talent.WarriorFoodImmunity foodImmune = hero.buff(Talent.WarriorFoodImmunity.class);
+			if (foodImmune != null) foodImmune.detach();
+			ScrollOfChallenge.ChallengeArena arena = hero.buff(ScrollOfChallenge.ChallengeArena.class);
+			if (arena != null) arena.detach();
+			Challenge.DuelParticipant duel = hero.buff(Challenge.DuelParticipant.class);
+			if (duel != null) duel.detach();
+			//awareness also doesn't, honestly it's weird that it's a buff
+			Awareness awareness = hero.buff(Awareness.class);
+			if (awareness != null) awareness.detach();
 
-		//stasis doesn't persist between floors if it is holding an immovable ally
-		Char ally = Stasis.getStasisAlly();
-		if (Char.hasProp(ally, Char.Property.IMMOVABLE)){
-			Dungeon.hero.buff(Stasis.StasisBuff.class).act();
-			GLog.w(Messages.get(Stasis.StasisBuff.class, "left_behind"));
+			//stasis doesn't persist between floors if it is holding an immovable ally
+			Char ally = Stasis.getStasisAlly(hero);
+			if (Char.hasProp(ally, Char.Property.IMMOVABLE)) {
+				hero.buff(Stasis.StasisBuff.class).act();
+				GLog.w(Messages.get(Stasis.StasisBuff.class, "left_behind"));
+			}
 		}
 
-		//spend the hero's partial turns,  so the hero cannot take partial turns between floors
-		Dungeon.hero.spendToWhole();
+		//spend the heroes' partial turns,  so the heroes cannot take partial turns between floors
+		float maxCooldown = 0;
+		for (Hero hero : Party.heroes) {
+			hero.spendToWhole();
+			maxCooldown = Math.max(maxCooldown, hero.cooldown());
+		}
 		for (Actor a : Actor.all()){
-			//also adjust any other actors that are now ahead of the hero due to this
-			if (a.cooldown() < Dungeon.hero.cooldown()){
+			//also adjust any other actors that are now ahead of the heroes due to this
+			if (!(a instanceof Hero) && a.cooldown() < maxCooldown){
 				a.spendToWhole();
 			}
 		}
@@ -651,15 +704,19 @@ public abstract class Level implements Bundlable {
 	public void seal(){
 		if (!locked) {
 			locked = true;
-			Buff.affect(Dungeon.hero, LockedFloor.class);
+			for (Hero hero : Party.heroes) {
+				Buff.affect(hero, LockedFloor.class);
+			}
 		}
 	}
 
 	public void unseal(){
 		if (locked) {
 			locked = false;
-			if (Dungeon.hero.buff(LockedFloor.class) != null){
-				Dungeon.hero.buff(LockedFloor.class).detach();
+			for (Hero hero : Party.heroes) {
+				if (hero.buff(LockedFloor.class) != null) {
+					hero.buff(LockedFloor.class).detach();
+				}
 			}
 		}
 	}
@@ -681,8 +738,10 @@ public abstract class Level implements Bundlable {
 				items.addAll(b.getStuckItems());
 			}
 		}
-		for (HeavyBoomerang.CircleBack b : Dungeon.hero.buffs(HeavyBoomerang.CircleBack.class)){
-			if (b.activeDepth() == Dungeon.depth) items.add(b.cancel());
+		for (Hero hero : Party.heroes) {
+			for (HeavyBoomerang.CircleBack b : hero.buffs(HeavyBoomerang.CircleBack.class)) {
+				if (b.activeDepth() == Dungeon.depth) items.add(b.cancel());
+			}
 		}
 		return items;
 	}
@@ -774,7 +833,19 @@ public abstract class Level implements Bundlable {
 	}
 
 	public boolean spawnMob(int disLimit){
-		PathFinder.buildDistanceMap(Dungeon.hero.pos, BArray.or(passable, avoid, null));
+		//coop: spawns keep their distance to every hero
+		int[] heroDistance = null;
+		for (Hero h : Party.heroes) {
+			PathFinder.buildDistanceMap(h.pos, BArray.or(passable, avoid, null));
+			if (heroDistance == null) {
+				heroDistance = PathFinder.distance.clone();
+			} else {
+				for (int i = 0; i < heroDistance.length; i++) {
+					heroDistance[i] = Math.min(heroDistance[i], PathFinder.distance[i]);
+				}
+			}
+		}
+		if (heroDistance != null) System.arraycopy(heroDistance, 0, PathFinder.distance, 0, heroDistance.length);
 
 		Mob mob = createMob();
 
@@ -788,7 +859,8 @@ public abstract class Level implements Bundlable {
 			tries--;
 		} while ((mob.pos == -1 || PathFinder.distance[mob.pos] < disLimit) && tries > 0);
 
-		if (Dungeon.hero.isAlive() && mob.pos != -1 && PathFinder.distance[mob.pos] >= disLimit) {
+		if (!Party.allDowned() && mob.pos != -1 && PathFinder.distance[mob.pos] >= disLimit) {
+			CoopBalance.scaleMob( mob );
 			GameScene.add( mob );
 			if (!mob.buffs(ChampionEnemy.class).isEmpty()){
 				GLog.w(Messages.get(ChampionEnemy.class, "warn"));
@@ -1192,7 +1264,7 @@ public abstract class Level implements Bundlable {
 			}
 
 			if ( (map[ch.pos] == Terrain.GRASS || map[ch.pos] == Terrain.EMBERS)
-					&& ch == Dungeon.hero && Dungeon.hero.hasTalent(Talent.REJUVENATING_STEPS)
+					&& ch instanceof Hero && ((Hero) ch).hasTalent(Talent.REJUVENATING_STEPS)
 					&& ch.buff(Talent.RejuvenatingStepsCooldown.class) == null){
 
 				if (!Regeneration.regenOn()){
@@ -1201,15 +1273,15 @@ public abstract class Level implements Bundlable {
 					set(ch.pos, Terrain.FURROWED_GRASS);
 				} else {
 					set(ch.pos, Terrain.HIGH_GRASS);
-					Buff.count(ch, Talent.RejuvenatingStepsFurrow.class, 3 - Dungeon.hero.pointsInTalent(Talent.REJUVENATING_STEPS));
+					Buff.count(ch, Talent.RejuvenatingStepsFurrow.class, 3 - ((Hero) ch).pointsInTalent(Talent.REJUVENATING_STEPS));
 				}
 				GameScene.updateMap(ch.pos);
-				Buff.affect(ch, Talent.RejuvenatingStepsCooldown.class, 15f - 5f*Dungeon.hero.pointsInTalent(Talent.REJUVENATING_STEPS));
+				Buff.affect(ch, Talent.RejuvenatingStepsCooldown.class, 15f - 5f*((Hero) ch).pointsInTalent(Talent.REJUVENATING_STEPS));
 			}
 			
 			if (pit[ch.pos]){
-				if (ch == Dungeon.hero) {
-					Chasm.heroFall(ch.pos);
+				if (ch instanceof Hero) {
+					Chasm.heroFall((Hero) ch, ch.pos);
 				} else if (ch instanceof Mob) {
 					Chasm.mobFall( (Mob)ch );
 				}
@@ -1268,10 +1340,10 @@ public abstract class Level implements Bundlable {
 		}
 
 		TimekeepersHourglass.timeFreeze timeFreeze =
-				Dungeon.hero.buff(TimekeepersHourglass.timeFreeze.class);
+				Char.partyBuff(TimekeepersHourglass.timeFreeze.class);
 
 		Swiftthistle.TimeBubble bubble =
-				Dungeon.hero.buff(Swiftthistle.TimeBubble.class);
+				Char.partyBuff(Swiftthistle.TimeBubble.class);
 
 		if (trap != null) {
 			if (bubble != null){
@@ -1285,8 +1357,8 @@ public abstract class Level implements Bundlable {
 				timeFreeze.setDelayedPress(cell);
 				
 			} else {
-				if (Dungeon.hero.pos == cell) {
-					Dungeon.hero.interrupt();
+				if (Party.heroAt(cell) != null) {
+					Party.heroAt(cell).interrupt();
 				}
 				trap.trigger();
 
@@ -1323,8 +1395,10 @@ public abstract class Level implements Bundlable {
 		int cx = c.pos % width();
 		int cy = c.pos / width();
 		
+		//downed heroes still see their surroundings
+		boolean alive = c.isAlive() || (c instanceof Hero && ((Hero) c).isDowned());
 		boolean sighted = c.buff( Blindness.class ) == null && c.buff( Shadows.class ) == null
-						&& c.isAlive();
+						&& alive;
 		if (sighted) {
 			boolean[] blocking = null;
 
@@ -1381,7 +1455,7 @@ public abstract class Level implements Bundlable {
 		
 		int sense = 1;
 		//Currently only the hero can get mind vision
-		if (c.isAlive() && c == Dungeon.hero) {
+		if (alive && c instanceof Hero) {
 			for (Buff b : c.buffs( MindVision.class )) {
 				sense = Math.max( ((MindVision)b).distance, sense );
 			}
@@ -1414,8 +1488,8 @@ public abstract class Level implements Bundlable {
 			}
 		}
 
-		if (c instanceof SpiritHawk.HawkAlly && Dungeon.hero.pointsInTalent(Talent.EAGLE_EYE) >= 3){
-			int range = 1+(Dungeon.hero.pointsInTalent(Talent.EAGLE_EYE)-2);
+		if (c instanceof SpiritHawk.HawkAlly && ((Mob) c).summoner().pointsInTalent(Talent.EAGLE_EYE) >= 3){
+			int range = 1+(((Mob) c).summoner().pointsInTalent(Talent.EAGLE_EYE)-2);
 			for (Mob mob : mobs) {
 				int p = mob.pos;
 				if (!fieldOfView[p] && distance(c.pos, p) <= range) {
@@ -1427,7 +1501,7 @@ public abstract class Level implements Bundlable {
 		}
 
 		//Currently only the hero can get mind vision or awareness
-		if (c.isAlive() && c == Dungeon.hero) {
+		if (alive && c instanceof Hero) {
 
 			if (heroMindFov == null || heroMindFov.length != length()){
 				heroMindFov = new boolean[length];
@@ -1435,7 +1509,7 @@ public abstract class Level implements Bundlable {
 				BArray.setFalse(heroMindFov);
 			}
 
-			Dungeon.hero.mindVisionEnemies.clear();
+			((Hero) c).mindVisionEnemies.clear();
 
 			int mindVisRange = 0;
 			if (c.buff(MindVision.class) != null) {
@@ -1518,7 +1592,7 @@ public abstract class Level implements Bundlable {
 			//set mind vision chars
 			for (Mob mob : mobs) {
 				if (heroMindFov[mob.pos] && !fieldOfView[mob.pos]){
-					Dungeon.hero.mindVisionEnemies.add(mob);
+					((Hero) c).mindVisionEnemies.add(mob);
 				}
 			}
 
@@ -1526,7 +1600,7 @@ public abstract class Level implements Bundlable {
 
 		}
 
-		if (c == Dungeon.hero) {
+		if (c instanceof Hero) {
 			for (Heap heap : heaps.valueList())
 				if (!heap.seen && fieldOfView[heap.pos])
 					heap.seen = true;

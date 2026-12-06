@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -62,7 +64,12 @@ public class WndGameInProgress extends Window {
 		
 		IconTitle title = new IconTitle();
 		title.icon( HeroSprite.avatar(info.heroClass, info.armorTier) );
-		title.label((Messages.get(this, "title", info.level, className)).toUpperCase(Locale.ENGLISH));
+		String label = Messages.get(this, "title", info.level, className);
+		//coop: the partner is listed as well
+		if (info.coopClass != null){
+			label += "\n+ " + Messages.get(this, "title", info.coopLevel, info.coopClass.title());
+		}
+		title.label(label.toUpperCase(Locale.ENGLISH));
 		title.color(Window.TITLE_COLOR);
 		title.setRect( 0, 0, WIDTH, 0 );
 		add(title);
@@ -117,10 +124,17 @@ public class WndGameInProgress extends Window {
 			@Override
 			protected void onClick() {
 				super.onClick();
+
+				//coop fork, online only: runs are continued by the host of an online game
+				if (info.coopClass == null || !Net.isHost()){
+					ShatteredPixelDungeon.scene().addToFront(new WndMessage(
+							Messages.get(WndGameInProgress.class, "online_only")));
+					return;
+				}
 				
 				GamesInProgress.curSlot = slot;
 				
-				Dungeon.hero = null;
+				Party.reset();
 				Dungeon.daily = Dungeon.dailyReplay = false;
 				ActionIndicator.clearAction();
 				InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;

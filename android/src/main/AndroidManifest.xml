@@ -9,6 +9,10 @@
 	<uses-permission android:name="android.permission.VIBRATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<!-- online coop: keeps the connection while the game is in the background for a moment -->
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
 	<!--Auto-generated permission that isn't needed-->
 	<uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
@@ -33,12 +37,43 @@
 		<activity
 			android:name=".AndroidLauncher"
 			android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+			android:launchMode="singleTask"
 			android:exported="true">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
+			<!-- online coop: open an invite or answer file (e.g. from a messenger) with the game -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="content" />
+				<data android:mimeType="application/octet-stream" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+			<!-- or share it to the game -->
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="application/octet-stream" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
 		</activity>
+		<!-- hands invite files to other apps, they only get access to the file they were given -->
+		<provider
+			android:name=".InviteProvider"
+			android:authorities="${applicationId}.invite"
+			android:exported="false"
+			android:grantUriPermissions="true" />
+		<!-- online coop: runs while connected, so that Android doesn't freeze the game in the background -->
+		<service
+			android:name=".CoopService"
+			android:exported="false"
+			android:foregroundServiceType="specialUse">
+			<property
+				android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+				android:value="Keeps the network connection of an online multiplayer game alive while the player switches to a messenger to exchange the invite." />
+		</service>
 		<activity
 			android:name=".AndroidMissingNativesHandler">
 		</activity>

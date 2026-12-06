@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -118,7 +119,9 @@ public class WndChooseAbility extends Window {
 						@Override
 						protected void onSelect(int index) {
 							hide();
-							if (index == 0 && WndChooseAbility.this.parent != null){
+							//coop: a window for the partner on the other device never gets a parent here, it
+							//only runs the logic on the host; closed means destroyed
+							if (index == 0 && !WndChooseAbility.this.isDestroyed()){
 								WndChooseAbility.this.hide();
 								if (crown != null) {
 									crown.upgradeArmor(hero, armor, ability);
@@ -140,7 +143,7 @@ public class WndChooseAbility extends Window {
 			IconButton abilityInfo = new IconButton(Icons.get(Icons.INFO)){
 				@Override
 				protected void onClick() {
-					GameScene.show(new WndInfoArmorAbility(Dungeon.hero.heroClass, ability));
+					GameScene.show(new WndInfoArmorAbility(Party.local().heroClass, ability));
 				}
 			};
 			abilityInfo.setRect(WIDTH-20, abilityButton.top() + (abilityButton.height()-20)/2, 20, 20);

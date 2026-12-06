@@ -41,12 +41,12 @@ public class Berry extends Food {
 
 	@Override
 	protected float eatingTime(){
-		if (Dungeon.hero.hasTalent(Talent.IRON_STOMACH)
-				|| Dungeon.hero.hasTalent(Talent.ENERGIZING_MEAL)
-				|| Dungeon.hero.hasTalent(Talent.MYSTICAL_MEAL)
-				|| Dungeon.hero.hasTalent(Talent.INVIGORATING_MEAL)
-				|| Dungeon.hero.hasTalent(Talent.FOCUSED_MEAL)
-				|| Dungeon.hero.hasTalent(Talent.ENLIGHTENING_MEAL)){
+		if (holder().hasTalent(Talent.IRON_STOMACH)
+				|| holder().hasTalent(Talent.ENERGIZING_MEAL)
+				|| holder().hasTalent(Talent.MYSTICAL_MEAL)
+				|| holder().hasTalent(Talent.INVIGORATING_MEAL)
+				|| holder().hasTalent(Talent.FOCUSED_MEAL)
+				|| holder().hasTalent(Talent.ENLIGHTENING_MEAL)){
 			return 0;
 		} else {
 			return 1;

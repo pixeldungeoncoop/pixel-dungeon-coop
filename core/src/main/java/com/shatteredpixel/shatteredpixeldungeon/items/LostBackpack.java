@@ -21,6 +21,11 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.watabou.utils.Bundle;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -44,8 +49,29 @@ public class LostBackpack extends Item {
 		unique = true;
 	}
 
+	//coop: the hero whose inventory this is, -1 if any hero
+	public int ownerId = -1;
+
+	private static final String OWNER = "owner";
+
+	@Override
+	public void storeInBundle( Bundle bundle ) {
+		super.storeInBundle( bundle );
+		bundle.put( OWNER, ownerId );
+	}
+
+	@Override
+	public void restoreFromBundle( Bundle bundle ) {
+		super.restoreFromBundle( bundle );
+		if (bundle.contains( OWNER )) ownerId = bundle.getInt( OWNER );
+	}
+
 	@Override
 	public boolean doPickUp(Hero hero, int pos) {
+		if (ownerId != -1 && ownerId != hero.id() && Party.byId(ownerId) != null){
+			GLog.w( Messages.get(this, "not_yours", CoopUI.logName(Party.byId(ownerId))) );
+			return false;
+		}
 		if (hero.buff(LostInventory.class) != null){
 			hero.buff(LostInventory.class).detach();
 		}

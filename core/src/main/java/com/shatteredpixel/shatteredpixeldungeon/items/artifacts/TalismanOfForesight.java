@@ -119,7 +119,7 @@ public class TalismanOfForesight extends Artifact {
 	public String desc() {
 		String desc = super.desc();
 
-		if ( isEquipped( Dungeon.hero ) ){
+		if ( isEquipped( holder() ) ){
 			if (!cursed) {
 				desc += "\n\n" + Messages.get(this, "desc_worn");
 
@@ -246,10 +246,10 @@ public class TalismanOfForesight extends Artifact {
 
 				charge -= dist;
 				Invisibility.dispel(curUser);
-				Talent.onArtifactUsed(Dungeon.hero);
+				Talent.onArtifactUsed(curUser);
 				updateQuickslot();
 				Dungeon.observe();
-				Dungeon.hero.checkVisibleMobs();
+				curUser.checkVisibleMobs();
 				GameScene.updateFog();
 
 				curUser.sprite.zap(target);

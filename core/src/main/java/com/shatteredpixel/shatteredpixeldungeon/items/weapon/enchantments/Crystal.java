@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -57,7 +58,7 @@ public class Crystal extends Weapon.Enchantment {
 
 	@Override
 	public int proc(Weapon weapon, Char attacker, Char defender, int damage) {
-		if (attacker == Dungeon.hero || attacker instanceof DriedRose.GhostHero) {
+		if (attacker instanceof Hero || attacker instanceof DriedRose.GhostHero) {
 			if (weapon instanceof MissileWeapon) {
 				setThrownWep(); //we piggyback on thrown weapon durability, don't change our own
 			} else {
@@ -107,7 +108,7 @@ public class Crystal extends Weapon.Enchantment {
 		if (attacker instanceof Hero){
 			Buff.affect(attacker, CrystalRepair.class);
 		} else if (attacker instanceof DriedRose.GhostHero){
-			Buff.affect(Dungeon.hero, CrystalRepair.class);
+			Buff.affect(((Mob) attacker).summoner(), CrystalRepair.class);
 		}
 
 		int magicDmg = (int)Math.ceil(damage * 0.33f * genericProcChanceMultiplier(attacker));

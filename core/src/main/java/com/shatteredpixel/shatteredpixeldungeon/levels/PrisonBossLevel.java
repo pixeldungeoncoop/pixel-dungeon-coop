@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopLevels;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Bones;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
@@ -50,6 +54,7 @@ import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TargetHealthIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.BArray;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
@@ -335,10 +340,12 @@ public class PrisonBossLevel extends Level {
 			}
 		}
 		
-		for (HeavyBoomerang.CircleBack b : Dungeon.hero.buffs(HeavyBoomerang.CircleBack.class)){
-			if (b.activeDepth() == Dungeon.depth
-					&& (safeArea == null || !safeArea.inside(cellToPoint(b.returnPos())))){
-				storedItems.add(b.cancel());
+		for (Hero hero : Party.heroes) {
+			for (HeavyBoomerang.CircleBack b : hero.buffs(HeavyBoomerang.CircleBack.class)) {
+				if (b.activeDepth() == Dungeon.depth
+						&& (safeArea == null || !safeArea.inside(cellToPoint(b.returnPos())))) {
+					storedItems.add(b.cancel());
+				}
 			}
 		}
 		
@@ -445,7 +452,7 @@ public class PrisonBossLevel extends Level {
 				//moves intelligent allies with the hero, preferring closer pos to cell door
 				int doorPos = pointToCell(tenguCellDoor);
 				Mob.holdAllies(this, doorPos);
-				Mob.restoreAllies(this, Dungeon.hero.pos, doorPos);
+				Mob.restoreAllies(this, Party.leader().pos, doorPos);
 				
 				tengu.state = tengu.HUNTING;
 				tengu.pos = tenguPos;
@@ -488,7 +495,7 @@ public class PrisonBossLevel extends Level {
 
 			case FIGHT_PAUSE:
 				
-				Dungeon.hero.interrupt();
+				Party.interruptAll();
 				
 				clearEntities( pauseSafeArea );
 				
@@ -512,11 +519,15 @@ public class PrisonBossLevel extends Level {
 				
 				unseal();
 				
-				Dungeon.hero.interrupt();
-				Dungeon.hero.pos = tenguCell.left+4 + (tenguCell.top+2)*width();
-				Dungeon.hero.sprite.interruptMotion();
-				Dungeon.hero.sprite.place(Dungeon.hero.pos);
-				Camera.main.snapTo(Dungeon.hero.sprite.center());
+				//coop: every hero is moved into tengu's cell
+				int heroCell = tenguCell.left+4 + (tenguCell.top+2)*width();
+				for (Hero hero : Party.heroes) {
+					hero.interrupt();
+					hero.pos = hero == Party.heroes.get(0) ? heroCell : CoopLevels.cellNear(this, heroCell, hero);
+					hero.sprite.interruptMotion();
+					hero.sprite.place(hero.pos);
+				}
+				Camera.main.snapTo(Party.viewer().sprite.center());
 				
 				tengu.pos = pointToCell(tenguCellCenter);
 				tengu.sprite.place(tengu.pos);
@@ -535,12 +546,12 @@ public class PrisonBossLevel extends Level {
 				for (Mob m : allies){
 					do{
 						m.pos = randomTenguCellPos();
-					} while (findMob(m.pos) != null || m.pos == Dungeon.hero.pos);
+					} while (findMob(m.pos) != null || Party.heroAt(m.pos) != null);
 					if (m.sprite != null) m.sprite.place(m.pos);
 					mobs.add(m);
 				}
 				
-				tengu.die(Dungeon.hero);
+				tengu.die(Party.acting());
 				
 				clearEntities(tenguCell);
 				cleanMapState();
@@ -575,17 +586,20 @@ public class PrisonBossLevel extends Level {
 	
 	@Override
 	public void occupyCell(Char ch) {
-		if (ch == Dungeon.hero){
+		//coop: the fight starts and continues once every hero is standing in the trigger area (E29)
+		if (ch instanceof Hero){
 			switch (state){
 				case START:
-					if (cellToPoint(ch.pos).y > tenguCell.top){
+					if (Party.allHeroes(h -> Party.isStanding(h) && cellToPoint(h.pos).y > tenguCell.top)){
 						progress();
 					}
 					break;
 				case FIGHT_PAUSE:
 					
-					if (cellToPoint(ch.pos).y <= startHallway.top+1){
+					if (Party.allHeroes(h -> Party.isStanding(h) && inPauseTrigger(h.pos))){
 						progress();
+					} else {
+						pauseHint((Hero) ch);
 					}
 					break;
 			}
@@ -593,7 +607,33 @@ public class PrisonBossLevel extends Level {
 
 		super.occupyCell(ch);
 	}
-	
+
+	//the hallway is one cell wide, in coop its whole upper part up to the first cell doors counts,
+	//otherwise the first hero would block the second one in the doorway
+	private boolean inPauseTrigger( int cell ){
+		if (!Party.isCoop()) return cellToPoint(cell).y <= startHallway.top+1;
+		return pauseSafeArea.inside(cellToPoint(cell));
+	}
+
+	//coop: heroes who were told that tengu waits for their partner, until they leave the trigger area again
+	private int pauseHinted = 0;
+
+	private void pauseHint( Hero hero ){
+		int bit = 1 << Math.max(0, Party.indexOf(hero));
+		if (!Party.isCoop() || !inPauseTrigger(hero.pos)){
+			pauseHinted &= ~bit;
+			return;
+		}
+		if ((pauseHinted & bit) != 0) return;
+		pauseHinted |= bit;
+		for (Hero h : Party.heroes){
+			if (h != hero && !(Party.isStanding(h) && inPauseTrigger(h.pos))){
+				GLog.w(Messages.get(this, "wait_partner", CoopUI.logName(h)));
+				return;
+			}
+		}
+	}
+
 	@Override
 	protected void createMobs() {
 		tengu = new Tengu(); //We want to keep track of tengu independently of other mobs, he's not always in the level.
@@ -669,12 +709,21 @@ public class PrisonBossLevel extends Level {
 	public void placeTrapsInTenguCell(float fill){
 		
 		Point tenguPoint = cellToPoint(tengu.pos);
-		Point heroPoint = cellToPoint(Dungeon.hero.pos);
+
+		//coop: the traps must leave a safe path for every hero inside the cell
+		ArrayList<Integer> heroPositions = new ArrayList<>();
+		for (Hero hero : Party.heroes) {
+			Point heroPoint = cellToPoint(hero.pos);
+			int x = heroPoint.x - (tenguCell.left + 1);
+			int y = heroPoint.y - (tenguCell.top + 1);
+			if (x >= 0 && x < 7 && y >= 0 && y < 7) {
+				heroPositions.add(x + y * 7);
+			}
+		}
 		
 		PathFinder.setMapSize(7, 7);
 		
 		int tenguPos = tenguPoint.x-(tenguCell.left+1) + (tenguPoint.y-(tenguCell.top+1))*7;
-		int heroPos = heroPoint.x-(tenguCell.left+1) + (heroPoint.y-(tenguCell.top+1))*7;
 		
 		boolean[] trapsPatch;
 
@@ -684,8 +733,11 @@ public class PrisonBossLevel extends Level {
 		}
 
 		int tries = 0;
+		int totalTries = 0;
+		boolean valid;
 		do {
 			tries++;
+			totalTries++;
 
 			if (tries >= 100){
 				tries = 0;
@@ -697,9 +749,15 @@ public class PrisonBossLevel extends Level {
 			PathFinder.buildDistanceMap(tenguPos, BArray.not(trapsPatch, null));
 			//note that the effective range of fill is 40%-90%
 			//so distance to tengu starts at 3-6 tiles and scales up to 7-8 as fill increases
-		} while (((PathFinder.distance[heroPos] < Math.ceil(7*fill))
-				|| (PathFinder.distance[heroPos] > Math.ceil(4 + 4*fill))));
-		System.out.println(tries);
+			valid = true;
+			for (int heroPos : heroPositions) {
+				if ((PathFinder.distance[heroPos] < Math.ceil(7*fill))
+						|| (PathFinder.distance[heroPos] > Math.ceil(4 + 4*fill))) {
+					valid = false;
+				}
+			}
+		//two heroes far apart may make a perfect layout impossible, so give up after a while
+		} while (!valid && totalTries < 3000);
 
 		PathFinder.setMapSize(width(), height());
 		

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -135,8 +137,10 @@ public class SpellSprite extends Image {
 	}
 	
 	public static void show( Char ch, int index, float r, float g, float b ) {
+
+		if (Net.isHost()) NetEvents.spell( ch, index, r, g, b );
 		
-		if (!ch.sprite.visible) {
+		if (ch.sprite == null || !ch.sprite.visible) {
 			return;
 		}
 		

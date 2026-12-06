@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -128,7 +130,7 @@ public class TrinketCatalyst extends Item {
 
 			ingredients.get(0).quantity(0);
 
-			ShatteredPixelDungeon.scene().addToFront(new WndTrinket(newCata));
+			showWindow(new WndTrinket(newCata));
 			try {
 				Dungeon.saveAll(); //do a save here as pausing alch scene doesn't otherwise save
 			} catch (IOException e) {
@@ -149,6 +151,12 @@ public class TrinketCatalyst extends Item {
 			image = ItemSpriteSheet.SOMETHING;
 		}
 
+	}
+
+	//coop: in the game scene through GameScene.show, so the windows reach the partner's device (WndAlchemy)
+	private static void showWindow( Window wnd ){
+		if (ShatteredPixelDungeon.scene() instanceof GameScene) GameScene.show(wnd);
+		else ShatteredPixelDungeon.scene().addToFront(wnd);
 	}
 
 	public static class WndTrinket extends Window {
@@ -182,7 +190,7 @@ public class TrinketCatalyst extends Item {
 				ItemButton btnReward = new ItemButton() {
 					@Override
 					protected void onClick() {
-						ShatteredPixelDungeon.scene().addToFront(new RewardWindow(item()));
+						showWindow(new RewardWindow(item()));
 					}
 				};
 				btnReward.item(cata.rolledTrinkets.get(i));
@@ -216,21 +224,23 @@ public class TrinketCatalyst extends Item {
 							result = Generator.random(Generator.Category.TRINKET);
 						}
 
-						TrinketCatalyst cata = Dungeon.hero.belongings.getItem(TrinketCatalyst.class);
+						TrinketCatalyst cata = Party.local().belongings.getItem(TrinketCatalyst.class);
 
 						if (cata != null) {
-							cata.detach(Dungeon.hero.belongings.backpack);
+							cata.detach(Party.local().belongings.backpack);
 							Catalog.countUse(cata.getClass());
 							result.identify();
 							if (ShatteredPixelDungeon.scene() instanceof AlchemyScene) {
 								((AlchemyScene) ShatteredPixelDungeon.scene()).craftItem(null, result);
+							} else if (WndAlchemy.openFor(Party.local()) != null) {
+								WndAlchemy.openFor(Party.local()).craftItem(result);
 							} else {
 								Sample.INSTANCE.play( Assets.Sounds.PUFF );
 
-								if (result.doPickUp(Dungeon.hero)){
+								if (result.doPickUp(Party.local())){
 									GLog.p( Messages.capitalize(Messages.get(Hero.class, "you_now_have", item.name())) );
 								} else {
-									Dungeon.level.drop(result, Dungeon.hero.pos);
+									Dungeon.level.drop(result, Party.local().pos);
 								}
 
 								Statistics.itemsCrafted++;

@@ -21,11 +21,25 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Exhausted;
+import com.shatteredpixel.shatteredpixeldungeon.coop.ReviveShield;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Downed;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopSaves;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopBalance;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopState;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Bones;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -223,6 +237,11 @@ public class Hero extends Char {
 	public boolean damageInterrupt = true;
 	public HeroAction curAction = null;
 	public HeroAction lastAction = null;
+	//coop: turns of the partner since this hero carried out its last input (not saved)
+	public int partnerTurnsSinceInput = 0;
+	public boolean actedSinceInput = false;
+	//coop: game time when this hero last started waiting for input (not saved)
+	public float turnStartTime = Float.NaN;
 
 	//reference to the enemy the hero is currently in the process of attacking
 	private Char attackTarget;
@@ -230,6 +249,12 @@ public class Hero extends Char {
 	public boolean resting = false;
 	
 	public Belongings belongings;
+
+	//each hero has their own quickslots
+	public QuickSlot quickslot = new QuickSlot();
+
+	//downed heroes (coop) have 0 HP and can't act until revived by their partner
+	private boolean downed = false;
 	
 	public int STR;
 	
@@ -272,6 +297,7 @@ public class Hero extends Char {
 			HP += Math.max(HT - curHT, 0);
 		}
 		HP = Math.min(HP, HT);
+		BalanceLog.syncHealth( this );
 	}
 
 	public int STR() {
@@ -326,6 +352,7 @@ public class Hero extends Char {
 		bundle.put( HTBOOST, HTBoost );
 
 		belongings.storeInBundle( bundle );
+		quickslot.storePlaceholders( bundle );
 	}
 	
 	@Override
@@ -349,6 +376,9 @@ public class Hero extends Char {
 		STR = bundle.getInt( STRENGTH );
 
 		belongings.restoreFromBundle( bundle );
+		if (bundle.contains( "placements" )) {
+			quickslot.restorePlaceholders( bundle );
+		}
 	}
 	
 	public static void preview( GamesInProgress.Info info, Bundle bundle ) {
@@ -362,6 +392,25 @@ public class Hero extends Char {
 		info.heroClass = bundle.getEnum( CLASS, HeroClass.class );
 		info.subClass = bundle.getEnum( SUBCLASS, HeroSubClass.class );
 		Belongings.preview( info, bundle );
+	}
+
+	//coop: counts hero turns, so that heroes with equal time take turns fairly
+	private static long actCounter = 0;
+	private long lastActed = 0;
+
+	//true if this hero should act before the other one when both have the same time
+	public boolean actedBefore( Hero other ){
+		if (lastActed != other.lastActed) return lastActed < other.lastActed;
+		return Party.indexOf(this) < Party.indexOf(other);
+	}
+
+	public boolean isDowned(){
+		return downed;
+	}
+
+	//only to be called by the Downed buff
+	public void setDowned( boolean downed ){
+		this.downed = downed;
 	}
 
 	public boolean hasTalent( Talent talent ){
@@ -560,6 +609,10 @@ public class Hero extends Char {
 		if (buff(Scimitar.SwordDance.class) != null){
 			accuracy *= 1.50f;
 		}
+
+		if (buff(Exhausted.class) != null){
+			accuracy *= BalanceParam.EXHAUSTED_ACCURACY.factor();
+		}
 		
 		if (!RingOfForce.fightingUnarmed(this)) {
 			return Math.max(1, Math.round(attackSkill * accuracy * wep.accuracyFactor( this, target )));
@@ -570,6 +623,11 @@ public class Hero extends Char {
 	
 	@Override
 	public int defenseSkill( Char enemy ) {
+
+		//coop: being attacked by an enemy (tanking) counts as taking part in the fight
+		if (enemy instanceof Mob && enemy.alignment == Alignment.ENEMY){
+			((Mob) enemy).addParticipant(this);
+		}
 
 		if (buff(Combo.ParryTracker.class) != null){
 			if (canAttack(enemy) && !isCharmedBy(enemy)){
@@ -705,6 +763,10 @@ public class Hero extends Char {
 			dmg = Math.round(dmg * (1.025f + .025f*pointsInTalent(Talent.WEAPON_RECHARGING)));
 		}
 
+		if (buff(Exhausted.class) != null){
+			dmg = Math.round(dmg * BalanceParam.EXHAUSTED_DAMAGE.factor());
+		}
+
 		if (dmg < 0) dmg = 0;
 		return dmg;
 	}
@@ -769,7 +831,7 @@ public class Hero extends Char {
 			return true;
 		}
 
-		KindOfWeapon wep = Dungeon.hero.belongings.attackingWeapon();
+		KindOfWeapon wep = this.belongings.attackingWeapon();
 
 		if (wep != null){
 			return wep.canReach(this, enemy.pos);
@@ -822,11 +884,25 @@ public class Hero extends Char {
 	@Override
 	public void spend( float time ) {
 		super.spend(time);
+		endReviveShield();
 	}
 
 	@Override
 	public void spendConstant(float time) {
 		super.spendConstant(time);
+		endReviveShield();
+	}
+
+	//coop: the protection after a revive ends with the hero's first turn
+	private void endReviveShield(){
+		if (downed) return;
+		ReviveShield shield = buff(ReviveShield.class);
+		if (shield != null) shield.detach();
+	}
+
+	@Override
+	public boolean isInvulnerable( Class effect ) {
+		return super.isInvulnerable( effect ) || buff(ReviveShield.class) != null;
 	}
 
 	public void spendAndNextConstant(float time ) {
@@ -843,9 +919,25 @@ public class Hero extends Char {
 	
 	@Override
 	public boolean act() {
+
+		Party.setActing(this);
+		lastActed = ++actCounter;
+
+		//downed heroes just wait to be revived
+		if (downed){
+			if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+				fieldOfView = new boolean[Dungeon.level.length()];
+			}
+			curAction = null;
+			resting = false;
+			spendConstant( TICK );
+			return true;
+		}
 		
 		//calls to dungeon.observe will also update hero's local FOV.
-		fieldOfView = Dungeon.level.heroFOV;
+		if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+			fieldOfView = new boolean[Dungeon.level.length()];
+		}
 
 		if (buff(Endure.EndureTracker.class) != null){
 			buff(Endure.EndureTracker.class).endEnduring();
@@ -858,6 +950,7 @@ public class Hero extends Char {
 			} else {
 				//otherwise just directly re-calculate FOV
 				Dungeon.level.updateFieldOfView(this, fieldOfView);
+				Dungeon.combineHeroFOV();
 			}
 		}
 		
@@ -876,6 +969,19 @@ public class Hero extends Char {
 			return false;
 		}
 		
+		//coop: fast forward was switched on after the partner's turn cut off this walk: it goes on by itself
+		if (curAction == null && lastAction != null && lastAction == expiredAction && CoopRules.fastForward( this )){
+			curAction = lastAction;
+			lastAction = null;
+		}
+		expiredAction = null;
+
+		//coop: the input was for the time until the partner's turn, which has passed
+		if (CoopRules.inputExpired( this )) {
+			expireInput();
+		}
+		if (curAction != null) actedSinceInput = true;
+
 		boolean actResult;
 		if (curAction == null) {
 			
@@ -932,6 +1038,9 @@ public class Hero extends Char {
 				
 			} else if (curAction instanceof HeroAction.Alchemy) {
 				actResult = actAlchemy( (HeroAction.Alchemy)curAction );
+
+			} else if (curAction instanceof HeroAction.Revive) {
+				actResult = actRevive( (HeroAction.Revive)curAction );
 				
 			} else {
 				actResult = false;
@@ -952,10 +1061,14 @@ public class Hero extends Char {
 		waitOrPickup = false;
 		ready = true;
 		canSelfTrample = true;
+		partnerWaits = 0;
+
+		CoopRules.onTurnStart(this);
+		CoopUI.onHeroReady(this);
 
 		AttackIndicator.updateState();
 		
-		GameScene.ready();
+		GameScene.heroReady();
 		//check statistics to see if vault warned?
 		//or just used shared prefs?
 		if (Dungeon.level instanceof VaultLevel
@@ -993,6 +1106,29 @@ public class Hero extends Char {
 		}
 	}
 	
+	//coop: the action expireInput() cut off, until this hero acts again
+	private HeroAction expiredAction;
+
+	//coop: the partner's turn cut off this hero's action (CoopRules.inputExpired)
+	public void expireInput() {
+		Net.debug("input of hero " + Party.indexOf(this) + " expired at " + pos);
+		HeroAction expired = curAction;
+		interrupt();
+		//a cut-off way to an item, a chest, a door ... can be resumed like a plain walk
+		if (lastAction == null && expired != null && !(expired instanceof HeroAction.Attack) && expired.dst != pos){
+			lastAction = expired;
+		}
+		//interrupt() keeps a plain walk itself
+		if (expired != null && lastAction == expired) expiredAction = expired;
+		CoopUI.showPaused( this );
+	}
+
+	//coop: reviving the partner goes on when this hero is attacked or takes damage,
+	//only the hero's own input (or being downed etc.) stops it
+	public boolean ignoresDamageInterrupt() {
+		return curAction instanceof HeroAction.Revive;
+	}
+
 	public void interrupt() {
 		if (isAlive() && curAction != null &&
 			((curAction instanceof HeroAction.Move && curAction.dst != pos) ||
@@ -1104,6 +1240,8 @@ public class Hero extends Char {
 				return false;
 			}
 
+			//coop: the partner on the other device gets the alchemy as a window
+			if (WndAlchemy.openRemote(this, null)) return false;
 			AlchemyScene.clearToolkit();
 			ShatteredPixelDungeon.switchScene(AlchemyScene.class);
 			return false;
@@ -1211,14 +1349,7 @@ public class Hero extends Char {
 			Heap heap = Dungeon.level.heaps.get( dst );
 			if (heap != null && (heap.type != Type.HEAP && heap.type != Type.FOR_SALE)) {
 
-				boolean noKey = false;
-				if (heap.type == Type.LOCKED_CHEST){
-					noKey = Dungeon.branch != 0 || Notes.keyCount(new GoldenKey(Dungeon.depth)) < 1;
-				} else if (heap.type == Type.CRYSTAL_CHEST){
-					noKey = Dungeon.branch != 0 || Notes.keyCount(new CrystalKey(Dungeon.depth)) < 1;
-				}
-
-				if (noKey){
+				if (chestKeyMissing( heap )){
 
 						GLog.w( Messages.get(this, "locked_chest") );
 						ready();
@@ -1256,6 +1387,68 @@ public class Hero extends Char {
 		}
 	}
 	
+	private static boolean chestKeyMissing( Heap heap ){
+		if (heap.type == Type.LOCKED_CHEST){
+			return Dungeon.branch != 0 || Notes.keyCount(new GoldenKey(Dungeon.depth)) < 1;
+		} else if (heap.type == Type.CRYSTAL_CHEST){
+			return Dungeon.branch != 0 || Notes.keyCount(new CrystalKey(Dungeon.depth)) < 1;
+		}
+		return false;
+	}
+
+	//coop: the key check of actUnlock for the doors which simply need a key
+	private static boolean doorKeyMissing( int door ){
+		if (Dungeon.branch != 0) return true;
+		switch (door){
+			case Terrain.LOCKED_DOOR:  return Notes.keyCount(new IronKey(Dungeon.depth)) < 1;
+			case Terrain.CRYSTAL_DOOR: return Notes.keyCount(new CrystalKey(Dungeon.depth)) < 1;
+			case Terrain.LOCKED_EXIT:  return Notes.keyCount(new WornKey(Dungeon.depth)) < 1;
+			default:                   return false;
+		}
+	}
+
+	/**
+	 * Coop: with the shared timeline an input is only carried out once the partner has chosen too. An
+	 * input which can't be carried out at all fails right away instead, so the partner doesn't choose
+	 * for nothing and the player keeps the turn: no way to the goal, no key for the door or chest
+	 * next to the hero, stairs while the partner is too far away. Attacks are left out, the enemy may still move.
+	 */
+	public boolean coopInputFails(){
+		HeroAction a = curAction;
+		if (a == null || Dungeon.level == null) return false;
+		//an enemy in reach is attacked right away, otherwise the hero needs a way to it
+		Char enemy = a instanceof HeroAction.Attack ? ((HeroAction.Attack) a).target : null;
+		if (a instanceof HeroAction.Attack && (enemy == null || !enemy.isAlive() || canAttack( enemy ))) return false;
+		//talking to someone or swapping places with the partner: Interact keeps the character, not a cell
+		int dst = a instanceof HeroAction.Interact ? ((HeroAction.Interact) a).ch.pos
+				: enemy != null ? enemy.pos : a.dst;
+		boolean near = dst == pos || Dungeon.level.adjacent( pos, dst );
+		if (a instanceof HeroAction.Unlock && near && doorKeyMissing( Dungeon.level.map[dst] )){
+			GLog.w( Messages.get(this, "locked_door") );
+			return true;
+		}
+		//standing on the stairs of a sealed boss floor, or while the partner is too far away
+		//(canUseStairs tells the player)
+		if (a instanceof HeroAction.LvlTransition){
+			LevelTransition transition = Dungeon.level.getTransition( dst );
+			if (transition != null && transition.inside( pos )
+					&& (Dungeon.level.locked || !CoopRules.canUseStairs( this ))) return true;
+		}
+		if (a instanceof HeroAction.OpenChest && near){
+			Heap heap = Dungeon.level.heaps.get( dst );
+			if (heap != null && chestKeyMissing( heap )){
+				GLog.w( Messages.get(this, "locked_chest") );
+				return true;
+			}
+		}
+		if (!near && (rooted || coopFindPath( dst, knownPassable() ) == null)){
+			if (rooted) PixelScene.shakeFor( this, 1, 1f );
+			Net.debug("hero " + Party.indexOf(this) + " at " + pos + ": no way to " + dst + ", input refused");
+			return true;
+		}
+		return false;
+	}
+
 	private boolean actUnlock( HeroAction.Unlock action ) {
 		int doorCell = action.dst;
 		if (Dungeon.level.adjacent( pos, doorCell )) {
@@ -1343,8 +1536,8 @@ public class Hero extends Char {
 						//1 hunger spent total
 						if (Dungeon.level.map[action.dst] == Terrain.WALL_DECO){
 							DarkGold gold = new DarkGold();
-							if (gold.doPickUp( Dungeon.hero )) {
-								DarkGold existing = Dungeon.hero.belongings.getItem(DarkGold.class);
+							if (gold.doPickUp( Hero.this )) {
+								DarkGold existing = Hero.this.belongings.getItem(DarkGold.class);
 								if (existing != null && existing.quantity()%5 == 0){
 									if (existing.quantity() >= 40) {
 										GLog.p(Messages.get(DarkGold.class, "you_now_have", existing.quantity()));
@@ -1437,12 +1630,95 @@ public class Hero extends Char {
 		}
 	}
 	
+	private boolean actRevive( HeroAction.Revive action ) {
+		Hero partner = action.partner;
+
+		if (!partner.isDowned() || !Party.heroes.contains(partner)){
+			ready();
+			return false;
+		}
+
+		if (Dungeon.level.adjacent( pos, partner.pos )){
+			action.progress++;
+			sprite.turnTo( pos, partner.pos );
+			if (action.progress >= BalanceParam.REVIVE_TURNS.get()){
+				curAction = null;
+				partner.reviveFromDowned( BalanceParam.REVIVE_HP.factor(), this );
+			} else {
+				sprite.showStatus( CharSprite.POSITIVE, Messages.get(Downed.class, "reviving", action.progress, BalanceParam.REVIVE_TURNS.get()) );
+			}
+			spendAndNext( TICK );
+			return false;
+		} else if (getCloser( partner.pos )){
+			return true;
+		} else {
+			ready();
+			return false;
+		}
+	}
+
+	/**
+	 * Coop: brings a downed hero back on their feet.
+	 * @param hpPercent fraction of max HP the hero gets back
+	 * @param reviver the hero who helped, or null for involuntary floor changes
+	 */
+	public void reviveFromDowned( float hpPercent, Hero reviver ){
+		if (!downed) return;
+		Downed d = buff(Downed.class);
+		if (d != null) d.detach();
+		downed = false;
+		HP = Math.max(1, Math.round(HT * hpPercent));
+		Buff.affect(this, Exhausted.class, BalanceParam.EXHAUSTED_DURATION.get());
+		//can't be harmed until this hero has taken their first turn
+		Buff.affect(this, ReviveShield.class);
+		if (sprite != null){
+			sprite.revive();
+			sprite.showStatus(CharSprite.POSITIVE, Messages.get(Downed.class, "revived_status"));
+		}
+		BalanceLog.syncHealth( this );
+		BalanceLog.revive( this, reviver );
+		GLog.p( Messages.get(Downed.class, "revived", CoopUI.logName(this)) );
+		Sample.INSTANCE.play( Assets.Sounds.TELEPORT );
+		if (reviver != null) {
+			CoopState.onSupport(reviver, this);
+		}
+		BuffIndicator.refreshHero();
+	}
+
+	/**
+	 * Coop: this hero has fallen but can be revived by their partner.
+	 */
+	private void becomeDowned( Object cause ){
+		interrupt();
+		curAction = lastAction = null;
+		resting = false;
+		HP = 0;
+		Buff.affect(this, Downed.class);
+		BalanceLog.down( this, cause );
+		CoopState.lastDownedCause = cause;
+		if (sprite != null) sprite.die();
+		GLog.n( Messages.get(Downed.class, "downed", CoopUI.logName(this)) );
+		Sample.INSTANCE.play( Assets.Sounds.DEATH, 0.7f );
+		GameScene.flash(0x80FF0000);
+		BuffIndicator.refreshHero();
+		//downed while the game waited for this hero's input (e.g. through an item): the turn goes on
+		if (ready && Actor.currentActor() == this){
+			ready = false;
+			next();
+		}
+	}
+
 	private boolean actTransition(HeroAction.LvlTransition action ) {
 		int stairs = action.dst;
 		LevelTransition transition = Dungeon.level.getTransition(stairs);
 
+		if (Party.isCoop() && transition != null && transition.inside(pos) && !CoopRules.canUseStairs(this)) {
+			ready();
+			return false;
+		}
+
 		if (rooted) {
-			PixelScene.shake(1, 1f);
+			PixelScene.shakeFor(this, 1, 1f);
 			ready();
 			return false;
 
@@ -1521,7 +1797,7 @@ public class Hero extends Char {
 			}
 		}
 		if (hasTalent(Talent.PATIENT_STRIKE)){
-			Buff.affect(Dungeon.hero, Talent.PatientStrikeTracker.class).pos = Dungeon.hero.pos;
+			Buff.affect(this, Talent.PatientStrikeTracker.class).pos = this.pos;
 		}
 		if (!fullRest) {
 			if (sprite != null) {
@@ -1644,7 +1920,8 @@ public class Hero extends Char {
 
 		//regular damage interrupt, triggers on any damage except specific mild DOT effects
 		// unless the player recently hit 'continue moving', in which case this is ignored
-		if (!(src instanceof Hunger || src instanceof Viscosity.DeferedDamage) && damageInterrupt) {
+		if (!(src instanceof Hunger || src instanceof Viscosity.DeferedDamage) && damageInterrupt
+				&& !ignoresDamageInterrupt()) {
 			interrupt();
 		}
 
@@ -1717,7 +1994,8 @@ public class Hero extends Char {
 					Sample.INSTANCE.play(Assets.Sounds.HEALTH_WARN, 1/3f + flashIntensity * 4f);
 				}
 				//hero gets interrupted on taking serious damage, regardless of any other factor
-				interrupt();
+				//(coop: except while reviving the partner)
+				if (!ignoresDamageInterrupt()) interrupt();
 				damageInterrupt = true;
 			}
 		}
@@ -1802,6 +2080,30 @@ public class Hero extends Char {
 		}
 	}
 	
+	/**
+	 * Only updates which enemies the hero sees, without any of the effects of checkVisibleMobs.
+	 * Online clients use this: the list isn't part of the state, but the attack button needs it.
+	 */
+	public void refreshVisibleEnemies() {
+		ArrayList<Mob> visible = new ArrayList<>();
+		Mob nearest = null;
+		if (fieldOfView != null && Dungeon.level != null && fieldOfView.length == Dungeon.level.length()) {
+			for (Mob m : Dungeon.level.mobs) {
+				if (fieldOfView[m.pos] && m.alignment == Alignment.ENEMY) {
+					visible.add(m);
+					if (nearest == null || distance(m) < distance(nearest)) nearest = m;
+				}
+			}
+		}
+		visibleEnemies = visible;
+		Char lastTarget = QuickSlotButton.lastTarget;
+		//the auto aim of the quickslots belongs to the hero shown on this device
+		if (this == Party.viewer() && nearest != null
+				&& (lastTarget == null || !lastTarget.isAlive() || !visible.contains(lastTarget))){
+			QuickSlotButton.target(nearest);
+		}
+	}
+
 	public int visibleEnemies() {
 		return visibleEnemies.size();
 	}
@@ -1816,13 +2118,85 @@ public class Hero extends Char {
 	
 	private boolean walkingToVisibleTrapInFog = false;
 	
+	//coop: true if the hero is walking somewhere else, so their cell is free soon
+	private static boolean movesOn( Hero h ){
+		HeroAction a = h.curAction;
+		return a != null && !(a instanceof HeroAction.Attack) && a.dst != h.pos;
+	}
+
+	//cells the hero knows to be passable
+	private boolean[] knownPassable(){
+		int len = Dungeon.level.length();
+		boolean[] p = Dungeon.level.passable;
+		boolean[] v = Dungeon.level.visited;
+		boolean[] m = Dungeon.level.mapped;
+		boolean[] passable = new boolean[len];
+		for (int i = 0; i < len; i++) {
+			passable[i] = p[i] && (v[i] || m[i]);
+		}
+		return passable;
+	}
+
+	private PathFinder.Path coopFindPath( int target, boolean[] passable ){
+		if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+			fieldOfView = new boolean[Dungeon.level.length()];
+			Dungeon.level.updateFieldOfView( this, fieldOfView );
+		}
+		//coop (E78): a partner who is on the way somewhere won't be standing there anymore when this
+		//hero arrives, the way leads through them. Around a partner who stands still only if that is
+		//hardly longer. If they still stand in the way when the hero gets there, it stops (see getCloser).
+		boolean[] pass = Dungeon.findPassable(this, passable, fieldOfView, true);
+		for (Hero h : Party.heroes){
+			if (h != this && h.isAlive() && movesOn(h)) pass[h.pos] = true;
+		}
+		PathFinder.Path path = PathFinder.find(pos, target, pass);
+		boolean[] through = pass.clone();
+		for (Hero h : Party.heroes){
+			if (h != this && h.isAlive()) through[h.pos] = passable[h.pos];
+		}
+		PathFinder.Path direct = PathFinder.find(pos, target, through);
+		//already on the way around this partner: going back through them would only lead to them again
+		boolean detouring = path != null && detourAround != pos && Actor.findChar(detourAround) instanceof Hero;
+		if (direct != null && (path == null || (!detouring && path.size() > direct.size() + BalanceParam.PARTNER_DETOUR.get()))){
+			path = direct;
+		}
+		if (path == null){
+			//someone blocks the way right now, but they may have moved on by the time the hero gets there
+			path = Dungeon.findPath(this, target, passable, fieldOfView, false);
+		}
+		return path;
+	}
+
+	//coop: the partner's cell which the hero is walking around, see getCloser
+	private int detourAround = -1;
+	private int partnerWaits = 0;
+
+	//coop: the way around a partner on the next step, at most maxLength steps long
+	private PathFinder.Path coopPathAround( int target, int maxLength ){
+		boolean[] known = knownPassable();
+		boolean[] pass = Dungeon.findPassable(this, known, fieldOfView, true);
+		pass[target] = known[target];
+		PathFinder.Path around = PathFinder.find(pos, target, pass);
+		return around != null && !around.isEmpty() && around.size() <= maxLength ? around : null;
+	}
+
+	//coop: gives up a turn because the partner is about to leave the cell the hero wants to enter
+	private boolean coopWaitFor( Hero partner ){
+		if (!movesOn(partner) || partnerWaits >= BalanceParam.PARTNER_WAITS.get()) return false;
+		partnerWaits++;
+		path = null;
+		if (sprite.looping()) sprite.idle();
+		spend( 1 / speed() );
+		return true;
+	}
+
 	private boolean getCloser( final int target ) {
 
 		if (target == pos)
 			return false;
 
 		if (rooted) {
-			PixelScene.shake( 1, 1f );
+			PixelScene.shakeFor( this, 1, 1f );
 			return false;
 		}
 		
@@ -1831,6 +2205,14 @@ public class Hero extends Char {
 		if (Dungeon.level.adjacent( pos, target )) {
 
 			path = null;
+
+			//coop: the partner stands on the goal of the walk. If they stay, the hero has come as close
+			//as it gets and simply stops (E80)
+			Char onTarget = Actor.findChar( target );
+			if (onTarget instanceof Hero && Party.heroes.contains(onTarget) && curAction instanceof HeroAction.Move
+					&& coopWaitFor((Hero) onTarget)){
+				return true;
+			}
 
 			if (Actor.findChar( target ) == null) {
 				if (Dungeon.level.passable[target] || Dungeon.level.avoid[target]) {
@@ -1847,7 +2229,10 @@ public class Hero extends Char {
 		} else {
 
 			boolean newPath = false;
-			if (path == null || path.isEmpty() || !Dungeon.level.adjacent(pos, path.getFirst()))
+			//coop: the partner's turns pass between two steps, an obstacle may be gone (or new) by now
+			if (Party.isCoop())
+				newPath = true;
+			else if (path == null || path.isEmpty() || !Dungeon.level.adjacent(pos, path.getFirst()))
 				newPath = true;
 			else if (path.getLast() != target)
 				newPath = true;
@@ -1859,25 +2244,55 @@ public class Hero extends Char {
 
 			if (newPath) {
 
-				int len = Dungeon.level.length();
-				boolean[] p = Dungeon.level.passable;
-				boolean[] v = Dungeon.level.visited;
-				boolean[] m = Dungeon.level.mapped;
-				boolean[] passable = new boolean[len];
-				for (int i = 0; i < len; i++) {
-					passable[i] = p[i] && (v[i] || m[i]);
-				}
+				boolean[] passable = knownPassable();
 
-				PathFinder.Path newpath = Dungeon.findPath(this, target, passable, fieldOfView, true);
-				if (newpath != null && path != null && newpath.size() > 2*path.size()){
+				PathFinder.Path newpath;
+				if (Party.isCoop()){
+					newpath = coopFindPath(target, passable);
+				} else {
+					newpath = Dungeon.findPath(this, target, passable, fieldOfView, true);
+				}
+				//a much longer way to the same goal means something blocks it: stop. A way left over from
+				//another goal (e.g. a walk the partner's turn cut off) says nothing about the new one.
+				if (newpath != null && path != null && !path.isEmpty() && path.getLast() == target
+						&& newpath.size() > 2*path.size()){
 					path = null;
 				} else {
 					path = newpath;
 				}
 			}
 
-			if (path == null) return false;
+			if (path == null){
+				if (Party.isCoop()) Net.debug("hero " + Party.indexOf(this) + " at " + pos + ": no way to " + target);
+				return false;
+			}
 			step = path.removeFirst();
+
+			//coop: someone still stands on the next step. The hero stops without spending time and
+			//the player decides again (E78): resume, go around, or swap places with the partner
+			Char blocker = Party.isCoop() ? Actor.findChar(step) : null;
+			//the partner: a way around if there is a reasonable one, or a moment's patience if they
+			//are leaving anyway. Only if neither helps the player has to decide (E80)
+			if (blocker instanceof Hero && Party.heroes.contains(blocker)){
+				int limit = path.size() + 1 + (movesOn((Hero) blocker) ? BalanceParam.PARTNER_DETOUR.get() : BalanceParam.PARTNER_DETOUR_NEAR.get());
+				PathFinder.Path around = coopPathAround(target, limit);
+				if (around != null){
+					path = around;
+					detourAround = blocker.pos;
+					step = path.removeFirst();
+					blocker = null;
+				} else if (coopWaitFor((Hero) blocker)){
+					return true;
+				}
+			}
+			if (blocker != null){
+				path = null;
+				if (blocker instanceof Hero && Party.heroes.contains(blocker)){
+					GLog.w( Messages.get(this, "way_blocked") );
+				}
+				if (!(curAction instanceof HeroAction.Attack)) lastAction = curAction;
+				return false;
+			}
 
 		}
 
@@ -1897,7 +2312,7 @@ public class Hero extends Char {
 				} else {
 					flying = false;
 					remove(buff(Levitation.class)); //directly remove to prevent cell pressing
-					Chasm.heroFall(target);
+					Chasm.heroFall(this, target);
 				}
 				canSelfTrample = false;
 				return false;
@@ -1910,7 +2325,8 @@ public class Hero extends Char {
 			if (subClass == HeroSubClass.FREERUNNER){
 				Buff.affect(this, Momentum.class).gainStack();
 			}
-
+			
+			partnerWaits = 0;
 			int oldPos = pos;
 			move(step);
 			sprite.move(oldPos, pos);
@@ -1952,7 +2368,16 @@ public class Hero extends Char {
 		Char ch = Actor.findChar( cell );
 		Heap heap = Dungeon.level.heaps.get( cell );
 
-		if (Dungeon.level.map[cell] == Terrain.ALCHEMY && cell != pos) {
+		if (ch instanceof Hero && ch != this && Party.heroes.contains(ch)) {
+
+			//coop: revive a downed partner, or swap places with a standing one
+			if (((Hero) ch).isDowned()){
+				curAction = new HeroAction.Revive( (Hero) ch );
+			} else {
+				curAction = new HeroAction.Interact( ch );
+			}
+
+		} else if (Dungeon.level.map[cell] == Terrain.ALCHEMY && cell != pos) {
 			
 			curAction = new HeroAction.Alchemy( cell );
 			
@@ -2020,6 +2445,16 @@ public class Hero extends Char {
 	}
 	
 	public void earnExp( int exp, Class source ) {
+		//coop: both heroes of a fight get exp, the messages of a level up are about this one, not the acting hero
+		Hero speaker = CoopUI.speaker( this );
+		try {
+			earnExpInner( exp, source );
+		} finally {
+			CoopUI.speaker( speaker );
+		}
+	}
+
+	private void earnExpInner( int exp, Class source ) {
 
 		//xp granted by ascension challenge is only for on-exp gain effects
 		if (source != AscensionChallenge.class) {
@@ -2077,6 +2512,7 @@ public class Hero extends Char {
 
 			if (lvl < MAX_LEVEL) {
 				lvl++;
+				BalanceLog.levelUp( this );
 				levelUp = true;
 				
 				if (buff(ElixirOfMight.HTBoost.class) != null){
@@ -2108,7 +2544,7 @@ public class Hero extends Char {
 				if (lvl < Talent.tierLevelThresholds[Talent.MAX_TALENT_TIERS+1]){
 					GLog.newLine();
 					GLog.p( Messages.get(this, "new_talent") );
-					StatusPane.talentBlink = 10f;
+					StatusPane.blinkTalents( this );
 					WndHero.lastIdx = 1;
 				}
 			}
@@ -2140,6 +2576,11 @@ public class Hero extends Char {
 		}
 
 		boolean added = super.add( buff );
+
+		//coop: buffing the partner counts as supporting them in their fights
+		if (added && buff.type == Buff.buffType.POSITIVE && buff.sourceHeroId != -1 && buff.sourceHeroId != id()){
+			CoopState.onSupport(Party.byId(buff.sourceHeroId), this);
+		}
 
 		if (sprite != null && added) {
 			String msg = buff.heroMessage();
@@ -2217,6 +2658,11 @@ public class Hero extends Char {
 						return;
 					}
 				}
+			} else if (Party.isCoop()) {
+
+				//coop: the level is never regenerated, the hero gets up again right here (E26)
+				CoopRules.ankhResurrect(this, ankh);
+
 			} else {
 
 				//this is hacky, basically we want to declare that a wndResurrect exists before
@@ -2245,12 +2691,26 @@ public class Hero extends Char {
 			return;
 		}
 		
+		if (Party.isCoop()){
+			//coop: the hero is downed, the run only ends once every hero is down (E5)
+			becomeDowned( cause );
+			if (!Party.allDowned()){
+				return;
+			}
+			Actor.fixTime();
+			reallyDie( cause );
+			Dungeon.fail( cause );
+			return;
+		}
+		
 		Actor.fixTime();
 		super.die( cause );
 		reallyDie( cause );
 	}
 	
 	public static void reallyDie( Object cause ) {
+
+		BalanceLog.gameOver( cause );
 		
 		int length = Dungeon.level.length();
 		int[] map = Dungeon.level.map;
@@ -2275,28 +2735,30 @@ public class Hero extends Char {
 		Dungeon.observe();
 		GameScene.updateFog();
 				
-		Dungeon.hero.belongings.identify();
+		for (Hero hero : Party.heroes) {
+			hero.belongings.identify();
 
-		int pos = Dungeon.hero.pos;
+			int pos = hero.pos;
 
-		ArrayList<Integer> passable = new ArrayList<>();
-		for (Integer ofs : PathFinder.NEIGHBOURS8) {
-			int cell = pos + ofs;
-			if ((Dungeon.level.passable[cell] || Dungeon.level.avoid[cell]) && Dungeon.level.heaps.get( cell ) == null) {
-				passable.add( cell );
+			ArrayList<Integer> passable = new ArrayList<>();
+			for (Integer ofs : PathFinder.NEIGHBOURS8) {
+				int cell = pos + ofs;
+				if ((Dungeon.level.passable[cell] || Dungeon.level.avoid[cell]) && Dungeon.level.heaps.get(cell) == null) {
+					passable.add(cell);
+				}
 			}
-		}
-		Collections.shuffle( passable );
+			Collections.shuffle(passable);
 
-		ArrayList<Item> items = new ArrayList<>(Dungeon.hero.belongings.backpack.items);
-		for (Integer cell : passable) {
-			if (items.isEmpty()) {
-				break;
+			ArrayList<Item> items = new ArrayList<>(hero.belongings.backpack.items);
+			for (Integer cell : passable) {
+				if (items.isEmpty()) {
+					break;
+				}
+
+				Item item = Random.element(items);
+				Dungeon.level.drop(item, cell).sprite.drop(pos);
+				items.remove(item);
 			}
-
-			Item item = Random.element( items );
-			Dungeon.level.drop( item, cell ).sprite.drop( pos );
-			items.remove( item );
 		}
 
 		for (Char c : Actor.chars()){
@@ -2317,7 +2779,15 @@ public class Hero extends Char {
 			((Hero.Doom)cause).onDeath();
 		}
 
-		Dungeon.deleteGame( GamesInProgress.curSlot, true );
+		//the online client has no save of its own, its slots must stay untouched
+		if (!Net.isClient()) {
+			//coop: the last save can still be loaded from the game over screen
+			if (Party.isCoop()) CoopSaves.backup( GamesInProgress.curSlot );
+			//only the autosave slot is deleted, the numbered slots are never touched by a defeat
+			if (GamesInProgress.isAutoSlot( GamesInProgress.curSlot )) {
+				Dungeon.deleteGame( GamesInProgress.curSlot, true );
+			}
+		}
 	}
 
 	//effectively cache this buff to prevent having to call buff(...) a bunch.
@@ -2327,6 +2797,10 @@ public class Hero extends Char {
 
 	@Override
 	public boolean isAlive() {
+
+		if (downed){
+			return false;
+		}
 		
 		if (HP <= 0){
 			if (berserk == null) berserk = buff(Berserk.class);
@@ -2396,6 +2870,10 @@ public class Hero extends Char {
 	
 	@Override
 	public void onMotionComplete() {
+		//in coop, a hero who is not controlled right now stops walking after their step
+		if (Party.isCoop() && Party.local() != this && sprite != null && sprite.looping()){
+			sprite.idle();
+		}
 		GameScene.checkKeyHold();
 	}
 	
@@ -2686,7 +3164,7 @@ public class Hero extends Char {
 
 	@Override
 	public void next() {
-		if (isAlive())
+		if (isAlive() || downed)
 			super.next();
 	}
 

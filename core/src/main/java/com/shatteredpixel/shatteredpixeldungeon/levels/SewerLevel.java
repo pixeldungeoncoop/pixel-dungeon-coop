@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -155,6 +157,7 @@ public class SewerLevel extends RegularLevel {
 				return false;
 			} else {
 				Statistics.ascended = true;
+				if (Net.isHost()) NetHost.gameOver( true );
 				Game.switchScene(SurfaceScene.class, new Game.SceneChangeCallback() {
 					@Override
 					public void beforeCreate() {

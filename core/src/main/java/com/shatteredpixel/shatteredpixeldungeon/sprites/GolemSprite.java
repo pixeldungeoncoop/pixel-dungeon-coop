@@ -64,6 +64,8 @@ public class GolemSprite extends MobSprite {
 	public void link(Char ch) {
 		super.link(ch);
 
+		//coop: an online client links its sprites again with every state of the host, the old one has to go
+		if (teleParticles != null) teleParticles.killAndErase();
 		teleParticles = emitter();
 		teleParticles.autoKill = false;
 		teleParticles.pour(ElmoParticle.FACTORY, 0.05f);

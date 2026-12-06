@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -67,6 +68,7 @@ public class WndUpgrade extends Window {
 	private static final int ITEMSLOT_SIZE = 18;
 
 	private Item upgrader;
+	private Item toUpgrade;
 	private boolean force;
 
 	private RedButton btnUpgrade;
@@ -75,6 +77,7 @@ public class WndUpgrade extends Window {
 	public WndUpgrade( Item upgrader, Item toUpgrade, boolean force){
 
 		this.upgrader = upgrader;
+		this.toUpgrade = toUpgrade;
 		this.force = force;
 
 		IconTitle title = new IconTitle( new ItemSprite(upgrader), Messages.get(this, "title") );
@@ -83,7 +86,7 @@ public class WndUpgrade extends Window {
 		add(title);
 
 		int quantity = upgrader.quantity();
-		Item moreUpgradeItem = Dungeon.hero.belongings.getItem(upgrader.getClass());
+		Item moreUpgradeItem = Party.local().belongings.getItem(upgrader.getClass());
 
 		if (moreUpgradeItem != null && moreUpgradeItem != upgrader){
 			quantity += moreUpgradeItem.quantity();
@@ -220,7 +223,7 @@ public class WndUpgrade extends Window {
 					bottom);
 		}
 
-		if (Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.DUELIST
+		if (Party.inRun() && Party.local().heroClass == HeroClass.DUELIST
 				&& toUpgrade instanceof MeleeWeapon && ((MeleeWeapon) toUpgrade).upgradeAbilityStat(levelFrom) != null){
 			bottom = fillFields(Messages.get(toUpgrade, "upgrade_ability_stat_name"),
 					((MeleeWeapon) toUpgrade).upgradeAbilityStat(levelFrom),
@@ -373,8 +376,8 @@ public class WndUpgrade extends Window {
 					lossChance = Math.min(100, 10 * (int) Math.pow(2, levelFrom - 6));
 				} else {
 					lossChance = Math.min(100, 10 * (int) Math.pow(2, levelFrom - 4));
-					if (Dungeon.hero != null && Dungeon.hero.heroClass != HeroClass.WARRIOR && Dungeon.hero.hasTalent(Talent.RUNIC_TRANSFERENCE)){
-						if (levelFrom < 5+Dungeon.hero.pointsInTalent(Talent.RUNIC_TRANSFERENCE)){
+					if (Party.inRun() && Party.local().heroClass != HeroClass.WARRIOR && Party.local().hasTalent(Talent.RUNIC_TRANSFERENCE)){
+						if (levelFrom < 5+Party.local().pointsInTalent(Talent.RUNIC_TRANSFERENCE)){
 							lossChance = 0;
 						}
 					}
@@ -432,27 +435,7 @@ public class WndUpgrade extends Window {
 			@Override
 			protected void onClick() {
 				super.onClick();
-
-				ScrollOfUpgrade.upgrade(Dungeon.hero);
-
-				Item upgraded = toUpgrade;
-				if (upgrader instanceof ScrollOfUpgrade){
-					((ScrollOfUpgrade) upgrader).readAnimation();
-					upgraded = ((ScrollOfUpgrade) upgrader).upgradeItem(toUpgrade);
-					Sample.INSTANCE.play( Assets.Sounds.READ );
-				} else if (upgrader instanceof MagicalInfusion){
-					((MagicalInfusion) upgrader).useAnimation();
-					upgraded = ((MagicalInfusion) upgrader).upgradeItem(toUpgrade);
-				}
-
-				if (!force) upgrader.detach(Dungeon.hero.belongings.backpack);
-				Item moreUpgradeItem = Dungeon.hero.belongings.getItem(upgrader.getClass());
-
-				hide();
-
-				if (moreUpgradeItem != null && toUpgrade.isUpgradable()){
-					GameScene.show(new WndUpgrade(moreUpgradeItem, upgraded, false));
-				}
+				upgradeNow();
 			}
 		};
 		btnUpgrade.setRect(0, bottom+2*GAP, WIDTH/2f, 16);
@@ -474,7 +457,7 @@ public class WndUpgrade extends Window {
 		btnCancel.setRect(btnUpgrade.right()+1, bottom+2*GAP, WIDTH/2f, 16);
 		add(btnCancel);
 
-		btnUpgrade.enable(Dungeon.hero.ready);
+		btnUpgrade.enable(Party.local().ready);
 
 		btnUpgrade.icon(new ItemSprite(upgrader));
 		btnCancel.icon(Icons.EXIT.get());
@@ -488,7 +471,7 @@ public class WndUpgrade extends Window {
 	@Override
 	public synchronized void update() {
 		super.update();
-		if (!btnUpgrade.active && Dungeon.hero.ready){
+		if (!btnUpgrade.active && Party.local().ready){
 			btnUpgrade.enable(true);
 		}
 	}
@@ -549,6 +532,35 @@ public class WndUpgrade extends Window {
 		add(message);
 
 		return message.bottom();
+	}
+
+	//the upgrade itself (button, or the coop autopilot in tests)
+	public void confirm(){
+		if (btnUpgrade != null && btnUpgrade.active) upgradeNow();
+	}
+
+	private void upgradeNow(){
+
+			ScrollOfUpgrade.upgrade(Party.local());
+
+			Item upgraded = toUpgrade;
+			if (upgrader instanceof ScrollOfUpgrade){
+				((ScrollOfUpgrade) upgrader).readAnimation();
+				upgraded = ((ScrollOfUpgrade) upgrader).upgradeItem(toUpgrade);
+				Sample.INSTANCE.play( Assets.Sounds.READ );
+			} else if (upgrader instanceof MagicalInfusion){
+				((MagicalInfusion) upgrader).useAnimation();
+				upgraded = ((MagicalInfusion) upgrader).upgradeItem(toUpgrade);
+			}
+
+			if (!force) upgrader.detach(Party.local().belongings.backpack);
+			Item moreUpgradeItem = Party.local().belongings.getItem(upgrader.getClass());
+
+			hide();
+
+			if (moreUpgradeItem != null && toUpgrade.isUpgradable()){
+				GameScene.show(new WndUpgrade(moreUpgradeItem, upgraded, false));
+			}
 	}
 
 }

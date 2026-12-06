@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -84,7 +86,7 @@ public class Shopkeeper extends NPC {
 			turnsSinceHarmed ++;
 		}
 
-		sprite.turnTo( pos, Dungeon.hero.pos );
+		sprite.turnTo( pos, Party.nearestOrFirst(pos).pos );
 		spend( TICK );
 		return super.act();
 	}
@@ -210,7 +212,7 @@ public class Shopkeeper extends NPC {
 		if (item.value() <= 0)                                              return false;
 		if (item.unique && !item.stackable)                                 return false;
 		if (item instanceof Armor && ((Armor) item).checkSeal() != null)    return false;
-		if (item.isEquipped(Dungeon.hero) && item.cursed)                   return false;
+		if (item.isEquipped(Party.local()) && item.cursed)                   return false;
 		return true;
 	}
 
@@ -227,7 +229,7 @@ public class Shopkeeper extends NPC {
 
 		@Override
 		public void onSelect( Item item ) {
-			if (item != null && Dungeon.hero != null && Dungeon.hero.isAlive()) {
+			if (item != null && Party.inRun() && Party.local().isAlive()) {
 				WndBag parentWnd = sell();
 				GameScene.show( new WndTradeItem( item, parentWnd ) );
 			}
@@ -236,7 +238,8 @@ public class Shopkeeper extends NPC {
 
 	@Override
 	public boolean interact(Char c) {
-		if (c != Dungeon.hero) {
+		final Hero hero = c instanceof Hero ? (Hero) c : null;
+		if (hero == null) {
 			return true;
 		}
 		Game.runOnRenderThread(new Callback() {
@@ -267,10 +270,10 @@ public class Shopkeeper extends NPC {
 							Dungeon.gold -= returned.value();
 							Statistics.goldCollected -= returned.value();
 							if (returned instanceof MissileWeapon && returned.isUpgradable()){
-								Buff.affect(Dungeon.hero, MissileWeapon.UpgradedSetTracker.class).levelThresholds.put(((MissileWeapon) returned).setID, returned.level());
+								Buff.affect(hero, MissileWeapon.UpgradedSetTracker.class).levelThresholds.put(((MissileWeapon) returned).setID, returned.level());
 							}
-							if (!returned.doPickUp(Dungeon.hero)){
-								Dungeon.level.drop(returned, Dungeon.hero.pos);
+							if (!returned.doPickUp(hero)){
+								Dungeon.level.drop(returned, hero.pos);
 							}
 						}
 					}
@@ -309,12 +312,12 @@ public class Shopkeeper extends NPC {
 	}
 
 	public String chatText(){
-		if (Dungeon.hero.buff(AscensionChallenge.class) != null){
+		if (AscensionChallenge.partyCurse() != null){
 			return Messages.get(this, "talk_ascent");
 		}
 		switch (Dungeon.depth){
 			case 6: default:
-				return Messages.get(this, "talk_prison_intro") + "\n\n" + Messages.get(this, "talk_prison_" + Dungeon.hero.heroClass.name());
+				return Messages.get(this, "talk_prison_intro") + "\n\n" + Messages.get(this, "talk_prison_" + Party.local().heroClass.name());
 			case 11:
 				return Messages.get(this, "talk_caves");
 			case 16:

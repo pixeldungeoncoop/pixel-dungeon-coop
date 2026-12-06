@@ -78,6 +78,11 @@ public abstract class OptionSlider extends Component {
 
 	protected abstract void onChange();
 
+	public void setTitle( String text ){
+		title.text( text );
+		layout();
+	}
+
 	public int getSelectedValue(){
 		return selectedVal;
 	}

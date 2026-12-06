@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -210,7 +211,7 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 
 	//10 at base, 20 at level 30
 	public int energyCap(){
-		return Math.max(10, 5 + Dungeon.hero.lvl/2);
+		return Math.max(10, 5 + hero().lvl/2);
 	}
 
 	public void abilityUsed( MonkAbility abil ){
@@ -271,7 +272,7 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 
 	@Override
 	public int indicatorColor() {
-		if (abilitiesEmpowered(Dungeon.hero)){
+		if (abilitiesEmpowered(hero())){
 			return 0xAAEE22;
 		} else {
 			return 0xA08840;
@@ -298,7 +299,7 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 		}
 
 		public String desc(){
-			if (Buff.affect(Dungeon.hero, MonkEnergy.class).abilitiesEmpowered(Dungeon.hero)){
+			if (Buff.affect(Party.local(), MonkEnergy.class).abilitiesEmpowered(Party.local())){
 				return Messages.get(this, "empower_desc");
 			} else {
 				return Messages.get(this, "desc");
@@ -337,12 +338,12 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 
 			@Override
 			public String desc() {
-				if (Buff.affect(Dungeon.hero, MonkEnergy.class).abilitiesEmpowered(Dungeon.hero)){
+				if (Buff.affect(Party.local(), MonkEnergy.class).abilitiesEmpowered(Party.local())){
 					//1.5x hero unarmed damage (rounds the result)
-					return Messages.get(this, "empower_desc", 2, Math.round(1.5f*(Dungeon.hero.STR()-8)));
+					return Messages.get(this, "empower_desc", 2, Math.round(1.5f*(Party.local().STR()-8)));
 				} else {
 					//1.5x hero unarmed damage (rounds the result)
-					return Messages.get(this, "desc", 2, Math.round(1.5f*(Dungeon.hero.STR()-8)));
+					return Messages.get(this, "desc", 2, Math.round(1.5f*(Party.local().STR()-8)));
 				}
 
 			}
@@ -482,7 +483,7 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 					range += 4;
 				}
 
-				if (Dungeon.hero.rooted){
+				if (hero.rooted){
 					PixelScene.shake( 1, 1f );
 					GLog.w(Messages.get(MeleeWeapon.class, "ability_target_range"));
 					return;
@@ -534,12 +535,12 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
 
 			@Override
 			public String desc() {
-				if (Buff.affect(Dungeon.hero, MonkEnergy.class).abilitiesEmpowered(Dungeon.hero)){
+				if (Buff.affect(Party.local(), MonkEnergy.class).abilitiesEmpowered(Party.local())){
 					//9x hero unarmed damage
-					return Messages.get(this, "empower_desc", 9, 9*(Dungeon.hero.STR()-8));
+					return Messages.get(this, "empower_desc", 9, 9*(Party.local().STR()-8));
 				} else {
 					//6x hero unarmed damage
-					return Messages.get(this, "desc", 6, 6*(Dungeon.hero.STR()-8));
+					return Messages.get(this, "desc", 6, 6*(Party.local().STR()-8));
 				}
 			}
 

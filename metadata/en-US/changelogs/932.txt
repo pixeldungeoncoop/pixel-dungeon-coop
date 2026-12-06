@@ -1,0 +1,5 @@
+First release of Pixel Dungeon COOP 0.1.0, based on Shattered Pixel Dungeon 4.0.3.
+• Online co-op for two heroes, each on their own device, with an invite.
+• Knocked-down heroes can be revived by their partner.
+• Autosave slot plus six manual save slots.
+• Online relay servers can be changed in the coop menu.

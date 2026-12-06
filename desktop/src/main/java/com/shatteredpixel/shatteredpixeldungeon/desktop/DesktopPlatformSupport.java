@@ -27,17 +27,78 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.shatteredpixel.shatteredpixeldungeon.coop.SaveTransfer;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.Point;
 
+import org.lwjgl.PointerBuffer;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.util.tinyfd.TinyFileDialogs;
+
+import java.io.File;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class DesktopPlatformSupport extends PlatformSupport {
+
+	//the native file dialog of the system, in its own thread so that the game keeps drawing
+	@Override
+	public boolean pickTextFile( final String title, final TextFileListener listener ) {
+		Thread t = new Thread(){
+			@Override
+			public void run() {
+				String path = null;
+				try (MemoryStack stack = MemoryStack.stackPush()) {
+					PointerBuffer filters = stack.mallocPointer(2);
+					filters.put(stack.UTF8("*.spdkoop"));
+					filters.put(stack.UTF8("*.txt"));
+					filters.flip();
+					path = TinyFileDialogs.tinyfd_openFileDialog(title, System.getProperty("user.home") + File.separator,
+							filters, "SPD Koop", false);
+				} catch (Throwable e) {
+					Game.reportException(e);
+				}
+				if (path == null){
+					listener.onText(null);
+					return;
+				}
+				try {
+					File f = new File(path);
+					//invites and answers are small, save exports some MB, anything larger is something else
+					if (f.length() > SaveTransfer.MAX_BYTES) {
+						listener.onText("");
+					} else {
+						listener.onText(new String(Files.readAllBytes(f.toPath()), "UTF-8"));
+					}
+				} catch (Exception e) {
+					listener.onText("");
+				}
+			}
+		};
+		t.setName("File dialog");
+		t.setDaemon(true);
+		t.start();
+		return true;
+	}
+
+	//desktop has no share dialog: the file goes to the home folder, the text to the clipboard
+	@Override
+	public String shareFile( String fileName, String mimeType, byte[] data, String text ) {
+		Gdx.app.getClipboard().setContents( text );
+		try {
+			File f = new File( System.getProperty("user.home"), fileName );
+			Files.write( f.toPath(), data );
+			return f.getAbsolutePath();
+		} catch (Exception e) {
+			Game.reportException( e );
+			return "";
+		}
+	}
 
 	//we recall previous window sizes as a workaround to not save maximized size to settings
 	//have to do this as updateDisplaySize is called before maximized is set =S

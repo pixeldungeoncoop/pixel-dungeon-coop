@@ -77,7 +77,7 @@ public class TengusMask extends Item {
 	
 	@Override
 	public boolean doPickUp(Hero hero, int pos) {
-		Badges.validateMastery();
+		Badges.validateMastery(curUser);
 		return super.doPickUp( hero, pos );
 	}
 	
@@ -91,6 +91,12 @@ public class TengusMask extends Item {
 		return true;
 	}
 	
+	//coop: the hero who wears the mask; curUser is shared, the partner may have used an item meanwhile
+	public void choose( Hero hero, HeroSubClass way ) {
+		curUser = hero;
+		choose( way );
+	}
+
 	public void choose( HeroSubClass way ) {
 		
 		detach( curUser.belongings.backpack );

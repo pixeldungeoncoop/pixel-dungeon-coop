@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.spells;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -97,7 +99,7 @@ public class BeaconOfReturning extends Spell {
 	@Override
 	protected void onThrow(int cell) {
 		if (returnDepth != -1) {
-			if (Dungeon.hero.belongings.getItem(getClass()) == null) {
+			if (curUser.belongings.getItem(getClass()) == null) {
 				Notes.remove(Notes.Landmark.BEACON_LOCATION, returnDepth);
 			}
 			returnDepth = -1;
@@ -192,6 +194,10 @@ public class BeaconOfReturning extends Spell {
 
 		} else {
 
+			if (!CoopRules.canChangeFloorVoluntarily(hero)) {
+				return;
+			}
+
 			if (!Dungeon.interfloorTeleportAllowed()) {
 				GLog.w( Messages.get(this, "preventing") );
 				return;
@@ -225,8 +231,8 @@ public class BeaconOfReturning extends Spell {
 	@Override
 	public String desc() {
 		String desc = super.desc();
-		if (Dungeon.hero != null) {
-			BeaconTracker tracker = Dungeon.hero.buff(BeaconTracker.class);
+		if (Party.inRun()) {
+			BeaconTracker tracker = holder().buff(BeaconTracker.class);
 			if (tracker != null){
 				desc += "\n\n" + Messages.get(this, "desc_set", tracker.returnDepth);
 			} else if (returnDepth != -1) {
@@ -240,7 +246,8 @@ public class BeaconOfReturning extends Spell {
 	
 	@Override
 	public ItemSprite.Glowing glowing() {
-		if (Dungeon.hero != null  && Dungeon.hero.belongings.contains(this) && Dungeon.hero.buff(BeaconTracker.class) != null) {
+		Hero owner = Party.ownerOf(this);
+		if (owner != null && owner.buff(BeaconTracker.class) != null) {
 			return WHITE;
 		} else {
 			return null;

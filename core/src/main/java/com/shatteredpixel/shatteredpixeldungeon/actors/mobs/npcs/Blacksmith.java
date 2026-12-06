@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -65,7 +68,7 @@ public class Blacksmith extends NPC {
 
 	@Override
 	protected boolean act() {
-		if (Dungeon.hero.buff(AscensionChallenge.class) != null){
+		if (AscensionChallenge.partyCurse() != null){
 			die(null);
 			Notes.remove( landmark() );
 			return true;
@@ -80,7 +83,8 @@ public class Blacksmith extends NPC {
 		
 		sprite.turnTo( pos, c.pos );
 
-		if (c != Dungeon.hero){
+		final Hero hero = c instanceof Hero ? (Hero) c : null;
+		if (hero == null){
 			return true;
 		}
 		
@@ -89,7 +93,7 @@ public class Blacksmith extends NPC {
 			String msg1 = "";
 			String msg2 = "";
 
-			switch (Dungeon.hero.heroClass){
+			switch (hero.heroClass){
 				case WARRIOR:   msg1 += Messages.get(Blacksmith.this, "intro_quest_warrior"); break;
 				case MAGE:      msg1 += Messages.get(Blacksmith.this, "intro_quest_mage"); break;
 				case ROGUE:     msg1 += Messages.get(Blacksmith.this, "intro_quest_rogue"); break;
@@ -119,12 +123,22 @@ public class Blacksmith extends NPC {
 							Quest.given = true;
 							Quest.completed = false;
 							Item pick = Quest.pickaxe != null ? Quest.pickaxe : new Pickaxe();
-							if (pick.doPickUp( Dungeon.hero )) {
-								GLog.i( Messages.capitalize(Messages.get(Dungeon.hero, "you_now_have", pick.name()) ));
+							if (pick.doPickUp( hero )) {
+								GLog.i( Messages.capitalize(Messages.get(hero, "you_now_have", pick.name()) ));
 							} else {
-								Dungeon.level.drop( pick, Dungeon.hero.pos ).sprite.drop();
+								Dungeon.level.drop( pick, hero.pos ).sprite.drop();
 							}
 							Quest.pickaxe = null;
+
+							//coop: every hero digs with a pickaxe of their own (E82), without spending the partner's time
+							for (Hero partner : Party.heroes){
+								if (partner == hero || partner.belongings.getItem( Pickaxe.class ) != null) continue;
+								Item second = new Pickaxe().identify( false );
+								if (!second.collect( partner.belongings.backpack )){
+									Dungeon.level.drop( second, partner.pos ).sprite.drop();
+								}
+								GLog.i( Messages.get( CoopUI.class, "second_pickaxe", CoopUI.logName( partner ) ) );
+							}
 
 							if (msg2Final != ""){
 								GameScene.show(new WndQuest(Blacksmith.this, msg2Final));
@@ -152,9 +166,9 @@ public class Blacksmith extends NPC {
 				public void call() {
 					//in case game was closed during smith reward selection
 					if (Quest.smithRewards != null && Quest.smiths > 0){
-						GameScene.show( new WndBlacksmith.WndSmith( Blacksmith.this, Dungeon.hero ) );
+						GameScene.show( new WndBlacksmith.WndSmith( Blacksmith.this, hero ) );
 					} else {
-						GameScene.show(new WndBlacksmith(Blacksmith.this, Dungeon.hero));
+						GameScene.show(new WndBlacksmith(Blacksmith.this, hero));
 					}
 				}
 			});
@@ -444,21 +458,30 @@ public class Blacksmith extends NPC {
 			completed = true;
 
 			favor = 0;
-			DarkGold gold = Dungeon.hero.belongings.getItem(DarkGold.class);
-			if (gold != null){
-				favor += Math.min(2000, gold.quantity()*50);
-				gold.detachAll(Dungeon.hero.belongings.backpack);
+			//coop: dark gold of all heroes counts, the pickaxe is taken from whoever carries it
+			int goldCount = 0;
+			for (Hero h : Party.heroes) {
+				DarkGold gold = h.belongings.getItem(DarkGold.class);
+				if (gold != null) {
+					goldCount += gold.quantity();
+					gold.detachAll(h.belongings.backpack);
+				}
 			}
+			favor += Math.min(2000, goldCount*50);
 
-			Pickaxe pick = Dungeon.hero.belongings.getItem(Pickaxe.class);
-			if (pick.isEquipped(Dungeon.hero)) {
-				boolean wasCursed = pick.cursed;
-				pick.cursed = false; //so that it can always be removed
-				pick.doUnequip(Dungeon.hero, false);
-				pick.cursed = wasCursed;
+			for (Hero h : Party.heroes) {
+				Pickaxe pick = h.belongings.getItem(Pickaxe.class);
+				if (pick == null) continue;
+				if (pick.isEquipped(h)) {
+					boolean wasCursed = pick.cursed;
+					pick.cursed = false; //so that it can always be removed
+					pick.doUnequip(h, false);
+					pick.cursed = wasCursed;
+				}
+				pick.detach(h.belongings.backpack);
+				//coop: every hero's pickaxe goes back, the blacksmith keeps one to sell (E82)
+				Quest.pickaxe = pick;
 			}
-			pick.detach(Dungeon.hero.belongings.backpack);
-			Quest.pickaxe = pick;
 
 			if (bossBeaten) favor += 1000;
 

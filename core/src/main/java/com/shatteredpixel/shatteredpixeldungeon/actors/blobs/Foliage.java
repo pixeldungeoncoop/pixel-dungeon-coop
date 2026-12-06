@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.blobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Shadows;
@@ -83,11 +84,12 @@ public class Foliage extends Blob {
 			}
 		}
 		
-		Hero hero = Dungeon.hero;
-		if (hero.isAlive() && cur[hero.pos] > 0) {
-			Shadows s = Buff.affect( hero, Shadows.class );
-			if (s != null){
-				s.prolong();
+		for (Hero hero : Party.heroes) {
+			if (hero.isAlive() && cur[hero.pos] > 0) {
+				Shadows s = Buff.affect(hero, Shadows.class);
+				if (s != null) {
+					s.prolong();
+				}
 			}
 		}
 	}

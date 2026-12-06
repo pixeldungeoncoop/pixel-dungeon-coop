@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
+import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -61,6 +65,20 @@ public class WndGame extends Window {
 		});
 		curBtn.icon(Icons.get(Icons.PREFS));
 
+		//online: the graph of response times in the bottom left
+		if (Net.isOnline()) {
+			CheckBox graph = new CheckBox( Messages.get(this, "net_graph") ) {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					SPDSettings.coopNetGraph( checked() );
+					GameScene.layoutTags();
+				}
+			};
+			graph.checked( SPDSettings.coopNetGraph() );
+			addButton( graph );
+		}
+
 		// Challenges window
 		if (Dungeon.challenges > 0) {
 			addButton( curBtn = new RedButton( Messages.get(this, "challenges") ) {
@@ -74,14 +92,14 @@ public class WndGame extends Window {
 		}
 
 		// Restart
-		if (Dungeon.hero == null || !Dungeon.hero.isAlive()) {
+		if (!Party.inRun() || Party.allDowned()) {
 
-			addButton( curBtn = new RedButton( Messages.get(this, "start") ) {
+			//coop fork, online only: a new run starts from the coop menu, the title ends the online game
+			addButton( curBtn = new RedButton( Messages.get(NetClient.class, "to_title") ) {
 				@Override
 				protected void onClick() {
-					GamesInProgress.selectedClass = Dungeon.hero.heroClass;
-					GamesInProgress.curSlot = GamesInProgress.firstEmpty();
-					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+					Net.stopAll();
+					ShatteredPixelDungeon.switchNoFade(TitleScene.class);
 				}
 			} );
 			curBtn.icon(Icons.get(Icons.ENTER));
@@ -95,6 +113,18 @@ public class WndGame extends Window {
 				}
 			} );
 			curBtn.icon(Icons.get(Icons.RANKINGS));
+		}
+
+		// Save, only where the game runs: the online client has no save of its own
+		if (!Net.isClient() && Party.inRun() && !Party.allDowned()) {
+			addButton( curBtn = new RedButton( Messages.get(this, "save") ) {
+				@Override
+				protected void onClick() {
+					hide();
+					GameScene.show(new WndSaveSlot());
+				}
+			});
+			curBtn.icon(Icons.get(Icons.DATA));
 		}
 
 		// Main menu

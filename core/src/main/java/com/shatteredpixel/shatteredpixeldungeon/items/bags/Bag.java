@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.bags;
 
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -87,7 +88,7 @@ public class Bag extends Item implements Iterable<Item> {
 
 		//if there are any quickslot placeholders that match items in this bag, assign them
 		for (Item item : items) {
-			Dungeon.quickslot.replacePlaceholder(item);
+			QuickSlot.of(item).replacePlaceholder(item);
 		}
 
 		if (super.collect( container )) {
@@ -106,7 +107,7 @@ public class Bag extends Item implements Iterable<Item> {
 	public void onDetach( ) {
 		this.owner = null;
 		for (Item item : items) {
-			Dungeon.quickslot.clearItem(item);
+			QuickSlot.of(item).clearItem(item);
 		}
 		updateQuickslot();
 	}
@@ -120,13 +121,13 @@ public class Bag extends Item implements Iterable<Item> {
 	public void grabItems( Bag container ){
 		for (Item item : container.items.toArray( new Item[0] )) {
 			if (canHold( item )) {
-				int slot = Dungeon.quickslot.getSlot(item);
+				int slot = QuickSlot.of(item).getSlot(item);
 				item.detachAll(container);
 				if (!item.collect(this)) {
 					item.collect(container);
 				}
 				if (slot != -1) {
-					Dungeon.quickslot.setSlot(slot, item);
+					QuickSlot.of(item).setSlot(slot, item);
 				}
 			}
 		}

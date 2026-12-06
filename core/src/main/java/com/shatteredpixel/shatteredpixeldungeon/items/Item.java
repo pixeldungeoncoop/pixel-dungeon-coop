@@ -21,9 +21,13 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopItems;
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndGiveAmount;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -69,6 +73,8 @@ public class Item implements Bundlable {
 	
 	public static final String AC_DROP		= "DROP";
 	public static final String AC_THROW		= "THROW";
+	//coop: hand the item to the partner standing next to you
+	public static final String AC_GIVE		= "GIVE";
 	
 	protected String defaultAction;
 	public boolean usesTargeting;
@@ -99,6 +105,34 @@ public class Item implements Bundlable {
 	public boolean bones = false;
 
 	public int customNoteID = -1;
+
+	//stable id of this item, used by online coop to refer to items (4.3)
+	private int itemId = 0;
+	private static int nextItemId = 1;
+
+	public int itemId(){
+		if (itemId <= 0) itemId = nextItemId++;
+		return itemId;
+	}
+
+	//gives this item a new id, e.g. for items from another run
+	public void freshItemId(){
+		itemId = 0;
+	}
+
+	public static void resetItemIds(){
+		nextItemId = 1;
+	}
+
+	public static void storeNextItemId( Bundle bundle ){
+		bundle.put( NEXT_ITEM_ID, nextItemId );
+	}
+
+	public static void restoreNextItemId( Bundle bundle ){
+		nextItemId = Math.max( 1, bundle.getInt( NEXT_ITEM_ID ) );
+	}
+
+	private static final String NEXT_ITEM_ID = "next_item_id";
 	
 	public static final Comparator<Item> itemComparator = new Comparator<Item>() {
 		@Override
@@ -111,11 +145,25 @@ public class Item implements Bundlable {
 		ArrayList<String> actions = new ArrayList<>();
 		actions.add( AC_DROP );
 		actions.add( AC_THROW );
+		if (CoopItems.canGive( hero, this )){
+			actions.add( AC_GIVE );
+		}
 		return actions;
 	}
 
 	public String actionName(String action, Hero hero){
 		return Messages.get(this, "ac_" + action);
+	}
+
+	/**
+	 * The hero who holds this item. Falls back to the hero currently using an item,
+	 * then to the hero shown in the UI.
+	 */
+	public Hero holder(){
+		Hero h = Party.ownerOf(this);
+		if (h == null) h = curUser;
+		if (h == null || !Party.heroes.contains(h)) h = Party.local();
+		return h;
 	}
 
 	public final boolean doPickUp( Hero hero ) {
@@ -172,6 +220,15 @@ public class Item implements Bundlable {
 				doThrow(hero);
 			}
 			
+		} else if (action.equals( AC_GIVE )) {
+
+			//coop: of a stack, the player chooses how many
+			if (stackable && quantity() > 1 && CoopItems.canGive( hero, this )) {
+				GameScene.show( new WndGiveAmount( hero, this ) );
+			} else {
+				CoopItems.give( hero, this );
+			}
+
 		}
 	}
 
@@ -215,6 +272,10 @@ public class Item implements Bundlable {
 			return true;
 		}
 
+		//the hero who receives this item. Null for a bag inside the backpack while a game is loaded:
+		//no hero exists yet then (that crashed loading a game with a filled pouch, e.g. continuing it)
+		final Hero collector = container.owner instanceof Hero ? (Hero) container.owner : null;
+
 		for (Item item:items) {
 			if (item instanceof Bag && ((Bag)item).canHold( this )) {
 				if (collect( (Bag)item )){
@@ -232,9 +293,9 @@ public class Item implements Bundlable {
 				if (isSimilar( item )) {
 					item.merge( this );
 					item.updateQuickslot();
-					if (Dungeon.hero != null && Dungeon.hero.isAlive()) {
+					if (collector != null && collector.isAlive()) {
 						Badges.validateItemLevelAquired( this );
-						Talent.onItemCollected(Dungeon.hero, item);
+						Talent.onItemCollected(collector, item);
 						if (isIdentified()) {
 							Catalog.setSeen(getClass());
 							Statistics.itemTypesDiscovered.add(getClass());
@@ -246,11 +307,12 @@ public class Item implements Bundlable {
 						TippedDart.lostDarts = 0;
 						if (!d.collect()){
 							//have to handle this in an actor as we can't manipulate the heap during pickup
-							Actor.add(new Actor() {
+							final Hero dropper = collector != null ? collector : Party.first();
+							if (dropper != null) Actor.add(new Actor() {
 								{ actPriority = VFX_PRIO; }
 								@Override
 								protected boolean act() {
-									Dungeon.level.drop(d, Dungeon.hero.pos).sprite.drop();
+									Dungeon.level.drop(d, dropper.pos).sprite.drop();
 									Actor.remove(this);
 									return true;
 								}
@@ -262,9 +324,9 @@ public class Item implements Bundlable {
 			}
 		}
 
-		if (Dungeon.hero != null && Dungeon.hero.isAlive()) {
+		if (collector != null && collector.isAlive()) {
 			Badges.validateItemLevelAquired( this );
-			Talent.onItemCollected( Dungeon.hero, this );
+			Talent.onItemCollected( collector, this );
 			if (isIdentified()){
 				Catalog.setSeen(getClass());
 				Statistics.itemTypesDiscovered.add(getClass());
@@ -272,15 +334,16 @@ public class Item implements Bundlable {
 		}
 
 		items.add( this );
-		Dungeon.quickslot.replacePlaceholder(this);
+		if (collector != null) collector.quickslot.replacePlaceholder(this);
 		Collections.sort( items, itemComparator );
 		updateQuickslot();
 		return true;
 
 	}
 	
+	//collects the item into the inventory of the hero whose turn it is
 	public final boolean collect() {
-		return collect( Dungeon.hero.belongings.backpack );
+		return collect( Party.acting().belongings.backpack );
 	}
 	
 	//returns a new item if the split was sucessful and there are now 2 items, otherwise null
@@ -298,6 +361,7 @@ public class Item implements Bundlable {
 			Bundle copy = new Bundle();
 			this.storeInBundle(copy);
 			split.restoreFromBundle(copy);
+			split.itemId = 0;
 			split.quantity(amount);
 			quantity -= amount;
 			
@@ -313,6 +377,7 @@ public class Item implements Bundlable {
 		Bundle copy = new Bundle();
 		this.storeInBundle(copy);
 		dupe.restoreFromBundle(copy);
+		dupe.itemId = 0;
 		return dupe;
 	}
 	
@@ -326,7 +391,7 @@ public class Item implements Bundlable {
 		if (quantity == 1) {
 
 			if (stackable){
-				Dungeon.quickslot.convertToPlaceholder(this);
+				QuickSlot.of(this).convertToPlaceholder(this);
 			}
 
 			return detachAll( container );
@@ -343,7 +408,7 @@ public class Item implements Bundlable {
 	}
 	
 	public final Item detachAll( Bag container ) {
-		Dungeon.quickslot.clearItem( this );
+		QuickSlot.clearEverywhere( this );
 
 		for (Item item : container.items) {
 			if (item == this) {
@@ -384,8 +449,9 @@ public class Item implements Bundlable {
 	//note that not all item properties should care about buffs/debuffs! (e.g. str requirement)
 	public int buffedLvl(){
 		//only the hero can be affected by Degradation
-		if (Dungeon.hero != null && Dungeon.hero.buff( Degrade.class ) != null
-			&& (isEquipped( Dungeon.hero ) || Dungeon.hero.belongings.contains( this ))) {
+		//coop: only checks ownership when some hero is degraded, as this is called very often
+		Hero degraded = Party.inRun() ? Char.partyBuff(Degrade.class) != null ? Party.ownerOf(this) : null : null;
+		if (degraded != null && degraded.buff( Degrade.class ) != null) {
 			return Degrade.reduceLevel(level());
 		} else {
 			return level();
@@ -462,7 +528,7 @@ public class Item implements Bundlable {
 
 	public Item identify( boolean byHero ) {
 
-		if (byHero && Dungeon.hero != null && Dungeon.hero.isAlive()){
+		if (byHero && Party.inRun() && !Party.allDowned()){
 			Catalog.setSeen(getClass());
 			Statistics.itemTypesDiscovered.add(getClass());
 		}
@@ -516,7 +582,7 @@ public class Item implements Bundlable {
 	
 	public String info() {
 
-		if (Dungeon.hero != null) {
+		if (Party.inRun()) {
 			Notes.CustomRecord note = Notes.findCustomRecord(customNoteID);
 			if (note != null) {
 				//we swap underscore(0x5F) with low macron(0x2CD) here to avoid highlighting in the item window
@@ -585,6 +651,7 @@ public class Item implements Bundlable {
 	private static final String QUICKSLOT		= "quickslotpos";
 	private static final String KEPT_LOST       = "kept_lost";
 	private static final String CUSTOM_NOTE_ID = "custom_note_id";
+	private static final String ITEM_ID = "item_id";
 	
 	@Override
 	public void storeInBundle( Bundle bundle ) {
@@ -593,11 +660,12 @@ public class Item implements Bundlable {
 		bundle.put( LEVEL_KNOWN, levelKnown );
 		bundle.put( CURSED, cursed );
 		bundle.put( CURSED_KNOWN, cursedKnown );
-		if (Dungeon.quickslot.contains(this)) {
-			bundle.put( QUICKSLOT, Dungeon.quickslot.getSlot(this) );
+		if (QuickSlot.bundling != null && QuickSlot.bundling.contains(this)) {
+			bundle.put( QUICKSLOT, QuickSlot.bundling.getSlot(this) );
 		}
 		bundle.put( KEPT_LOST, keptThoughLostInvent );
 		if (customNoteID != -1)     bundle.put(CUSTOM_NOTE_ID, customNoteID);
+		bundle.put(ITEM_ID, itemId());
 	}
 	
 	@Override
@@ -617,13 +685,14 @@ public class Item implements Bundlable {
 
 		//only want to populate slots when restoring belongings
 		if (Belongings.bundleRestoring) {
-			if (bundle.contains(QUICKSLOT)) {
-				Dungeon.quickslot.setSlot(bundle.getInt(QUICKSLOT), this);
+			if (bundle.contains(QUICKSLOT) && QuickSlot.bundling != null) {
+				QuickSlot.bundling.setSlot(bundle.getInt(QUICKSLOT), this);
 			}
 		}
 
 		keptThoughLostInvent = bundle.getBoolean( KEPT_LOST );
 		if (bundle.contains(CUSTOM_NOTE_ID))    customNoteID = bundle.getInt(CUSTOM_NOTE_ID);
+		if (bundle.contains(ITEM_ID))           itemId = bundle.getInt(ITEM_ID);
 	}
 
 	public int targetingPos( Hero user, int dst ){

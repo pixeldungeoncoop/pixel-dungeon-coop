@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopLevels;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -69,12 +70,17 @@ public class ScrollOfTeleportation extends Scroll {
 
 	}
 	
+	//coop: if a hero teleports themself, a partner right next to them comes along (E44).
+	// effects which move another character set this to false
+	public static boolean bringPartners = true;
+
 	public static boolean teleportToLocation(Char ch, int pos){
+		int oldPos = ch.pos;
 		PathFinder.buildDistanceMap(pos, BArray.or(Dungeon.level.passable, Dungeon.level.avoid, null));
 		if (PathFinder.distance[ch.pos] == Integer.MAX_VALUE
 				|| (!Dungeon.level.passable[pos] && !Dungeon.level.avoid[pos])
 				|| (Actor.findChar(pos) != null && Actor.findChar(pos) != ch)){
-			if (ch == Dungeon.hero){
+			if (ch instanceof Hero){
 				GLog.w( Messages.get(ScrollOfTeleportation.class, "cant_reach") );
 			}
 			return false;
@@ -83,7 +89,8 @@ public class ScrollOfTeleportation extends Scroll {
 		appear( ch, pos );
 		Dungeon.level.occupyCell( ch );
 		Buff.detach(ch, Roots.class);
-		if (ch == Dungeon.hero) {
+		CoopLevels.bringAdjacentPartners( ch, oldPos );
+		if (ch instanceof Hero) {
 			Dungeon.observe();
 			GameScene.updateFog();
 		}
@@ -96,6 +103,7 @@ public class ScrollOfTeleportation extends Scroll {
 	}
 
 	public static boolean teleportChar( Char ch, Class source ) {
+		int oldPos = ch.pos;
 
 		//in locked levels, we must do a pathfind check, so just default to non-regular level logic
 		if (!(Dungeon.level instanceof RegularLevel) || Dungeon.level.locked){
@@ -126,13 +134,14 @@ public class ScrollOfTeleportation extends Scroll {
 			appear( ch, pos );
 			Dungeon.level.occupyCell( ch );
 			Buff.detach(ch, Roots.class);
+			CoopLevels.bringAdjacentPartners( ch, oldPos );
 			
-			if (ch == Dungeon.hero) {
+			if (ch instanceof Hero) {
 				GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
 				
 				Dungeon.observe();
 				GameScene.updateFog();
-				Dungeon.hero.interrupt();
+				((Hero) ch).interrupt();
 			}
 			return true;
 			
@@ -207,9 +216,11 @@ public class ScrollOfTeleportation extends Scroll {
 				}
 			}
 			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
+			int oldPos = hero.pos;
 			appear( hero, pos );
 			Dungeon.level.occupyCell( hero );
 			Buff.detach(hero, Roots.class);
+			CoopLevels.bringAdjacentPartners( hero, oldPos );
 			if (secretDoor && level.map[doorPos] == Terrain.SECRET_DOOR){
 				Sample.INSTANCE.play( Assets.Sounds.SECRET );
 				int oldValue = Dungeon.level.map[doorPos];
@@ -272,17 +283,19 @@ public class ScrollOfTeleportation extends Scroll {
 			return false;
 		}
 
+		int oldPos = ch.pos;
 		appear( ch, pos );
 		Dungeon.level.occupyCell( ch );
 
 		Buff.detach(ch, Roots.class);
+		CoopLevels.bringAdjacentPartners( ch, oldPos );
 
-		if (ch == Dungeon.hero) {
+		if (ch instanceof Hero) {
 			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
 
 			Dungeon.observe();
 			GameScene.updateFog();
-			Dungeon.hero.interrupt();
+			((Hero) ch).interrupt();
 		}
 
 		return true;
@@ -297,7 +310,7 @@ public class ScrollOfTeleportation extends Scroll {
 			Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 		}
 
-		if (Dungeon.level.heroFOV[ch.pos] && ch != Dungeon.hero ) {
+		if (Dungeon.level.heroFOV[ch.pos] && !(ch instanceof Hero) ) {
 			CellEmitter.get(ch.pos).start(Speck.factory(Speck.LIGHT), 0.2f, 3);
 		}
 
@@ -312,7 +325,7 @@ public class ScrollOfTeleportation extends Scroll {
 			ch.sprite.parent.add( new AlphaTweener( ch.sprite, 1, 0.4f ) );
 		}
 
-		if (Dungeon.level.heroFOV[pos] || ch == Dungeon.hero ) {
+		if (Dungeon.level.heroFOV[pos] || ch instanceof Hero ) {
 			ch.sprite.emitter().start(Speck.factory(Speck.LIGHT), 0.2f, 3);
 		} else {
 			if (Camera.main.followTarget() == ch.sprite){

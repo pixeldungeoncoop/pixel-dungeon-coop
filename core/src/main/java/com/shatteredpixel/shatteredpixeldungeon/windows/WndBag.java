@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
@@ -128,7 +131,7 @@ public class WndBag extends WndTabbed {
 		resize( windowWidth, windowHeight );
 
 		int i = 1;
-		for (Bag b : Dungeon.hero.belongings.getBags()) {
+		for (Bag b : Party.local().belongings.getBags()) {
 			if (b != null) {
 				BagTab tab = new BagTab( b, i++ );
 				add( tab );
@@ -148,26 +151,26 @@ public class WndBag extends WndTabbed {
 
 	public static WndBag lastBag(ItemSelector selector ) {
 		
-		if (lastBag != null && Dungeon.hero.belongings.backpack.contains( lastBag )) {
+		if (lastBag != null && Party.local().belongings.backpack.contains( lastBag )) {
 			
 			return new WndBag( lastBag, selector );
 			
 		} else {
 			
-			return new WndBag( Dungeon.hero.belongings.backpack, selector );
+			return new WndBag( Party.local().belongings.backpack, selector );
 			
 		}
 	}
 
 	public static WndBag getBag( ItemSelector selector ) {
 		if (selector.preferredBag() == Belongings.Backpack.class){
-			return new WndBag( Dungeon.hero.belongings.backpack, selector );
+			return new WndBag( Party.local().belongings.backpack, selector );
 
 		} else if (selector.preferredBag() != null){
-			Bag bag = Dungeon.hero.belongings.getItem( selector.preferredBag() );
+			Bag bag = Party.local().belongings.getItem( selector.preferredBag() );
 			if (bag != null)    return new WndBag( bag, selector );
 			//if a specific preferred bag isn't present, then the relevant items will be in backpack
-			else                return new WndBag( Dungeon.hero.belongings.backpack, selector );
+			else                return new WndBag( Party.local().belongings.backpack, selector );
 		}
 
 		return lastBag( selector );
@@ -243,7 +246,7 @@ public class WndBag extends WndTabbed {
 	protected void placeItems( Bag container ) {
 		
 		// Equipped items
-		Belongings stuff = Dungeon.hero.belongings;
+		Belongings stuff = Party.local().belongings;
 		placeItem( stuff.weapon != null ? stuff.weapon : new Placeholder( ItemSpriteSheet.WEAPON_HOLDER ) );
 		placeItem( stuff.armor != null ? stuff.armor : new Placeholder( ItemSpriteSheet.ARMOR_HOLDER ) );
 		placeItem( stuff.artifact != null ? stuff.artifact : new Placeholder( ItemSpriteSheet.ARTIFACT_HOLDER ) );
@@ -253,7 +256,7 @@ public class WndBag extends WndTabbed {
 		int equipped = 5;
 
 		//the container itself if it's not the root backpack
-		if (container != Dungeon.hero.belongings.backpack){
+		if (container != Party.local().belongings.backpack){
 			placeItem(container);
 			count--; //don't count this one, as it's not actually inside of itself
 		} else if (stuff.secondWep != null) {
@@ -287,7 +290,7 @@ public class WndBag extends WndTabbed {
 		InventorySlot slot = new InventorySlot( item ){
 			@Override
 			protected void onClick() {
-				if (lastBag != item && !lastBag.contains(item) && !item.isEquipped(Dungeon.hero)){
+				if (lastBag != item && !lastBag.contains(item) && !item.isEquipped(Party.local())){
 
 					hide();
 
@@ -297,6 +300,10 @@ public class WndBag extends WndTabbed {
 						hide();
 					}
 					selector.onSelect( item );
+
+				} else if (CoopUI.inventoryViewOnly()) {
+
+					Game.scene().addToFront(new WndInfoItem( item ));
 
 				} else {
 
@@ -307,7 +314,7 @@ public class WndBag extends WndTabbed {
 
 			@Override
 			protected void onRightClick() {
-				if (lastBag != item && !lastBag.contains(item) && !item.isEquipped(Dungeon.hero)){
+				if (lastBag != item && !lastBag.contains(item) && !item.isEquipped(Party.local())){
 
 					hide();
 
@@ -317,6 +324,10 @@ public class WndBag extends WndTabbed {
 						hide();
 					}
 					selector.onSelect( item );
+
+				} else if (CoopUI.inventoryViewOnly()) {
+
+					Game.scene().addToFront(new WndInfoItem( item ));
 
 				} else {
 
@@ -337,7 +348,10 @@ public class WndBag extends WndTabbed {
 
 			@Override
 			protected boolean onLongClick() {
-				if (selector == null && item.defaultAction() != null) {
+				if (selector == null && CoopUI.inventoryViewOnly()) {
+					Game.scene().addToFront(new WndInfoItem(item));
+					return true;
+				} else if (selector == null && item.defaultAction() != null) {
 					hide();
 					QuickSlotButton.set( item );
 					return true;
@@ -392,6 +406,20 @@ public class WndBag extends WndTabbed {
 		}
 	}
 	
+	/**
+	 * Coop: an online client gets new item objects with every state from the host. An open backpack then
+	 * shows the new ones, otherwise its items wouldn't belong to the hero anymore and couldn't be used
+	 * (WndUseItem) once it's this player's turn.
+	 */
+	public static void refreshForNewState(){
+		if (!(INSTANCE instanceof WndBag) || lastBag == null) return;
+		Hero hero = Party.local();
+		if (hero == null || lastBag == hero.belongings.backpack || hero.belongings.contains( lastBag )) return;
+		Item current = CoopInput.findItem( hero, lastBag.itemId() );
+		Bag bag = current instanceof Bag ? (Bag) current : hero.belongings.backpack;
+		GameScene.show( new WndBag( bag, ((WndBag) INSTANCE).selector ) );
+	}
+
 	@Override
 	public void hide() {
 		super.hide();

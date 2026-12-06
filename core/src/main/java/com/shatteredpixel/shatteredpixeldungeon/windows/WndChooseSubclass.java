@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -69,7 +70,7 @@ public class WndChooseSubclass extends Window {
 						if (index == 0){
 							WndChooseSubclass.this.hide();
 							HeroSubClass cls = Random.oneOf(hero.heroClass.subClasses());
-							tome.choose(cls);
+							tome.choose(hero, cls);
 							GameScene.show(new WndInfoSubclass(hero.heroClass, cls));
 						}
 					}
@@ -111,9 +112,11 @@ public class WndChooseSubclass extends Window {
 						@Override
 						protected void onSelect(int index) {
 							hide();
-							if (index == 0 && WndChooseSubclass.this.parent != null){
+							//coop: a window for the partner on the other device never gets a parent here, it
+							//only runs the logic on the host; closed means destroyed
+							if (index == 0 && !WndChooseSubclass.this.isDestroyed()){
 								WndChooseSubclass.this.hide();
-								tome.choose( subCls );
+								tome.choose( hero, subCls );
 								Statistics.qualifiedForRandomVictoryBadge = false;
 							}
 						}
@@ -129,7 +132,7 @@ public class WndChooseSubclass extends Window {
 			IconButton clsInfo = new IconButton(Icons.get(Icons.INFO)){
 				@Override
 				protected void onClick() {
-					GameScene.show(new WndInfoSubclass(Dungeon.hero.heroClass, subCls));
+					GameScene.show(new WndInfoSubclass(Party.local().heroClass, subCls));
 				}
 			};
 			clsInfo.setRect(WIDTH-20, btnCls.top() + (btnCls.height()-20)/2, 20, 20);

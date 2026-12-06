@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
@@ -67,8 +68,8 @@ public class Bones {
 			return;
 		}
 
-		item = pickItem(Dungeon.hero);
-		heroClass = Dungeon.hero.heroClass;
+		item = pickItem(Party.first());
+		heroClass = Party.first().heroClass;
 
 		Bundle bundle = new Bundle();
 		bundle.put( LEVEL, depth );
@@ -116,7 +117,7 @@ public class Bones {
 					item = hero.belongings.ring;
 					break;
 				case 5: case 6:
-					item = Dungeon.quickslot.randomNonePlaceholder();
+					item = hero.quickslot.randomNonePlaceholder();
 					break;
 			}
 			if (item == null || !item.bones) {
@@ -167,6 +168,7 @@ public class Bones {
 				if (depth > 0) {
 					if (bundle.contains(ITEM)) {
 						item = (Item) bundle.get(ITEM);
+						if (item != null) item.freshItemId();
 					} else {
 						item = null;
 					}

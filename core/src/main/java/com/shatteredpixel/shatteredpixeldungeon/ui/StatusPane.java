@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
@@ -52,11 +56,23 @@ public class StatusPane extends Component {
 	private Image avatar;
 	private Button heroInfo;
 	public static float talentBlink;
+	//coop: the hero whose new talent points make the avatar blink, only shown while that hero is shown.
+	//By index, the online client gets new hero objects with every state.
+	private static int talentBlinkHero = -1;
+
+	public static void blinkTalents( Hero hero ){
+		talentBlink = 10f;
+		talentBlinkHero = Party.indexOf( hero );
+	}
 	private float warning;
 
 	public static final float FLASH_RATE = (float)(Math.PI*1.5f); //1.5 blinks per second
 
 	private int lastTier = 0;
+
+	//the hero currently shown, changes with the controlled hero in coop
+	private Hero shownHero;
+	private int shownIndex = -1;
 
 	private Image shieldHP;
 	private Image hp;
@@ -73,6 +89,8 @@ public class StatusPane extends Component {
 
 	private BuffIndicator buffs;
 	private Compass compass;
+	//coop: pointers to the partner and to the partner's goal, around the own avatar
+	private PartnerCompass toPartner, toPartnerGoal;
 
 	private BusyIndicator busy;
 	private CircleArc counter;
@@ -124,7 +142,7 @@ public class StatusPane extends Component {
 
 			@Override
 			protected void onClick () {
-				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
+				Camera.main.panTo( Party.local().sprite.center(), 5f );
 				GameScene.show( new WndHero() );
 			}
 			
@@ -140,13 +158,20 @@ public class StatusPane extends Component {
 		};
 		add(heroInfo);
 
-		avatar = HeroSprite.avatar( Dungeon.hero );
+		avatar = HeroSprite.avatar( Party.local() );
 		add( avatar );
 
 		talentBlink = 0;
 
 		compass = new Compass( Statistics.amuletObtained ? Dungeon.level.entrance() : Dungeon.level.exit() );
 		add( compass );
+
+		if (Party.isCoop()){
+			toPartnerGoal = new PartnerCompass( true );
+			add( toPartnerGoal );
+			toPartner = new PartnerCompass( false );
+			add( toPartner );
+		}
 
 		if (large)  shieldHP = new Image(asset, 0, 112, 128, 9);
 		else        shieldHP = new Image(asset, 0, 44, 50, 4);
@@ -182,7 +207,7 @@ public class StatusPane extends Component {
 
 			@Override
 			protected void onClick () {
-				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
+				Camera.main.panTo( Party.local().sprite.center(), 5f );
 				GameScene.show( new WndHero() );
 			}
 		};
@@ -201,7 +226,7 @@ public class StatusPane extends Component {
 		level.hardlight( 0xFFFFAA );
 		add( level );
 
-		buffs = new BuffIndicator( Dungeon.hero, large );
+		buffs = new BuffIndicator( Party.local(), large );
 		add( buffs );
 
 		busy = new BusyIndicator();
@@ -233,6 +258,11 @@ public class StatusPane extends Component {
 		compass.x = avatar.x + avatar.width / 2f - compass.origin.x;
 		compass.y = avatar.y + avatar.height / 2f - compass.origin.y;
 		PixelScene.align(compass);
+		for (PartnerCompass c : new PartnerCompass[]{toPartner, toPartnerGoal}){
+			if (c == null) continue;
+			c.x = compass.x;
+			c.y = compass.y;
+		}
 
 		if (large) {
 			exp.x = x + 30;
@@ -309,6 +339,8 @@ public class StatusPane extends Component {
 
 			busy.x = x + 1;
 			busy.y = y + 37;
+			//coop: the partner pane sits right below the status pane, the busy sign goes below it
+			if (Party.isCoop()) busy.y += PartnerPane.HEIGHT + 2;
 		}
 
 		counter.point(busy.center());
@@ -324,18 +356,34 @@ public class StatusPane extends Component {
 	public void update() {
 		super.update();
 		
-		int health = Dungeon.hero.HP;
-		int shield = Dungeon.hero.shielding();
-		int incomingDOT = Dungeon.hero.incomingDOT();
-		int max = Dungeon.hero.HT;
+		if (shownHero != Party.local()){
+			//the online client gets a new hero object with every state, that is still the same hero
+			int index = Party.indexOf(Party.local());
+			if (index != shownIndex){
+				shownIndex = index;
+				lastLvl = -1;
+				lastTier = -1;
+				oldMax = -1;
+			}
+			shownHero = Party.local();
+			buffs.setTarget(shownHero);
+			if (Party.isCoop()){
+				bg.tint(CoopUI.color(shownHero), 0.35f);
+			}
+		}
 
-		if (!Dungeon.hero.isAlive()) {
+		int health = Party.local().HP;
+		int shield = Party.local().shielding();
+		int incomingDOT = Party.local().incomingDOT();
+		int max = Party.local().HT;
+
+		if (!Party.local().isAlive()) {
 			avatar.tint(0x000000, 0.5f);
 		} else if ((health/(float)max) < 0.334f) {
 			warning += Game.elapsed * 5f *(0.4f - (health/(float)max));
 			warning %= 1f;
 			avatar.tint(ColorMath.interpolate(warning, warningColors), 0.5f );
-		} else if (talentBlink > 0.33f){ //stops early so it doesn't end in the middle of a blink
+		} else if (talentBlink > 0.33f && (talentBlinkHero < 0 || talentBlinkHero == shownIndex)){ //stops early so it doesn't end in the middle of a blink
 			talentBlink -= Game.elapsed;
 			avatar.tint(1, 1, 0, (float)Math.abs(Math.cos(talentBlink*FLASH_RATE))/2f);
 		} else {
@@ -370,27 +418,31 @@ public class StatusPane extends Component {
 		}
 
 		if (large) {
-			exp.scale.x = (128 / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
+			exp.scale.x = (128 / exp.width) * Party.local().exp / Party.local().maxExp();
 
 			hpText.measure();
 			hpText.x = hp.x + (128 - hpText.width())/2f;
 
-			expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
+			expText.text(Party.local().exp + "/" + Party.local().maxExp());
 			expText.measure();
 			expText.x = hp.x + (128 - expText.width())/2f;
 
 		} else {
-			exp.scale.x = ((17 + heroPaneExtraWidth) / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
-			expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
+			exp.scale.x = ((17 + heroPaneExtraWidth) / exp.width) * Party.local().exp / Party.local().maxExp();
+			expText.text(Party.local().exp + "/" + Party.local().maxExp());
 		}
 
-		if (Dungeon.hero.lvl != lastLvl) {
+		if (Party.local().lvl != lastLvl) {
 
 			if (lastLvl != -1) {
 				showStarParticles();
+				//online the client doesn't run the game, so it notices the new talent point here
+				if (Net.isClient() && Party.local().lvl > lastLvl && unspentTalents( Party.local() )){
+					blinkTalents( Party.local() );
+				}
 			}
 
-			lastLvl = Dungeon.hero.lvl;
+			lastLvl = Party.local().lvl;
 
 			if (large){
 				level.text( "lv. " + lastLvl );
@@ -406,17 +458,17 @@ public class StatusPane extends Component {
 			PixelScene.align(level);
 		}
 
-		int tier = Dungeon.hero.tier();
+		int tier = Party.local().tier();
 		if (tier != lastTier) {
 			lastTier = tier;
-			avatar.copy( HeroSprite.avatar( Dungeon.hero ) );
+			avatar.copy( HeroSprite.avatar( Party.local() ) );
 		}
 
 		counter.setSweep((1f - Actor.now()%1f)%1f);
 	}
 
 	public void updateAvatar(){
-		avatar.copy( HeroSprite.avatar( Dungeon.hero ) );
+		avatar.copy( HeroSprite.avatar( Party.local() ) );
 	}
 
 	public void alpha( float value ){
@@ -434,6 +486,13 @@ public class StatusPane extends Component {
 		compass.alpha(value);
 		busy.alpha(value);
 		counter.alpha(value);
+	}
+
+	private static boolean unspentTalents( Hero hero ){
+		for (int i = 1; i <= hero.talents.size(); i++){
+			if (hero.talentPointsAvailable(i) > 0) return true;
+		}
+		return false;
 	}
 
 	public void showStarParticles(){

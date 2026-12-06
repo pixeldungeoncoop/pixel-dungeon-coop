@@ -23,6 +23,8 @@ package com.shatteredpixel.shatteredpixeldungeon.journal;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Foliage;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.SacrificialFire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.WaterOfAwareness;
@@ -62,8 +64,10 @@ import com.watabou.noosa.Image;
 import com.watabou.noosa.Visual;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.FileUtils;
 import com.watabou.utils.Reflection;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -480,6 +484,7 @@ public class Notes {
 		public void editText(String title, String desc){
 			this.title = title;
 			this.body = desc;
+			saveClientRecords();
 		}
 
 		@Override
@@ -534,6 +539,7 @@ public class Notes {
 	
 	public static void reset() {
 		records = new ArrayList<>();
+		clientNotesSeed = null;
 	}
 	
 	private static final String RECORDS	        = "records";
@@ -547,10 +553,63 @@ public class Notes {
 	}
 	
 	public static void restoreFromBundle( Bundle bundle ) {
+		//an online client gets every state of the host through here, its own notes stay
+		boolean client = Net.isClient();
+		ArrayList<CustomRecord> own = client ? clientRecords() : null;
+		if (!client) clientNotesSeed = null;
+
 		records = new ArrayList<>();
 		nextCustomID = bundle.getInt( NEXT_CUSTOM_ID );
 		for (Bundlable rec : bundle.getCollection( RECORDS ) ) {
+			if (client && rec instanceof CustomRecord) continue;
 			records.add( (Record) rec );
+		}
+
+		if (client){
+			nextCustomID = CLIENT_FIRST_ID;
+			for (CustomRecord rec : own){
+				nextCustomID = Math.max( nextCustomID, rec.ID + 1 );
+			}
+			records.addAll( own );
+			Collections.sort( records, comparator );
+		}
+	}
+
+	//the notes of an online client belong to this player: the host neither knows nor saves them, they are
+	//kept in a file per run (by seed), so they survive the host loading a game and a restart of the app.
+	//Their ids don't overlap with the ids of the host's notes, which items may refer to
+	private static final int CLIENT_FIRST_ID = 1000000;
+	private static Long clientNotesSeed = null;
+
+	private static String clientNotesFile(){
+		return "coop_notes/" + Dungeon.seed + ".dat";
+	}
+
+	private static ArrayList<CustomRecord> clientRecords(){
+		if (clientNotesSeed != null && clientNotesSeed == Dungeon.seed) return getRecords( CustomRecord.class );
+
+		clientNotesSeed = Dungeon.seed;
+		ArrayList<CustomRecord> result = new ArrayList<>();
+		if (FileUtils.fileExists( clientNotesFile() )){
+			try {
+				for (Bundlable rec : FileUtils.bundleFromFile( clientNotesFile() ).getCollection( RECORDS )){
+					if (rec instanceof CustomRecord) result.add( (CustomRecord) rec );
+				}
+			} catch (IOException e){
+				ShatteredPixelDungeon.reportException( e );
+			}
+		}
+		return result;
+	}
+
+	private static void saveClientRecords(){
+		if (!Net.isClient() || clientNotesSeed == null) return;
+		Bundle bundle = new Bundle();
+		bundle.put( RECORDS, getRecords( CustomRecord.class ) );
+		try {
+			FileUtils.bundleToFile( clientNotesFile(), bundle );
+		} catch (IOException e){
+			ShatteredPixelDungeon.reportException( e );
 		}
 	}
 
@@ -626,6 +685,7 @@ public class Notes {
 		if (!records.contains(rec)){
 			boolean result = records.add(rec);
 			Collections.sort(records, comparator);
+			saveClientRecords();
 			return result;
 		}
 		return false;
@@ -634,6 +694,7 @@ public class Notes {
 	public static boolean remove( CustomRecord rec ){
 		if (records.contains(rec)){
 			records.remove(rec);
+			saveClientRecords();
 			return true;
 		}
 		return false;

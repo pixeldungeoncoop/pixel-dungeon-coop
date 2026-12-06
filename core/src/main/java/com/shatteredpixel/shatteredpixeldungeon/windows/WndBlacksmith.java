@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -58,6 +60,14 @@ public class WndBlacksmith extends Window {
 
 	private static final int GAP  = 2;
 
+	//coop: both players spend the same favor, and a window may still show what was affordable when it opened.
+	//The price is checked again when it is paid.
+	private static boolean afford( int cost ){
+		if (Blacksmith.Quest.favor >= cost) return true;
+		GLog.w( Messages.get( CoopUI.class, "favor_short", Blacksmith.Quest.favor ) );
+		return false;
+	}
+
 	public WndBlacksmith( Blacksmith troll, Hero hero ) {
 		super();
 
@@ -89,11 +99,13 @@ public class WndBlacksmith extends Window {
 				){
 					@Override
 					protected void onSelect(int index) {
-						if (index == 0){
-							if (Blacksmith.Quest.pickaxe.doPickUp( Dungeon.hero )) {
-								GLog.i( Messages.capitalize(Messages.get(Dungeon.hero, "you_now_have", Blacksmith.Quest.pickaxe.name()) ));
+						if (index == 0 && (Blacksmith.Quest.pickaxe == null || !afford(pickaxeCost))){
+							WndBlacksmith.this.hide();
+						} else if (index == 0){
+							if (Blacksmith.Quest.pickaxe.doPickUp( Party.local() )) {
+								GLog.i( Messages.capitalize(Messages.get(Party.local(), "you_now_have", Blacksmith.Quest.pickaxe.name()) ));
 							} else {
-								Dungeon.level.drop( Blacksmith.Quest.pickaxe, Dungeon.hero.pos ).sprite.drop();
+								Dungeon.level.drop( Blacksmith.Quest.pickaxe, Party.local().pos ).sprite.drop();
 							}
 							Blacksmith.Quest.favor -= pickaxeCost;
 							Blacksmith.Quest.pickaxe = null;
@@ -152,7 +164,9 @@ public class WndBlacksmith extends Window {
 				){
 					@Override
 					protected void onSelect(int index) {
-						if (index == 0){
+						if (index == 0 && !afford(2000)){
+							WndBlacksmith.this.hide();
+						} else if (index == 0){
 							Blacksmith.Quest.favor -= 2000;
 							Blacksmith.Quest.smiths++;
 							WndBlacksmith.this.hide();
@@ -178,7 +192,7 @@ public class WndBlacksmith extends Window {
 					@Override
 					protected void onSelect(int index) {
 						if (index == 0){
-							new Gold(Blacksmith.Quest.favor).doPickUp(Dungeon.hero, Dungeon.hero.pos);
+							new Gold(Blacksmith.Quest.favor).doPickUp(Party.local(), Party.local().pos);
 							Blacksmith.Quest.favor = 0;
 							WndBlacksmith.this.hide();
 						}
@@ -256,6 +270,12 @@ public class WndBlacksmith extends Window {
 				@Override
 				protected void onClick() {
 
+					if (!afford( 500 + 1000*Blacksmith.Quest.reforges )){
+						hide();
+						if (wndParent != null) wndParent.hide();
+						return;
+					}
+
 					Item first, second;
 					if (btnItem1.item().trueLevel() >= btnItem2.item().trueLevel()) {
 						first = btnItem1.item();
@@ -266,21 +286,21 @@ public class WndBlacksmith extends Window {
 					}
 
 					Sample.INSTANCE.play( Assets.Sounds.EVOKE );
-					ScrollOfUpgrade.upgrade( Dungeon.hero );
-					Item.evoke( Dungeon.hero );
+					ScrollOfUpgrade.upgrade( Party.local() );
+					Item.evoke( Party.local() );
 
-					if (second.isEquipped( Dungeon.hero )) {
-						((EquipableItem)second).doUnequip( Dungeon.hero, false );
+					if (second.isEquipped( Party.local() )) {
+						((EquipableItem)second).doUnequip( Party.local(), false );
 					}
-					second.detachAll( Dungeon.hero.belongings.backpack );
+					second.detachAll( Party.local().belongings.backpack );
 
 					if (second instanceof Armor){
 						BrokenSeal seal = ((Armor) second).checkSeal();
 						if (seal != null){
-							Dungeon.level.drop( seal, Dungeon.hero.pos );
+							Dungeon.level.drop( seal, Party.local().pos );
 						}
 					} else if (second instanceof MissileWeapon){
-						Buff.affect(Dungeon.hero, MissileWeapon.UpgradedSetTracker.class)
+						Buff.affect(Party.local(), MissileWeapon.UpgradedSetTracker.class)
 								.levelThresholds.put(((MissileWeapon) second).setID, Integer.MAX_VALUE);
 					}
 
@@ -384,7 +404,9 @@ public class WndBlacksmith extends Window {
 
 		@Override
 		public void onSelect(Item item) {
-			if (item != null) {
+			if (item != null && !afford( 500 + 1000*Blacksmith.Quest.hardens )){
+				WndBlacksmith.this.hide();
+			} else if (item != null) {
 				if (item instanceof Weapon){
 					((Weapon) item).enchantHardened = true;
 				} else if (item instanceof Armor){
@@ -397,7 +419,7 @@ public class WndBlacksmith extends Window {
 				WndBlacksmith.this.hide();
 
 				Sample.INSTANCE.play(Assets.Sounds.EVOKE);
-				Item.evoke( Dungeon.hero );
+				Item.evoke( Party.local() );
 
 				if (!Blacksmith.Quest.rewardsAvailable()){
 					Notes.remove( Notes.Landmark.TROLL );
@@ -428,7 +450,9 @@ public class WndBlacksmith extends Window {
 
 		@Override
 		public void onSelect(Item item) {
-			if (item != null) {
+			if (item != null && !afford( 1000 + 1000*Blacksmith.Quest.upgrades )){
+				WndBlacksmith.this.hide();
+			} else if (item != null) {
 				item.upgrade();
 				int upgradeCost = 1000 + 1000*Blacksmith.Quest.upgrades;
 				Blacksmith.Quest.favor -= upgradeCost;
@@ -437,8 +461,8 @@ public class WndBlacksmith extends Window {
 				WndBlacksmith.this.hide();
 
 				Sample.INSTANCE.play(Assets.Sounds.EVOKE);
-				ScrollOfUpgrade.upgrade( Dungeon.hero );
-				Item.evoke( Dungeon.hero );
+				ScrollOfUpgrade.upgrade( Party.local() );
+				Item.evoke( Party.local() );
 
 				Badges.validateItemLevelAquired( item );
 
@@ -522,11 +546,11 @@ public class WndBlacksmith extends Window {
 
 						item.identify(false);
 						Sample.INSTANCE.play(Assets.Sounds.EVOKE);
-						Item.evoke( Dungeon.hero );
-						if (item.doPickUp( Dungeon.hero )) {
-							GLog.i( Messages.capitalize(Messages.get(Dungeon.hero, "you_now_have", item.name())) );
+						Item.evoke( Party.local() );
+						if (item.doPickUp( Party.local() )) {
+							GLog.i( Messages.capitalize(Messages.get(Party.local(), "you_now_have", item.name())) );
 						} else {
-							Dungeon.level.drop( item, Dungeon.hero.pos ).sprite.drop();
+							Dungeon.level.drop( item, Party.local().pos ).sprite.drop();
 						}
 						WndSmith.this.hide();
 						Blacksmith.Quest.smithRewards = null;

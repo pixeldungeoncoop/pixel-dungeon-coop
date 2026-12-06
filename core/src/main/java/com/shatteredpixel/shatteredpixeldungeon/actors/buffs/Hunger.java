@@ -116,6 +116,11 @@ public class Hunger extends Buff implements Hero.Doom {
 			
 			spend( TICK );
 
+		//coop: a downed hero gets up again, hunger only pauses meanwhile
+		} else if (target instanceof Hero && ((Hero) target).isDowned()) {
+
+			spend( TICK );
+
 		} else {
 
 			diactivate();

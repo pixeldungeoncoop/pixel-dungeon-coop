@@ -124,6 +124,12 @@ public class WndOptions extends Window {
 	
 	protected void onSelect( int index ) {}
 
+	//testing (coop autopilot): chooses an option like a click
+	public void choose( int index ){
+		hide();
+		onSelect( index );
+	}
+
 	protected boolean hasInfo( int index ) {
 		return false;
 	}

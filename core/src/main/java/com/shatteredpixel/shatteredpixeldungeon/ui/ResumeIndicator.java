@@ -21,8 +21,12 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
@@ -67,19 +71,19 @@ public class ResumeIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (Dungeon.hero.ready) brightnessWithColor(1.5f);
+		if (Party.local().ready) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (Dungeon.hero.ready) brightnessWithColor(1f);
+		if (Party.local().ready) brightnessWithColor(1f);
 	}
 
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (Dungeon.hero.ready) {
-			Dungeon.hero.resume();
+		if (Party.local().ready) {
+			CoopInput.resume();
 		}
 	}
 
@@ -90,10 +94,12 @@ public class ResumeIndicator extends Tag {
 
 	@Override
 	public void update() {
-		if (!Dungeon.hero.isAlive())
+		//the client doesn't run the game, the host tells it whether the walk can be continued
+		boolean resumable = Net.isClient() ? NetClient.canResume() : Party.local().lastAction != null;
+		if (!Party.local().isAlive())
 			visible = false;
-		else if (visible != (Dungeon.hero.lastAction != null)){
-			visible = Dungeon.hero.lastAction != null;
+		else if (visible != resumable){
+			visible = resumable;
 			if (visible)
 				flash();
 		}

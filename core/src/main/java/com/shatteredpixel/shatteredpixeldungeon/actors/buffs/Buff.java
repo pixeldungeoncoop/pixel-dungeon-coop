@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopState;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -64,6 +67,26 @@ public class Buff extends Actor {
 		return new HashSet<>(immunities);
 	}
 	
+	//coop: the hero who caused this buff, -1 if none
+	public int sourceHeroId = -1;
+
+	/**
+	 * The hero who caused this buff. Buffs on heroes without a known source belong to that hero.
+	 * Falls back to the hero who is currently acting, then to player 1.
+	 */
+	public Hero sourceHero(){
+		Hero h = sourceHeroId != -1 ? Party.byId(sourceHeroId) : null;
+		if (h == null && target instanceof Hero) h = (Hero) target;
+		if (h == null) h = CoopState.contextHero();
+		if (h == null) h = Party.first();
+		return h;
+	}
+
+	//the hero this buff is attached to, or the hero who caused it for buffs on other characters
+	public Hero hero(){
+		return target instanceof Hero ? (Hero) target : sourceHero();
+	}
+
 	public boolean attachTo( Char target ) {
 
 		if (target.isImmune( getClass() )) {
@@ -71,6 +94,11 @@ public class Buff extends Actor {
 		}
 		
 		this.target = target;
+
+		if (sourceHeroId == -1){
+			Hero source = CoopState.contextHero();
+			if (source != null) sourceHeroId = source.id();
+		}
 
 		if (target.add( this )){
 			if (target.sprite != null) fx( true );
@@ -148,13 +176,19 @@ public class Buff extends Actor {
 	public void storeInBundle(Bundle bundle) {
 		super.storeInBundle(bundle);
 		if (mnemonicExtended) bundle.put(MNEMONIC_EXTENDED, mnemonicExtended);
+		if (sourceHeroId != -1) bundle.put(SOURCE_HERO, sourceHeroId);
 	}
+
+	private static final String SOURCE_HERO = "source_hero";
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
 		super.restoreFromBundle(bundle);
 		if (bundle.contains(MNEMONIC_EXTENDED)) {
 			mnemonicExtended = bundle.getBoolean(MNEMONIC_EXTENDED);
+		}
+		if (bundle.contains(SOURCE_HERO)) {
+			sourceHeroId = bundle.getInt(SOURCE_HERO);
 		}
 	}
 

@@ -21,6 +21,13 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.DebugApi;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CrashReport;
+import com.shatteredpixel.shatteredpixeldungeon.coop.HangWatch;
+
+import com.shatteredpixel.shatteredpixeldungeon.coop.DebugLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
@@ -58,6 +65,9 @@ public class ShatteredPixelDungeon extends Game {
 	@Override
 	public void create() {
 		super.create();
+		CrashReport.install();
+		HangWatch.start();
+		DebugApi.startIfEnabled();
 
 		updateSystemUI();
 		SPDAction.loadBindings();
@@ -69,6 +79,13 @@ public class ShatteredPixelDungeon extends Game {
 
 		Sample.INSTANCE.load( Assets.Sounds.all );
 		
+	}
+
+	@Override
+	protected void logException( Throwable tr ) {
+		super.logException( tr );
+		CrashReport.noteCaught( tr );
+		DebugLog.error( tr );
 	}
 
 	@Override
@@ -133,6 +150,33 @@ public class ShatteredPixelDungeon extends Game {
 	public void destroy(){
 		super.destroy();
 		GameScene.endActorThread();
+		if (Net.isOnline()) Net.stopAll();
+	}
+
+	@Override
+	protected void update() {
+		HangWatch.beat();
+		super.update();
+		Net.update();
+	}
+
+	//true while the app is in the background (Android: another app is open)
+	public static volatile boolean inBackground = false;
+
+	@Override
+	public void pause() {
+		inBackground = true;
+		super.pause();
+		//Android may end the app in the background without warning
+		DebugLog.save();
+		if (Net.isHost()) NetHost.onPause();
+	}
+
+	@Override
+	public void resume() {
+		inBackground = false;
+		super.resume();
+		if (Net.isHost()) NetHost.onResume();
 	}
 	
 	public void updateDisplaySize(){

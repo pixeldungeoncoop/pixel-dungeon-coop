@@ -69,9 +69,9 @@ public class RingOfElements extends Ring {
 			String info = Messages.get(this, "stats",
 					Messages.decimalFormat("#.##", 100f * (1f - elementalPowerMultiplier(soloBuffedBonus()))));
 
-			if (isEquipped(Dungeon.hero) && soloBuffedBonus() != combinedBuffedBonus(Dungeon.hero)){
+			if (isEquipped(holder()) && soloBuffedBonus() != combinedBuffedBonus(holder())){
 				info += "\n\n" + Messages.get(this, "combined_stats",
-						Messages.decimalFormat("#.##", 100f * (1f - elementalPowerMultiplier(combinedBuffedBonus(Dungeon.hero)))));
+						Messages.decimalFormat("#.##", 100f * (1f - elementalPowerMultiplier(combinedBuffedBonus(holder())))));
 			}
 
 			return info;

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.traps;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -55,7 +57,7 @@ public class PitfallTrap extends Trap {
 			return;
 		}
 
-		DelayedPit p = Buff.append(Dungeon.hero, DelayedPit.class, 1);
+		DelayedPit p = Buff.append(Party.acting(), DelayedPit.class, 1);
 		p.depth = Dungeon.depth;
 		p.branch = Dungeon.branch;
 
@@ -68,7 +70,7 @@ public class PitfallTrap extends Trap {
 		}
 		p.setPositions(positions);
 
-		if (pos == Dungeon.hero.pos){
+		if (Party.heroAt(pos) != null){
 			GLog.n(Messages.get(this, "triggered_hero"));
 		} else if (Dungeon.level.heroFOV[pos]){
 			GLog.n(Messages.get(this, "triggered"));
@@ -92,6 +94,7 @@ public class PitfallTrap extends Trap {
 		public boolean act() {
 
 			boolean herofell = false;
+			ArrayList<Hero> fallen = new ArrayList<>();
 			if (depth == Dungeon.depth && branch == Dungeon.branch && positions != null) {
 				for (int cell : positions) {
 
@@ -107,8 +110,9 @@ public class PitfallTrap extends Trap {
 					if (ch != null && !ch.flying
 							&& !(ch.alignment == Char.Alignment.NEUTRAL && Char.hasProp(ch, Char.Property.IMMOVABLE))
 							&& !(ch.alignment == Char.Alignment.ALLY && ignoreAllies)) {
-						if (ch == Dungeon.hero) {
+						if (ch instanceof Hero) {
 							herofell = true;
+							fallen.add((Hero) ch);
 						} else {
 							Chasm.mobFall((Mob) ch);
 						}
@@ -133,7 +137,10 @@ public class PitfallTrap extends Trap {
 
 			//process hero falling last
 			if (herofell){
-				Chasm.heroFall(Dungeon.hero.pos);
+				for (Hero h : fallen) {
+					if (!Chasm.fallingHeroes.contains(h)) Chasm.fallingHeroes.add(h);
+				}
+				Chasm.heroFall(fallen.get(0), fallen.get(0).pos);
 			}
 
 			detach();

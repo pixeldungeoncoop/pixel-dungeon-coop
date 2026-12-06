@@ -21,6 +21,10 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Amok;
@@ -33,6 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.RevealedArea;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Terror;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.huntress.SpiritHawk;
@@ -43,10 +48,15 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopLevels;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopState;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopBalance;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.VelvetPouch;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
@@ -69,6 +79,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.TideLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.secret.SecretRoom;
@@ -182,10 +193,8 @@ public class Dungeon {
 	public static int challenges;
 	public static float mobsToChampion;
 
-	public static Hero hero;
+	//the heroes of the run are in Party
 	public static Level level;
-
-	public static QuickSlot quickslot = new QuickSlot();
 	
 	public static int depth;
 	//determines path the hero is on. Current uses:
@@ -235,9 +244,12 @@ public class Dungeon {
 		initialVersion = version = Game.versionCode;
 		challenges = SPDSettings.challenges();
 		mobsToChampion = 1;
+		CoopBalance.startGame();
+		BalanceLog.config( "start" );
 
 		Actor.clear();
 		Actor.resetNextID();
+		Item.resetItemIds();
 
 		//offset seed slightly to avoid output patterns
 		Random.pushGenerator( seed+1 );
@@ -256,7 +268,6 @@ public class Dungeon {
 		Statistics.reset();
 		Notes.reset();
 
-		quickslot.reset();
 		QuickSlotButton.reset();
 		Toolbar.swappedQuickslots = false;
 		
@@ -278,12 +289,21 @@ public class Dungeon {
 		Blacksmith.Quest.reset();
 		Imp.Quest.reset();
 
-		hero = new Hero();
+		Party.reset();
+		Hero hero = new Hero();
+		Party.add( hero );
 		hero.live();
 		
 		Badges.reset();
 		
 		GamesInProgress.selectedClass.initHero( hero );
+
+		if (GamesInProgress.coopClass != null){
+			Hero partner = new Hero();
+			Party.add( partner );
+			partner.live();
+			GamesInProgress.coopClass.initHero( partner );
+		}
 	}
 
 	public static boolean isChallenged( int mask ) {
@@ -370,6 +390,8 @@ public class Dungeon {
 				default:
 					level = new DeadEndLevel();
 			}
+		} else if (branch == TideLevel.BRANCH) {
+			level = new TideLevel();
 		} else {
 			level = new DeadEndLevel();
 		}
@@ -445,7 +467,7 @@ public class Dungeon {
 	//value used for scaling of damage values and other effects.
 	//is usually the dungeon depth, but can be set to 26 when ascending
 	public static int scalingDepth(){
-		if (Dungeon.hero != null && Dungeon.hero.buff(AscensionChallenge.class) != null){
+		if (Party.anyHero(h -> h.buff(AscensionChallenge.class) != null)){
 			return 26;
 		} else {
 			return depth;
@@ -455,7 +477,7 @@ public class Dungeon {
 	public static boolean interfloorTeleportAllowed(){
 		if (Dungeon.level.locked
 				|| Dungeon.level instanceof MiningLevel || Dungeon.level instanceof VaultLevel
-				|| (Dungeon.hero != null && Dungeon.hero.belongings.getItem(Amulet.class) != null)){
+				|| Party.anyHero(h -> h.belongings.getItem(Amulet.class) != null)){
 			return false;
 		}
 		return true;
@@ -478,10 +500,29 @@ public class Dungeon {
 		PathFinder.setMapSize(level.width(), level.height());
 		
 		Dungeon.level = level;
-		hero.pos = pos;
 
-		if (hero.buff(AscensionChallenge.class) != null){
-			hero.buff(AscensionChallenge.class).onLevelSwitch();
+		//the hero who triggered the switch goes to pos, partners are placed next to them
+		Hero lead = Party.leader();
+		lead.pos = pos;
+		for (Hero h : Party.heroes){
+			if (h == lead) continue;
+			if (!CoopLevels.keepPartnerPositions || !CoopLevels.validHeroPos(level, h.pos, h)){
+				h.pos = CoopLevels.cellNear(level, pos, h);
+			}
+		}
+		boolean loadingGame = CoopLevels.keepPartnerPositions;
+		CoopLevels.keepPartnerPositions = false;
+		Party.transitionLeader = null;
+
+		//heroes who are carried along while downed get up again
+		if (!loadingGame){
+			CoopRules.onFloorChanged();
+		}
+
+		//the curse of the amulet is shared by the party
+		if (AscensionChallenge.partyCurse() != null){
+			AscensionChallenge.partyCurse().onLevelSwitch();
+			AscensionChallenge.syncParty();
 		}
 
 		Mob.restoreAllies( level, pos );
@@ -489,9 +530,11 @@ public class Dungeon {
 		Actor.init();
 
 		level.addRespawner();
+		BalanceLog.floor();
+		CoopRules.handOutPickaxes();
 		
 		for(Mob m : level.mobs){
-			if (m.pos == hero.pos && !Char.hasProp(m, Char.Property.IMMOVABLE)){
+			if (Party.heroAt(m.pos) != null && !Char.hasProp(m, Char.Property.IMMOVABLE)){
 				//displace mob
 				for(int i : PathFinder.NEIGHBOURS8){
 					if (Actor.findChar(m.pos+i) == null && level.passable[m.pos + i]){
@@ -501,11 +544,13 @@ public class Dungeon {
 				}
 			}
 		}
-		
-		Light light = hero.buff( Light.class );
-		hero.viewDistance = light == null ? level.viewDistance : Math.max( Light.DISTANCE, level.viewDistance );
-		
-		hero.curAction = hero.lastAction = null;
+
+		for (Hero h : Party.heroes) {
+			Light light = h.buff(Light.class);
+			h.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
+
+			h.curAction = h.lastAction = null;
+		}
 
 		observe();
 		try {
@@ -608,6 +653,11 @@ public class Dungeon {
 	private static final String CHALLENGES	= "challenges";
 	private static final String MOBS_TO_CHAMPION	= "mobs_to_champion";
 	private static final String HERO		= "hero";
+	private static final String PARTNERS	= "coop_partners";
+	private static final String ACTING		= "coop_acting";
+	private static final String COOP_CLASS	= "coop_class";
+	private static final String COOP_LVL	= "coop_lvl";
+	private static final String COOP_POUCHES	= "coop_pouches";
 	private static final String DEPTH		= "depth";
 	private static final String BRANCH		= "branch";
 	private static final String GENERATED_LEVELS    = "generated_levels";
@@ -622,7 +672,19 @@ public class Dungeon {
 	private static final String BADGES		= "badges";
 	
 	public static void saveGame( int save ) {
+		//online clients don't save, the game is stored on the host
+		if (Net.isClient()) return;
 		try {
+			FileUtils.bundleToFile( GamesInProgress.gameFile(save), gameBundle());
+		} catch (IOException e) {
+			GamesInProgress.setUnknown( save );
+			ShatteredPixelDungeon.reportException(e);
+		}
+	}
+
+	//the whole run state except the level, as it is saved. Also used for online coop snapshots.
+	public static Bundle gameBundle() {
+		{
 			Bundle bundle = new Bundle();
 
 			bundle.put( INIT_VER, initialVersion );
@@ -634,7 +696,16 @@ public class Dungeon {
 			bundle.put( LAST_PLAYED, lastPlayed = Game.realTime);
 			bundle.put( CHALLENGES, challenges );
 			bundle.put( MOBS_TO_CHAMPION, mobsToChampion );
-			bundle.put( HERO, hero );
+			bundle.put( HERO, Party.first() );
+			if (Party.isCoop()){
+				ArrayList<Hero> partners = new ArrayList<>(Party.heroes.subList(1, Party.size()));
+				bundle.put( PARTNERS, partners );
+				bundle.put( ACTING, Party.indexOf(Party.local()) );
+				bundle.put( COOP_CLASS, partners.get(0).heroClass );
+				bundle.put( COOP_LVL, partners.get(0).lvl );
+				bundle.put( COOP_POUCHES, true );
+				BalanceParam.storeInBundle( bundle );
+			}
 			bundle.put( DEPTH, depth );
 			bundle.put( BRANCH, branch );
 
@@ -644,8 +715,6 @@ public class Dungeon {
 			for (int d : droppedItems.keyArray()) {
 				bundle.put(Messages.format(DROPPED, d), droppedItems.get(d));
 			}
-
-			quickslot.storePlaceholders( bundle );
 
 			Bundle limDrops = new Bundle();
 			LimitedDrops.store( limDrops );
@@ -683,28 +752,52 @@ public class Dungeon {
 			Ring.save( bundle );
 
 			Actor.storeNextID( bundle );
+			Item.storeNextItemId( bundle );
 			
 			Bundle badges = new Bundle();
 			Badges.saveLocal( badges );
 			bundle.put( BADGES, badges );
 			
-			FileUtils.bundleToFile( GamesInProgress.gameFile(save), bundle);
-			
-		} catch (IOException e) {
-			GamesInProgress.setUnknown( save );
-			ShatteredPixelDungeon.reportException(e);
+			return bundle;
 		}
 	}
 	
 	public static void saveLevel( int save ) throws IOException {
+		if (Net.isClient()) return;
+		FileUtils.bundleToFile(GamesInProgress.depthFile( save, depth, branch ), levelBundle());
+	}
+
+	//online coop client: shows a level received from the host, without any of the logic of switchLevel
+	public static void applyClientLevel( Level level ) {
+		PathFinder.setMapSize(level.width(), level.height());
+		Dungeon.level = level;
+		Actor.init();
+		for (Hero h : Party.heroes) {
+			Light light = h.buff(Light.class);
+			h.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
+		}
+		updateHeroFOV();
+	}
+
+	public static Bundle levelBundle() {
 		Bundle bundle = new Bundle();
 		bundle.put( LEVEL, level );
-		
-		FileUtils.bundleToFile(GamesInProgress.depthFile( save, depth, branch ), bundle);
+		return bundle;
+	}
+
+	public static Level levelFromBundle( Bundle bundle ) throws IOException {
+		Dungeon.level = null;
+		Actor.clear();
+		Level level = (Level)bundle.get( LEVEL );
+		if (level == null){
+			throw new IOException();
+		}
+		return level;
 	}
 	
 	public static void saveAll() throws IOException {
-		if (hero != null && (hero.isAlive() || WndResurrect.instance != null)) {
+		if (Net.isClient()) return;
+		if (Party.inRun() && (!Party.allDowned() || WndResurrect.instance != null)) {
 			
 			Actor.fixTime();
 			updateLevelExplored();
@@ -721,8 +814,10 @@ public class Dungeon {
 	}
 	
 	public static void loadGame( int save, boolean fullLoad ) throws IOException {
-		
-		Bundle bundle = FileUtils.bundleFromFile( GamesInProgress.gameFile( save ) );
+		loadGame( FileUtils.bundleFromFile( GamesInProgress.gameFile( save ) ), fullLoad );
+	}
+
+	public static void loadGame( Bundle bundle, boolean fullLoad ) throws IOException {
 
 		initialVersion = bundle.getInt( INIT_VER );
 		version = bundle.getInt( VERSION );
@@ -734,10 +829,13 @@ public class Dungeon {
 
 		Actor.clear();
 		Actor.restoreNextID( bundle );
+		Item.restoreNextItemId( bundle );
 
-		quickslot.reset();
-		QuickSlotButton.reset();
-		Toolbar.swappedQuickslots = false;
+		//an online client loads every state of the host into the running scene, its buttons stay
+		if (!Net.isClient()) {
+			QuickSlotButton.reset();
+			Toolbar.swappedQuickslots = false;
+		}
 
 		Dungeon.challenges = bundle.getInt( CHALLENGES );
 		Dungeon.mobsToChampion = bundle.getFloat( MOBS_TO_CHAMPION );
@@ -749,8 +847,6 @@ public class Dungeon {
 		Potion.restore( bundle );
 		Ring.restore( bundle );
 
-		quickslot.restorePlaceholders( bundle );
-		
 		if (fullLoad) {
 			
 			LimitedDrops.restore( bundle.getBundle(LIMDROPS) );
@@ -809,8 +905,31 @@ public class Dungeon {
 		
 		Notes.restoreFromBundle( bundle );
 		
-		hero = null;
-		hero = (Hero)bundle.get( HERO );
+		Party.reset();
+		Hero hero = (Hero)bundle.get( HERO );
+		Party.add( hero );
+		if (bundle.contains( PARTNERS )){
+			for (Bundlable b : bundle.getCollection( PARTNERS )){
+				Party.add( (Hero)b );
+			}
+			Party.setActing( Party.get( bundle.getInt( ACTING ) ) );
+			Party.setInputHero( Party.get( bundle.getInt( ACTING ) ) );
+			CoopBalance.restoreFromBundle( bundle );
+			//saves from before 30.10.2026: only the first hero started with a velvet pouch
+			if (!bundle.getBoolean( COOP_POUCHES )){
+				for (Hero partner : Party.heroes.subList( 1, Party.size() )){
+					if (partner.belongings.getItem( VelvetPouch.class ) == null){
+						new VelvetPouch().collect( partner.belongings.backpack );
+					}
+				}
+			}
+		}
+		if (!bundle.contains( PARTNERS )) BalanceParam.useMedium();
+		BalanceLog.config( "load" );
+		//quickslot placeholders used to be stored globally
+		if (bundle.contains( "placements" )){
+			hero.quickslot.restorePlaceholders( bundle );
+		}
 		
 		depth = bundle.getInt( DEPTH );
 		branch = bundle.getInt( BRANCH );
@@ -866,10 +985,24 @@ public class Dungeon {
 		info.lastPlayed = bundle.getLong( LAST_PLAYED );
 
 		Hero.preview( info, bundle.getBundle( HERO ) );
+		if (bundle.contains( COOP_CLASS )){
+			info.coopClass = bundle.getEnum( COOP_CLASS, HeroClass.class );
+			info.coopLevel = bundle.getInt( COOP_LVL );
+		}
 		Statistics.preview( info, bundle );
 	}
 	
 	public static void fail( Object cause ) {
+		//in coop the run only ends once every hero is down
+		if (Party.isCoop()){
+			if (!Party.allDowned()){
+				CoopState.lastDownedCause = cause;
+				return;
+			} else if (CoopState.gameOverSubmitted){
+				return;
+			}
+			CoopState.gameOverSubmitted = true;
+		}
 		if (WndResurrect.instance == null) {
 			updateLevelExplored();
 			Statistics.gameWon = false;
@@ -882,7 +1015,9 @@ public class Dungeon {
 		updateLevelExplored();
 		Statistics.gameWon = true;
 
-		hero.belongings.identify();
+		for (Hero h : Party.heroes) {
+			h.belongings.identify();
+		}
 
 		Rankings.INSTANCE.submit( true, cause );
 	}
@@ -895,14 +1030,39 @@ public class Dungeon {
 
 	//default to recomputing based on max hero vision, in case vision just shrank/grew
 	public static void observe(){
-		int dist = Math.max(Dungeon.hero.viewDistance, 8);
-		dist *= 1f + 0.25f*Dungeon.hero.pointsInTalent(Talent.FARSIGHT);
+		int maxDist = 8;
+		for (Hero h : Party.heroes) {
+			int dist = Math.max(h.viewDistance, 8);
+			dist *= 1f + 0.25f * h.pointsInTalent(Talent.FARSIGHT);
 
-		if (Dungeon.hero.buff(MagicalSight.class) != null){
-			dist = Math.max( dist, MagicalSight.DISTANCE );
+			if (h.buff(MagicalSight.class) != null) {
+				dist = Math.max(dist, MagicalSight.DISTANCE);
+			}
+			maxDist = Math.max(maxDist, dist);
 		}
 
-		observe( dist+1 );
+		observe( maxDist+1 );
+	}
+
+	//recalculates every hero's field of view, level.heroFOV is the union of all of them
+	public static void updateHeroFOV(){
+		for (Hero h : Party.heroes){
+			if (h.fieldOfView == null || h.fieldOfView.length != level.length()){
+				h.fieldOfView = new boolean[level.length()];
+			}
+			level.updateFieldOfView(h, h.fieldOfView);
+		}
+		combineHeroFOV();
+	}
+
+	//rebuilds level.heroFOV from the heroes' current fields of view, without recalculating them
+	public static void combineHeroFOV(){
+		BArray.setFalse(level.heroFOV);
+		for (Hero h : Party.heroes){
+			if (h.fieldOfView != null && h.fieldOfView.length == level.length()) {
+				BArray.or(level.heroFOV, h.fieldOfView, level.heroFOV);
+			}
+		}
 	}
 	
 	public static void observe( int dist ) {
@@ -911,35 +1071,47 @@ public class Dungeon {
 			return;
 		}
 		
-		level.updateFieldOfView(hero, level.heroFOV);
+		updateHeroFOV();
 
-		int x = hero.pos % level.width();
-		int y = hero.pos / level.width();
-	
-		//left, right, top, bottom
-		int l = Math.max( 0, x - dist );
-		int r = Math.min( x + dist, level.width() - 1 );
-		int t = Math.max( 0, y - dist );
-		int b = Math.min( y + dist, level.height() - 1 );
-	
-		int width = r - l + 1;
-		int height = b - t + 1;
-		
-		int pos = l + t * level.width();
-	
-		for (int i = t; i <= b; i++) {
-			BArray.or( level.visited, level.heroFOV, pos, width, level.visited );
-			pos+=level.width();
+		for (Hero hero : Party.heroes) {
+			int x = hero.pos % level.width();
+			int y = hero.pos / level.width();
+
+			//left, right, top, bottom
+			int l = Math.max(0, x - dist);
+			int r = Math.min(x + dist, level.width() - 1);
+			int t = Math.max(0, y - dist);
+			int b = Math.min(y + dist, level.height() - 1);
+
+			int width = r - l + 1;
+			int height = b - t + 1;
+
+			int pos = l + t * level.width();
+
+			for (int i = t; i <= b; i++) {
+				BArray.or(level.visited, level.heroFOV, pos, width, level.visited);
+				pos += level.width();
+			}
+
+			//always visit adjacent tiles, even if they aren't seen
+			for (int i : PathFinder.NEIGHBOURS9) {
+				level.visited[hero.pos + i] = true;
+			}
+
+			GameScene.updateFog(l, t, width, height);
 		}
 
-		//always visit adjacent tiles, even if they aren't seen
-		for (int i : PathFinder.NEIGHBOURS9){
-			level.visited[hero.pos+i] = true;
+		boolean mindVision = false, awareness = false;
+		for (Hero hero : Party.heroes){
+			if (hero.buff(MindVision.class) != null || hero.buff(DivineSense.DivineSenseTracker.class) != null){
+				mindVision = true;
+			}
+			if (hero.buff(Awareness.class) != null){
+				awareness = true;
+			}
 		}
-	
-		GameScene.updateFog(l, t, width, height);
 
-		if (hero.buff(MindVision.class) != null || hero.buff(DivineSense.DivineSenseTracker.class) != null){
+		if (mindVision){
 			for (Mob m : level.mobs.toArray(new Mob[0])){
 				if (m instanceof Mimic && m.alignment == Char.Alignment.NEUTRAL && ((Mimic) m).stealthy()){
 					continue;
@@ -956,7 +1128,7 @@ public class Dungeon {
 			}
 		}
 
-		if (hero.buff(Awareness.class) != null){
+		if (awareness){
 			for (Heap h : level.heaps.valueList()){
 				BArray.or( level.visited, level.heroFOV, h.pos - 1 - level.width(), 3, level.visited );
 				BArray.or( level.visited, level.heroFOV, h.pos - 1, 3, level.visited );
@@ -965,29 +1137,31 @@ public class Dungeon {
 			}
 		}
 
-		for (TalismanOfForesight.CharAwareness c : hero.buffs(TalismanOfForesight.CharAwareness.class)){
-			Char ch = (Char) Actor.findById(c.charID);
-			if (ch == null || !ch.isAlive() || Char.hasProp(ch, Char.Property.OBJECT)) continue;
-			BArray.or( level.visited, level.heroFOV, ch.pos - 1 - level.width(), 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, ch.pos - 1, 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, ch.pos - 1 + level.width(), 3, level.visited );
-			GameScene.updateFog(ch.pos, 2);
-		}
+		for (Hero hero : Party.heroes) {
+			for (TalismanOfForesight.CharAwareness c : hero.buffs(TalismanOfForesight.CharAwareness.class)) {
+				Char ch = (Char) Actor.findById(c.charID);
+				if (ch == null || !ch.isAlive() || Char.hasProp(ch, Char.Property.OBJECT)) continue;
+				BArray.or(level.visited, level.heroFOV, ch.pos - 1 - level.width(), 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, ch.pos - 1, 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, ch.pos - 1 + level.width(), 3, level.visited);
+				GameScene.updateFog(ch.pos, 2);
+			}
 
-		for (TalismanOfForesight.HeapAwareness h : hero.buffs(TalismanOfForesight.HeapAwareness.class)){
-			if (Dungeon.depth != h.depth || Dungeon.branch != h.branch) continue;
-			BArray.or( level.visited, level.heroFOV, h.pos - 1 - level.width(), 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, h.pos - 1, 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, h.pos - 1 + level.width(), 3, level.visited );
-			GameScene.updateFog(h.pos, 2);
-		}
+			for (TalismanOfForesight.HeapAwareness h : hero.buffs(TalismanOfForesight.HeapAwareness.class)) {
+				if (Dungeon.depth != h.depth || Dungeon.branch != h.branch) continue;
+				BArray.or(level.visited, level.heroFOV, h.pos - 1 - level.width(), 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, h.pos - 1, 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, h.pos - 1 + level.width(), 3, level.visited);
+				GameScene.updateFog(h.pos, 2);
+			}
 
-		for (RevealedArea a : hero.buffs(RevealedArea.class)){
-			if (Dungeon.depth != a.depth || Dungeon.branch != a.branch) continue;
-			BArray.or( level.visited, level.heroFOV, a.pos - 1 - level.width(), 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, a.pos - 1, 3, level.visited );
-			BArray.or( level.visited, level.heroFOV, a.pos - 1 + level.width(), 3, level.visited );
-			GameScene.updateFog(a.pos, 2);
+			for (RevealedArea a : hero.buffs(RevealedArea.class)) {
+				if (Dungeon.depth != a.depth || Dungeon.branch != a.branch) continue;
+				BArray.or(level.visited, level.heroFOV, a.pos - 1 - level.width(), 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, a.pos - 1, 3, level.visited);
+				BArray.or(level.visited, level.heroFOV, a.pos - 1 + level.width(), 3, level.visited);
+				GameScene.updateFog(a.pos, 2);
+			}
 		}
 
 		for (Char ch : Actor.chars()){
@@ -995,20 +1169,20 @@ public class Dungeon {
 					|| ch instanceof WandOfRegrowth.Lotus
 					|| ch instanceof SpiritHawk.HawkAlly
 					|| ch.buff(PowerOfMany.PowerBuff.class) != null){
-				x = ch.pos % level.width();
-				y = ch.pos / level.width();
+				int x = ch.pos % level.width();
+				int y = ch.pos / level.width();
 
 				//left, right, top, bottom
 				dist = ch.viewDistance+1;
-				l = Math.max( 0, x - dist );
-				r = Math.min( x + dist, level.width() - 1 );
-				t = Math.max( 0, y - dist );
-				b = Math.min( y + dist, level.height() - 1 );
+				int l = Math.max( 0, x - dist );
+				int r = Math.min( x + dist, level.width() - 1 );
+				int t = Math.max( 0, y - dist );
+				int b = Math.min( y + dist, level.height() - 1 );
 
-				width = r - l + 1;
-				height = b - t + 1;
+				int width = r - l + 1;
+				int height = b - t + 1;
 
-				pos = l + t * level.width();
+				int pos = l + t * level.width();
 
 				for (int i = t; i <= b; i++) {
 					BArray.or( level.visited, level.heroFOV, pos, width, level.visited );
@@ -1051,7 +1225,8 @@ public class Dungeon {
 
 		if (chars) {
 			for (Char c : Actor.chars()) {
-				if (vis[c.pos]) {
+				//coop: downed heroes can be swapped with, they do not block paths
+				if (vis[c.pos] && !CoopLevels.isDownedHero(c)) {
 					passable[c.pos] = false;
 				}
 			}

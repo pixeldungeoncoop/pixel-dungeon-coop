@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
@@ -76,6 +79,7 @@ public class Wound extends Image {
 	}
 	
 	public static void hit( Char ch, float angle ) {
+		if (Net.isHost()) NetEvents.mark( "wound", ch, angle );
 		if (ch.sprite.parent != null) {
 			Wound w = (Wound) ch.sprite.parent.recycle(Wound.class);
 			ch.sprite.parent.bringToFront(w);
@@ -89,7 +93,7 @@ public class Wound extends Image {
 	}
 	
 	public static void hit( int pos, float angle ) {
-		Group parent = Dungeon.hero.sprite.parent;
+		Group parent = Party.local().sprite.parent;
 		Wound w = (Wound)parent.recycle( Wound.class );
 		parent.bringToFront( w );
 		w.reset( pos );

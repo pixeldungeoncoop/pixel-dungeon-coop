@@ -75,6 +75,8 @@ public abstract class SentrySprite extends MobSprite {
 	public void link(Char ch) {
 		super.link(ch);
 
+		//coop: an online client links its sprites again with every state of the host, the old one has to go
+		if (chargeParticles != null) chargeParticles.killAndErase();
 		chargeParticles = centerEmitter();
 		chargeParticles.autoKill = false;
 		chargeParticles.pour(MagicMissile.MagicParticle.ATTRACTING, 0.05f);

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -159,22 +160,33 @@ public class CityLevel extends RegularLevel {
 						protected void onSelect(int index) {
 							if (index == 0){
 
-								Dungeon.hero.live(); //clears all non-persist buffs, resets hunger/regen
-								hero.HP = hero.HT; //full heal
+								//coop: every hero enters the vault without their belongings (E47)
+								for (Hero h : Party.heroes) {
+									h.live(); //clears all non-persist buffs, resets hunger/regen
+									h.HP = h.HT; //full heal
+								}
 
-								EscapeCrystal crystal = hero.belongings.getItem(EscapeCrystal.class);
+								//there is one crystal for the whole party (E46)
+								EscapeCrystal crystal = null;
+								for (Hero h : Party.heroes) {
+									EscapeCrystal c = h.belongings.getItem(EscapeCrystal.class);
+									if (c != null && crystal == null) {
+										crystal = c;
+										crystal.detachAll(h.belongings.backpack);
+									}
+								}
 								if (crystal == null) {
 									crystal = new EscapeCrystal();
-								} else {
-									crystal.detachAll(Dungeon.hero.belongings.backpack);
 								}
 								if (crystal.storedItems == null){
-									crystal.storeHeroBelongings(Dungeon.hero);
+									crystal.storePartyBelongings();
 								}
-								crystal.collect();
-								hero.belongings.armor = new ClothArmor();
-								hero.belongings.armor.identify();
-								hero.updateHT( false );
+								crystal.collect(hero.belongings.backpack);
+								for (Hero h : Party.heroes) {
+									h.belongings.armor = new ClothArmor();
+									h.belongings.armor.identify();
+									h.updateHT( false );
+								}
 								CityLevel.super.activateTransition(hero, transition);
 							}
 						}

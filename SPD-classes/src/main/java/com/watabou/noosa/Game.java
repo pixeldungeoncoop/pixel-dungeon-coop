@@ -68,6 +68,8 @@ public class Game implements ApplicationListener {
 	protected static Class<? extends Scene> sceneClass;
 	
 	public static float timeScale = 1f;
+	//testing only (desktop, -Dspd.coop.speed=3): all animations and effects run faster, the game logic waits less
+	private static final float TEST_SPEED = Float.parseFloat( System.getProperty( "spd.coop.speed", "1" ) );
 	public static float elapsed = 0f;
 	public static float timeTotal = 0f;
 	public static long realTime = 0;
@@ -268,7 +270,7 @@ public class Game implements ApplicationListener {
 	protected void update() {
 		//game will not process more than 200ms of graphics time per frame
 		float frameDelta = Math.min(0.2f, Gdx.graphics.getDeltaTime());
-		Game.elapsed = Game.timeScale * frameDelta;
+		Game.elapsed = Game.timeScale * TEST_SPEED * frameDelta;
 		Game.timeTotal += Game.elapsed;
 		
 		Game.realTime = TimeUtils.millis();
@@ -302,7 +304,14 @@ public class Game implements ApplicationListener {
 		Gdx.app.error("GAME", sw.toString());
 	}
 	
-	public static void runOnRenderThread(Callback c){
+	//allows the game to carry context (e.g. which player triggered something) over to deferred callbacks
+	public interface CallbackWrapper {
+		Callback wrap( Callback c );
+	}
+	public static CallbackWrapper callbackWrapper = null;
+
+	public static void runOnRenderThread(Callback callback){
+		final Callback c = callbackWrapper != null ? callbackWrapper.wrap(callback) : callback;
 		Gdx.app.postRunnable(new Runnable() {
 			@Override
 			public void run() {

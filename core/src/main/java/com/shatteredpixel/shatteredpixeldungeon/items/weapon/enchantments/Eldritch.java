@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -53,7 +54,7 @@ public class Eldritch extends Weapon.Enchantment {
 					continue;
 				}
 				if (ch.fieldOfView != null && (ch.fieldOfView[attacker.pos] || ch.fieldOfView[defender.pos])){
-					if (ch == Dungeon.hero){
+					if (ch instanceof Hero){
 						Buff.affect( defender, Vertigo.class, 5f );
 					} else {
 						Buff.affect(ch, Terror.class, powerMulti * 5f).object = attacker.id();

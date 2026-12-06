@@ -122,7 +122,8 @@ public class Button extends Component {
 		KeyEvent.addKeyListener( keyListener = new Signal.Listener<KeyEvent>() {
 			@Override
 			public boolean onSignal ( KeyEvent event ) {
-				if ( active && KeyBindings.getActionForKey( event ) == keyAction()){
+				//isActive also covers buttons of windows mirrored to another device (coop), which are never shown here
+				if ( active && isActive() && KeyBindings.getActionForKey( event ) == keyAction()){
 					if (event.pressed){
 						pressedButton = Button.this;
 						pressTime = 0;
@@ -174,6 +175,11 @@ public class Button extends Component {
 		}
 	}
 	
+	//used by online coop to replay a click from the other device
+	public void remoteClick() {
+		onClick();
+	}
+
 	protected void onPointerDown() {}
 	protected void onPointerUp() {}
 	protected void onClick() {} //left click, default key type

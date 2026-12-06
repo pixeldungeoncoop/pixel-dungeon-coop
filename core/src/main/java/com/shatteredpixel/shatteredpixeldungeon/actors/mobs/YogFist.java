@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -91,10 +93,11 @@ public abstract class YogFist extends Mob {
 	protected boolean act() {
 		if (paralysed <= 0 && rangedCooldown > 0) rangedCooldown--;
 
-		if (Dungeon.hero.invisible <= 0 && state == WANDERING){
-			beckon(Dungeon.hero.pos);
+		Hero nearest = Party.nearest(pos);
+		if (nearest != null && nearest.invisible <= 0 && state == WANDERING){
+			beckon(nearest.pos);
 			state = HUNTING;
-			enemy = Dungeon.hero;
+			enemy = nearest;
 		}
 
 		return super.act();
@@ -151,10 +154,13 @@ public abstract class YogFist extends Mob {
 		super.damage(dmg, src);
 		int dmgTaken = preHP - HP;
 
-		LockedFloor lock = Dungeon.hero.buff(LockedFloor.class);
-		if (dmgTaken > 0 && lock != null && !isImmune(src.getClass()) && !isInvulnerable(src.getClass())){
-			if (Dungeon.isChallenged(Challenges.STRONGER_BOSSES))   lock.addTime(dmgTaken/4f);
-			else                                                    lock.addTime(dmgTaken/2f);
+		//coop: the lock timer of every hero is affected
+		for (Hero lockHero : Party.heroes) {
+			LockedFloor lock = lockHero.buff(LockedFloor.class);
+			if (dmgTaken > 0 && lock != null && !isImmune(src.getClass()) && !isInvulnerable(src.getClass())){
+				if (Dungeon.isChallenged(Challenges.STRONGER_BOSSES))   lock.addTime(dmgTaken/4f);
+				else                                                    lock.addTime(dmgTaken/2f);
+			}
 		}
 	}
 
@@ -527,7 +533,7 @@ public abstract class YogFist extends Mob {
 				enemy.damage( Random.NormalIntRange(10, 20), new LightBeam() );
 				Buff.prolong( enemy, Blindness.class, Blindness.DURATION/2f );
 
-				if (!enemy.isAlive() && enemy == Dungeon.hero) {
+				if (!enemy.isAlive() && enemy instanceof Hero) {
 					Badges.validateDeathFromEnemyMagic();
 					Dungeon.fail( this );
 					GLog.n( Messages.get(Char.class, "kill", name()) );
@@ -546,7 +552,10 @@ public abstract class YogFist extends Mob {
 			super.damage(dmg, src);
 			if (isAlive() && beforeHP > HT/2 && HP <= HT/2){
 				HP = HT/2;
-				Buff.prolong( Dungeon.hero, Blindness.class, Blindness.DURATION*1.5f );
+				//coop: blinds every hero
+				for (Hero h : Party.heroes) {
+					Buff.prolong( h, Blindness.class, Blindness.DURATION*1.5f );
+				}
 				int i;
 				do {
 					i = Random.Int(Dungeon.level.length());
@@ -559,7 +568,9 @@ public abstract class YogFist extends Mob {
 				GameScene.flash(0x80FFFFFF);
 				GLog.w( Messages.get( this, "teleport" ));
 			} else if (!isAlive()){
-				Buff.prolong( Dungeon.hero, Blindness.class, Blindness.DURATION*3f );
+				for (Hero h : Party.heroes) {
+					Buff.prolong( h, Blindness.class, Blindness.DURATION*3f );
+				}
 				GameScene.flash(0x80FFFFFF);
 			}
 		}
@@ -597,7 +608,7 @@ public abstract class YogFist extends Mob {
 					l.weaken(50);
 				}
 
-				if (!enemy.isAlive() && enemy == Dungeon.hero) {
+				if (!enemy.isAlive() && enemy instanceof Hero) {
 					Badges.validateDeathFromEnemyMagic();
 					Dungeon.fail( this );
 					GLog.n( Messages.get(Char.class, "kill", name()) );
@@ -616,9 +627,12 @@ public abstract class YogFist extends Mob {
 			super.damage(dmg, src);
 			if (isAlive() && beforeHP > HT/2 && HP <= HT/2){
 				HP = HT/2;
-				Light l = Dungeon.hero.buff(Light.class);
-				if (l != null){
-					l.detach();
+				//coop: puts out the light of every hero
+				for (Hero h : Party.heroes) {
+					Light l = h.buff(Light.class);
+					if (l != null) {
+						l.detach();
+					}
 				}
 				int i;
 				do {
@@ -632,9 +646,11 @@ public abstract class YogFist extends Mob {
 				GameScene.flash(0, false);
 				GLog.w( Messages.get( this, "teleport" ));
 			} else if (!isAlive()){
-				Light l = Dungeon.hero.buff(Light.class);
-				if (l != null){
-					l.detach();
+				for (Hero h : Party.heroes) {
+					Light l = h.buff(Light.class);
+					if (l != null) {
+						l.detach();
+					}
 				}
 				GameScene.flash(0, false);
 			}

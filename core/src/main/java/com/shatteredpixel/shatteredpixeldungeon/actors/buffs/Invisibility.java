@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -82,9 +83,9 @@ public class Invisibility extends FlavourBuff {
 	}
 
 	public static void dispel() {
-		if (Dungeon.hero == null) return;
+		if (Party.acting() == null) return;
 
-		dispel(Dungeon.hero);
+		dispel(Party.acting());
 	}
 
 	public static void dispel(Char ch){
@@ -101,6 +102,16 @@ public class Invisibility extends FlavourBuff {
 		TimekeepersHourglass.timeFreeze timeFreeze = ch.buff( TimekeepersHourglass.timeFreeze.class );
 		if (timeFreeze != null) {
 			timeFreeze.detach();
+		}
+		//coop: a hero's attack also ends a time stop of their partner (E37)
+		if (ch instanceof Hero) {
+			for (Hero h : Party.heroes) {
+				if (h == ch) continue;
+				TimekeepersHourglass.timeFreeze partnerFreeze = h.buff(TimekeepersHourglass.timeFreeze.class);
+				if (partnerFreeze != null) partnerFreeze.detach();
+				Swiftthistle.TimeBubble partnerBubble = h.buff(Swiftthistle.TimeBubble.class);
+				if (partnerBubble != null) partnerBubble.detach();
+			}
 		}
 
 		Preparation prep = ch.buff( Preparation.class );

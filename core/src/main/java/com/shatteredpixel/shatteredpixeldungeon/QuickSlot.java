@@ -22,6 +22,8 @@
 package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
@@ -38,6 +40,34 @@ public class QuickSlot {
 
 	//note that the current max size is coded at 6, due to UI constraints, but it could be much much bigger with no issue.
 	public static int SIZE = 6;
+
+	//quickslot of the hero whose belongings are currently being stored or restored
+	public static QuickSlot bundling = null;
+
+	//quickslot of the hero who owns an item. Falls back to the acting hero for items without an owner.
+	public static QuickSlot of( Item item ){
+		Hero owner = Party.ownerOf(item);
+		if (owner == null) owner = Party.acting();
+		return owner != null ? owner.quickslot : NONE;
+	}
+
+	//returns the quickslot containing an item, if any
+	public static QuickSlot containing( Item item ){
+		for (Hero h : Party.heroes){
+			if (h.quickslot.contains(item)) return h.quickslot;
+		}
+		return null;
+	}
+
+	//removes an item from all quickslots
+	public static void clearEverywhere( Item item ){
+		for (Hero h : Party.heroes){
+			h.quickslot.clearItem(item);
+		}
+	}
+
+	//dummy used when no hero exists, e.g. while previewing
+	private static final QuickSlot NONE = new QuickSlot();
 	private Item[] slots = new Item[SIZE];
 
 

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -63,7 +64,7 @@ public class WndMonkAbilities extends Window {
 						abilityBeingUsed = abil;
 						GameScene.selectCell(listener);
 					} else {
-						abil.doAbility(Dungeon.hero, null);
+						abil.doAbility(Party.local(), null);
 					}
 				}
 			};
@@ -86,7 +87,7 @@ public class WndMonkAbilities extends Window {
 
 		@Override
 		public void onSelect(Integer cell) {
-			abilityBeingUsed.doAbility(Dungeon.hero, cell);
+			abilityBeingUsed.doAbility(Party.local(), cell);
 		}
 
 		@Override

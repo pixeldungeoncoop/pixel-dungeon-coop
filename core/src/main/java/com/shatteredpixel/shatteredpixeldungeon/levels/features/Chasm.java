@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.features;
 
+import java.util.ArrayList;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -55,6 +58,10 @@ public class Chasm implements Hero.Doom {
 	private static int heroPos;
 	
 	public static void heroJump( final Hero hero ) {
+		//coop: no jumping down while a hero is downed
+		if (!CoopRules.canChangeFloorVoluntarily(hero)) {
+			return;
+		}
 		heroPos = hero.pos;
 		Game.runOnRenderThread(new Callback() {
 			@Override
@@ -74,17 +81,23 @@ public class Chasm implements Hero.Doom {
 								elapsed += Game.elapsed;
 							}
 
+							//coop: a window shown on the partner's device (inactive here) is never updated on the host,
+							//there the guard against an accidental double tap applies on the device which shows it
+							private boolean guardPassed(){
+								return elapsed > 0.2f || !active;
+							}
+
 							@Override
 							public void hide() {
-								if (elapsed > 0.2f){
+								if (guardPassed()){
 									super.hide();
 								}
 							}
 
 							@Override
 							protected void onSelect( int index ) {
-								if (index == 0 && elapsed > 0.2f) {
-									if (Dungeon.hero.pos == heroPos) {
+								if (index == 0 && guardPassed()) {
+									if (hero.pos == heroPos) {
 										jumpConfirmed = true;
 										hero.resume();
 									}
@@ -96,16 +109,27 @@ public class Chasm implements Hero.Doom {
 		});
 	}
 	
+	//coop: heroes who fall down the chasm right now and take fall damage
+	public static final ArrayList<Hero> fallingHeroes = new ArrayList<>();
+
 	public static void heroFall( int pos ) {
+		heroFall( Party.acting(), pos );
+	}
+
+	public static void heroFall( Hero hero, int pos ) {
 		
 		jumpConfirmed = false;
+
+		if (!fallingHeroes.contains(hero)) fallingHeroes.add(hero);
+		//the other heroes are carried along to the next floor (E4)
+		Party.transitionLeader = hero;
 				
 		Sample.INSTANCE.play( Assets.Sounds.FALLING );
 
 		Level.beforeTransition();
 
-		if (Dungeon.hero.isAlive()) {
-			Dungeon.hero.interrupt();
+		if (!Party.allDowned()) {
+			hero.interrupt();
 			InterlevelScene.mode = InterlevelScene.Mode.FALL;
 			if (Dungeon.level instanceof RegularLevel &&
 						((RegularLevel)Dungeon.level).room( pos ) instanceof WeakFloorRoom){
@@ -116,7 +140,7 @@ public class Chasm implements Hero.Doom {
 			}
 			Game.switchScene( InterlevelScene.class );
 		} else {
-			Dungeon.hero.sprite.visible = false;
+			hero.sprite.visible = false;
 		}
 	}
 
@@ -128,9 +152,7 @@ public class Chasm implements Hero.Doom {
 		GLog.n( Messages.get(Chasm.class, "ondeath") );
 	}
 
-	public static void heroLand() {
-		
-		Hero hero = Dungeon.hero;
+	public static void heroLand( Hero hero ) {
 		
 		ElixirOfFeatherFall.FeatherBuff b = hero.buff(ElixirOfFeatherFall.FeatherBuff.class);
 		
@@ -168,7 +190,7 @@ public class Chasm implements Hero.Doom {
 		
 		@Override
 		public boolean act() {
-			heroLand();
+			heroLand( (Hero) target );
 			detach();
 			return true;
 		}
