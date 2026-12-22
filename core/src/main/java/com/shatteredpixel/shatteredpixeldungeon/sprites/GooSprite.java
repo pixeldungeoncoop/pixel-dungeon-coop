@@ -114,26 +114,37 @@ public class GooSprite extends MobSprite {
 						&& new Ballistica(i, ch.pos, Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID).collisionPos == ch.pos) {
 					Emitter e = CellEmitter.get(i);
 					e.pour(GooParticle.FACTORY, 0.04f);
-					pumpUpEmitters.add(e);
+					synchronized (pumpUpEmitters) {
+						pumpUpEmitters.add(e);
+					}
 				}
 			}
+			//the attack ended in the meantime
+			if (pumpUpEmitterDist <= 0) clearEmitters();
+		}
+	}
+
+	//the actor thread and the render thread both change the emitters: each works on a list of its own
+	private ArrayList<Emitter> takeEmitters(){
+		synchronized (pumpUpEmitters) {
+			ArrayList<Emitter> taken = new ArrayList<>(pumpUpEmitters);
+			pumpUpEmitters.clear();
+			return taken;
 		}
 	}
 
 	public void clearEmitters(){
-		for (Emitter e : pumpUpEmitters){
+		for (Emitter e : takeEmitters()){
 			e.on = false;
 		}
-		pumpUpEmitters.clear();
 	}
 
 	public void triggerEmitters(){
-		for (Emitter e : pumpUpEmitters){
+		for (Emitter e : takeEmitters()){
 			e.burst(ElmoParticle.FACTORY, 10);
 		}
 		Sample.INSTANCE.play( Assets.Sounds.BURNING );
 		pumpUpEmitterDist = 0;
-		pumpUpEmitters.clear();
 	}
 
 	public void pumpAttack() { play(pumpAttack); }
