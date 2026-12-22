@@ -21,7 +21,11 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
@@ -290,11 +294,7 @@ public class AlchemyScene extends PixelScene {
 												if (item != null && inputs[0] != null) {
 													for (int i = 0; i < inputs.length; i++) {
 														if (inputs[i].item() == null) {
-															if (item instanceof LiquidMetal || item instanceof MissileWeapon){
-																inputs[i].item(item.detachAll(Party.local().belongings.backpack));
-															} else {
-																inputs[i].item(item.detach(Party.local().belongings.backpack));
-															}
+															take(inputs[i], item, Party.local().belongings);
 															break;
 														}
 													}
@@ -516,7 +516,7 @@ public class AlchemyScene extends PixelScene {
 		add(btnGuide);
 
 		TrinketCatalyst cata = Party.local().belongings.getItem(TrinketCatalyst.class);
-		if (cata != null && cata.hasRolledTrinkets()){
+		if (cata != null && cata.hasRolledTrinkets() && !Net.isClient()){
 			addToFront(new TrinketCatalyst.WndTrinket(cata));
 		}
 
@@ -543,6 +543,56 @@ public class AlchemyScene extends PixelScene {
 		Game.switchScene(GameScene.class);
 	}
 	
+	private void take( InputButton input, Item from, Belongings inventory ){
+		input.source = from.itemId();
+		input.item( from instanceof LiquidMetal || from instanceof MissileWeapon
+				? from.detachAll(inventory.backpack) : from.detach(inventory.backpack) );
+	}
+
+	//online client: a new state replaced all objects, the items in the slots are taken from the new ones
+	public void stateApplied(){
+		if (toolkit != null){
+			toolkit = CoopAlchemy.findToolkit(Party.local(), NetClient.alchemyToolkit);
+		}
+		boolean filled = false;
+		synchronized (inputs) {
+			for (InputButton input : inputs) {
+				if (input == null || input.item() == null) continue;
+				Item from = CoopInput.findItem(Party.local(), input.source);
+				input.item(null);
+				if (from != null) take(input, from, Party.local().belongings);
+				filled = true;
+			}
+		}
+		createEnergyText();
+		//with empty slots the last result stays visible
+		if (filled) updateState();
+	}
+
+	//online client: the host has brewed (result can be null) or energized something
+	public void hostResult( Item result, boolean energized ){
+		if (energized){
+			bubbleEmitter.start(Speck.factory( Speck.BUBBLE ), 0.01f, 100 );
+			sparkEmitter.burst(SparkParticle.FACTORY, 20);
+			Sample.INSTANCE.play( Assets.Sounds.LIGHTNING );
+			return;
+		}
+		//the used up items are gone, the rest is back in the backpack with the next state
+		synchronized (inputs) {
+			for (InputButton input : inputs) {
+				if (input != null) input.item(null);
+			}
+		}
+		updateState();
+		repeat.enable(lastRecipe != null);
+		if (result != null){
+			bubbleEmitter.start(Speck.factory( Speck.BUBBLE ), 0.01f, 100 );
+			smokeEmitter.burst(Speck.factory( Speck.WOOL ), 10 );
+			Sample.INSTANCE.play( Assets.Sounds.PUFF );
+			outputs[0].item(result);
+		}
+	}
+
 	protected WndBag.ItemSelector itemSelector = new WndBag.ItemSelector() {
 
 		@Override
@@ -561,11 +611,7 @@ public class AlchemyScene extends PixelScene {
 				if (item != null && inputs[0] != null) {
 					for (int i = 0; i < inputs.length; i++) {
 						if (inputs[i].item() == null) {
-							if (item instanceof LiquidMetal || item instanceof MissileWeapon){
-								inputs[i].item(item.detachAll(Party.local().belongings.backpack));
-							} else {
-								inputs[i].item(item.detach(Party.local().belongings.backpack));
-							}
+							take(inputs[i], item, Party.local().belongings);
 							break;
 						}
 					}
@@ -660,6 +706,26 @@ public class AlchemyScene extends PixelScene {
 		
 		ArrayList<Item> ingredients = filterInput(Item.class);
 		if (ingredients.isEmpty()) return;
+
+		if (Net.isClient()){
+			ArrayList<Recipe> found = Recipe.findRecipes(ingredients);
+			if (found.size() <= slot) return;
+			lastIngredients.clear();
+			int[] ids = new int[ingredients.size()];
+			int n = 0;
+			synchronized (inputs) {
+				for (InputButton input : inputs) {
+					if (input.item() == null) continue;
+					ids[n++] = input.source;
+					lastIngredients.add(input.item().duplicate());
+				}
+			}
+			lastRecipe = found.get(slot);
+			CoopInput.brew(ids, slot, toolkit != null ? NetClient.alchemyToolkit : CoopAlchemy.NO_TOOLKIT);
+			//the trinkets are chosen in a window of the host, which is shown in the game
+			if (lastRecipe instanceof TrinketCatalyst.Recipe) Game.switchScene(GameScene.class);
+			return;
+		}
 
 		lastIngredients.clear();
 		for (Item i : ingredients){
@@ -782,12 +848,14 @@ public class AlchemyScene extends PixelScene {
 			int needed = finding.quantity();
 			ArrayList<Item> found = inventory.getAllSimilar(finding);
 			while (!found.isEmpty() && needed > 0){
+				int sourceId = found.get(0).itemId();
 				Item detached;
 				if (finding instanceof LiquidMetal || finding instanceof MissileWeapon) {
 					detached = found.get(0).detachAll(inventory.backpack);
 				} else {
 					detached = found.get(0).detach(inventory.backpack);
 				}
+				inputs[curslot].source = sourceId;
 				inputs[curslot].item(detached);
 				curslot++;
 				needed -= detached.quantity();
@@ -856,7 +924,7 @@ public class AlchemyScene extends PixelScene {
 		}
 	}
 
-	public void createEnergy(){
+	private void createEnergyText(){
 		String energyText = Messages.get(AlchemyScene.class, "energy") + " " + Dungeon.energy;
 		if (toolkit != null){
 			energyText += "+" + toolkit.availableEnergy();
@@ -872,7 +940,10 @@ public class AlchemyScene extends PixelScene {
 
 		energyAdd.setPos(energyLeft.right(), energyAdd.top());
 		align(energyAdd);
+	}
 
+	public void createEnergy(){
+		createEnergyText();
 		bubbleEmitter.start(Speck.factory( Speck.BUBBLE ), 0.01f, 100 );
 		sparkEmitter.burst(SparkParticle.FACTORY, 20);
 		Sample.INSTANCE.play( Assets.Sounds.LIGHTNING );
@@ -958,6 +1029,8 @@ public class AlchemyScene extends PixelScene {
 		protected ItemSlot slot;
 		
 		private Item item = null;
+		//id of the backpack stack the item was taken from
+		private int source = -1;
 		
 		@Override
 		protected void createChildren() {

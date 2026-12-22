@@ -23,6 +23,9 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop;
 
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Document;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.watabou.utils.PointF;
@@ -238,7 +241,7 @@ public class DebugApi {
 				if (it == null) return "no item " + ia[0];
 				CoopInput.item( it, ia.length > 1 ? ia[1] : null );
 				return "ok " + it.getClass().getSimpleName();
-			case "sethp": case "place": case "down": case "give": case "spawn": case "mobhp": case "damage": case "clearmobs": case "timebubble": case "gold": case "energy": case "descend": case "testlevel":
+			case "sethp": case "place": case "down": case "give": case "spawn": case "mobhp": case "damage": case "clearmobs": case "pot": case "timebubble": case "gold": case "energy": case "descend": case "testlevel":
 				if (!Net.isHost() && Net.isOnline()) return "host only";
 				if (!Actor.threadWaiting()) return "busy";
 				String r = setup( cmd, arg.trim().split( "\\s+" ) );
@@ -287,6 +290,25 @@ public class DebugApi {
 					try { Thread.sleep( seconds * 1000L ); } catch (InterruptedException e) { }
 				} );
 				return "ok";
+			case "dew": {
+				//dew N [DROPS]: the dew in hero N's waterskin, filled with DROPS first
+				String[] da = arg.trim().split( "\\s+" );
+				Waterskin skin = Party.get( Integer.parseInt( da[0] ) ).belongings.getItem( Waterskin.class );
+				if (skin == null) return "no waterskin";
+				if (da.length > 1){
+					skin.addDew( Integer.parseInt( da[1] ) );
+					if (Net.isHost()) NetHost.markDirty();
+				}
+				return "dew=" + skin.volume();
+			}
+			case "recipes": {
+				//how many pages of the alchemy guide this device knows
+				int read = 0;
+				for (String page : Document.ALCHEMY_GUIDE.pageNames()){
+					if (Document.ALCHEMY_GUIDE.isPageRead( page )) read++;
+				}
+				return read + "/" + Document.ALCHEMY_GUIDE.pageNames().size();
+			}
 			case "ballog":
 				//the last lines of the balance log, or those of one kind
 				return BalanceLog.lastLines( arg.trim() );
@@ -432,6 +454,12 @@ public class DebugApi {
 			case "energy":
 				Dungeon.energy = Integer.parseInt( a[0] );
 				return "ok";
+			case "pot": {
+				int potCell = Integer.parseInt( a[0] );
+				Level.set( potCell, Terrain.ALCHEMY );
+				GameScene.updateMap( potCell );
+				return "ok";
+			}
 			case "testlevel":
 				TideLevel.enter();
 				return "ok";

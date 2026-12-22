@@ -23,6 +23,8 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.net;
 
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -34,6 +36,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.CoopOverlay;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopAlchemy;
 import java.util.LinkedHashMap;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
@@ -300,9 +303,9 @@ public class NetClient {
 
 	private static void setLocalReady(){
 		Hero local = Party.local();
-		if (local == null || !inGame()) return;
+		if (local == null || !(inGame() || inAlchemy())) return;
 		local.ready = true;
-		GameScene.clientReady();
+		if (inGame()) GameScene.clientReady();
 	}
 
 	//called every frame on the render thread
@@ -335,6 +338,22 @@ public class NetClient {
 			case "paused":
 				//the host's turn cut off this player's walk or action
 				if (inGame()) GameScene.flashPause();
+				break;
+			case "alchemy": {
+				if (!inGame()) break;
+				alchemyDepth = Dungeon.depth;
+				alchemyToolkit = m.getInt("toolkit");
+				AlchemistsToolkit toolkit = CoopAlchemy.findToolkit(Party.local(), alchemyToolkit);
+				if (toolkit != null) AlchemyScene.assignToolkit(toolkit);
+				else AlchemyScene.clearToolkit();
+				ShatteredPixelDungeon.switchScene(AlchemyScene.class);
+				break;
+			}
+			case "alchres":
+				if (inAlchemy()){
+					((AlchemyScene) ShatteredPixelDungeon.scene()).hostResult(
+							m.contains("item") ? (Item) m.get("item") : null, m.getBoolean("energy"));
+				}
 				break;
 			case "diff":
 				hostDifficulty = m.getInt("d");
@@ -505,6 +524,10 @@ public class NetClient {
 		return state == State.IN_GAME && ShatteredPixelDungeon.scene() instanceof GameScene;
 	}
 
+	private static boolean inAlchemy(){
+		return state == State.IN_GAME && ShatteredPixelDungeon.scene() instanceof AlchemyScene;
+	}
+
 	private static void closeLostWindow(){
 		if (lostWindow != null){
 			lostWindow.hide();
@@ -580,6 +603,10 @@ public class NetClient {
 	//states in a row which couldn't be applied
 	private static int applyFailures = 0;
 	private static WndOptions applyFailedWindow;
+
+	//floor on which the alchemy scene was opened
+	private static int alchemyDepth;
+	public static int alchemyToolkit = -1;
 
 	private static void applyState( StateSync.Update u ){
 		long start = System.nanoTime();
@@ -703,7 +730,10 @@ public class NetClient {
 		state = State.IN_GAME;
 		if (firstState) HeroSelectScene.endOnlineClientSetup();
 		long t4 = System.nanoTime();
-		if (sameLevel && Dungeon.level.length() == oldLength){
+		if (inAlchemy() && meta.getInt("depth") == alchemyDepth && Dungeon.level.length() == oldLength){
+			//the alchemy scene stays open, the game scene is built from this state when it is left
+			((AlchemyScene) ShatteredPixelDungeon.scene()).stateApplied();
+		} else if (sameLevel && Dungeon.level.length() == oldLength){
 			GameScene.rebindSnapshot(old);
 			//keys are journal notes, their display is only refreshed where the game logic runs
 			GameScene.updateKeyDisplay();
@@ -737,7 +767,7 @@ public class NetClient {
 			AttackIndicator.updateState();
 		}
 
-		if (Party.local().ready) GameScene.clientReady();
+		if (Party.local().ready && inGame()) GameScene.clientReady();
 		if (firstState){
 			SPDSettings.coopRejoin(true);
 			GLog.p(CoopUI.systemLog(Messages.get(NetClient.class, "joined", CoopUI.logName(Party.local()))));

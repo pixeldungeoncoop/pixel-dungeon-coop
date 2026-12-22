@@ -63,6 +63,8 @@ public class CoopInput {
 	public static final String T_CANCEL     = "cancel";
 	public static final String T_ACTION     = "action";
 	public static final String T_PLAN       = "plan";
+	public static final String T_BREW       = "brew";
+	public static final String T_ENERGIZE   = "energize";
 
 	public static final String BUFF = "buff";
 
@@ -109,6 +111,22 @@ public class CoopInput {
 		if (T_ITEM.equals(type) && findItem( hero, intent.getInt( ITEM ) ) == null) return;
 		if ((T_CELL.equals(type) || T_PLAN.equals(type)) && (intent.getInt( CELL ) < 0 || intent.getInt( CELL ) >= Dungeon.level.length())) return;
 		apply( hero, intent );
+	}
+
+	//client only, see CoopAlchemy
+	public static void brew( int[] ids, int slot, int toolkitId ){
+		Bundle b = intent( T_BREW );
+		b.put( "ids", ids );
+		b.put( "slot", slot );
+		b.put( "toolkit", toolkitId );
+		submit( b );
+	}
+
+	public static void energize( int id, int quantity ){
+		Bundle b = intent( T_ENERGIZE );
+		b.put( ITEM, id );
+		b.put( "quantity", quantity );
+		submit( b );
 	}
 
 	public static void cell( int cell ){
@@ -228,6 +246,12 @@ public class CoopInput {
 						item.execute( hero );
 					}
 				}
+				break;
+			case T_BREW:
+				CoopAlchemy.brew( hero, intent.getIntArray( "ids" ), intent.getInt( "slot" ), intent.getInt( "toolkit" ) );
+				break;
+			case T_ENERGIZE:
+				CoopAlchemy.energize( hero, intent.getInt( ITEM ), intent.getInt( "quantity" ) );
 				break;
 			case T_REST:
 				hero.rest( intent.getBoolean( FULL ) );

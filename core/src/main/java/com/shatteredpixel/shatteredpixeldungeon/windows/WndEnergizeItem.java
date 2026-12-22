@@ -22,7 +22,8 @@
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
-import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -139,6 +140,12 @@ public class WndEnergizeItem extends WndInfoItem {
 
 	public static void energizeAll(Item item ) {
 
+		//online client: the host does it
+		if (Net.isClient()) {
+			CoopInput.energize(item.itemId(), item.quantity());
+			return;
+		}
+
 		if (item.isEquipped( Party.local() ) && !((EquipableItem)item).doUnequip( Party.local(), false )) {
 			return;
 		}
@@ -147,6 +154,11 @@ public class WndEnergizeItem extends WndInfoItem {
 	}
 
 	public static void energizeOne( Item item ) {
+
+		if (Net.isClient()) {
+			CoopInput.energize(item.itemId(), 1);
+			return;
+		}
 
 		if (item.quantity() <= 1) {
 			energizeAll( item );
@@ -165,12 +177,6 @@ public class WndEnergizeItem extends WndInfoItem {
 			if (!item.isIdentified()){
 				((AlchemyScene) ShatteredPixelDungeon.scene()).showIdentify(item);
 			}
-
-		} else if (WndAlchemy.openFor(hero) != null) {
-
-			Dungeon.energy += item.energyVal();
-			item.identify();
-			WndAlchemy.openFor(hero).onEnergy();
 
 		} else {
 

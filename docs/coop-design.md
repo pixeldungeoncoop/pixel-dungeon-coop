@@ -323,6 +323,11 @@ Implementation:
   buffType.POSITIVE`), which covers `Healing` and shields (`Barrier`). The few direct heals of other targets
   are hooked up one by one: *Lay on Hands*, *Hallowed Ground*, *Wand of Transfusion*, the thrown *Elixir of
   Honeyed Healing* and *Sungrass*. Self heals (most of the 41 `HP +=` places) need nothing.
+- Some effects of one hero's items also reach the partner (`Party.withPartner`, `Plant.sharedWithPartner`):
+  the *Scrolls of Lullaby, Recharging, Anti-Magic, Foresight* and *Mystical Energy* apply to both standing
+  heroes (Anti-Magic therefore also stops the partner's scrolls and wands for a while); *Sungrass, Earthroot,
+  Starflower* and *Mageroyal* also act on a partner standing next to the plant. Harmful plants only hit whoever
+  steps on them or stands in their area. Every hero has their own *Prismatic Image*.
 - Other kill effects in `Mob.die()` go to every involved hero by their own class: monk energy, ring
   identification in the vault, talents.
 - Enemies that become allies (e.g. by the *Wand of Corruption*) give EXP like a kill via `AllyBuff` in the
@@ -625,7 +630,7 @@ SPD's own classes are kept small and marked with "coop" comments. Texts: `messag
 | `CoopOverlay` | on the map: reach until the partner's turn, action markers |
 | `Downed`, `Exhausted`, `ReviveShield` | buffs for going down and reviving |
 | `WndChooseFloor` | going up: choice of the target floor (E77) |
-| `WndAlchemy` | alchemy for player 2 as a window |
+| `CoopAlchemy` | brewing and energizing for player 2, who sees the normal alchemy scene |
 | `CoopSaves`, `SaveTransfer` | copy of the last save for "Load last save", copying slots, export/import of all saves |
 | `BalanceLog` | balance log for evaluating games (`docs/balancing.md`) |
 | `DebugLog`, `CrashReport`, `HangWatch` | diagnostics (`docs/networking.md` 5) |

@@ -22,7 +22,6 @@
 package com.shatteredpixel.shatteredpixeldungeon.items.trinkets;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
-import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -232,8 +231,6 @@ public class TrinketCatalyst extends Item {
 							result.identify();
 							if (ShatteredPixelDungeon.scene() instanceof AlchemyScene) {
 								((AlchemyScene) ShatteredPixelDungeon.scene()).craftItem(null, result);
-							} else if (WndAlchemy.openFor(Party.local()) != null) {
-								WndAlchemy.openFor(Party.local()).craftItem(result);
 							} else {
 								Sample.INSTANCE.play( Assets.Sounds.PUFF );
 

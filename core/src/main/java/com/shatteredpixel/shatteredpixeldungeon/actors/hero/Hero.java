@@ -23,7 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.actors.hero;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
-import com.shatteredpixel.shatteredpixeldungeon.coop.WndAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopAlchemy;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Exhausted;
 import com.shatteredpixel.shatteredpixeldungeon.coop.ReviveShield;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Downed;
@@ -1242,7 +1242,7 @@ public class Hero extends Char {
 			}
 
 			//coop: the partner on the other device gets the alchemy as a window
-			if (WndAlchemy.openRemote(this, null)) return false;
+			if (CoopAlchemy.openRemote(this, null)) return false;
 			AlchemyScene.clearToolkit();
 			ShatteredPixelDungeon.switchScene(AlchemyScene.class);
 			return false;

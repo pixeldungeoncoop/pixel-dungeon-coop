@@ -131,8 +131,10 @@ The host remembers the last sent state n‑1 and sends only the difference for s
 - **Windows are mirrored generically** (`WindowCodec`, `WndRemote`): the host builds the window invisibly and
   sends texts, images, frames and buttons; clicks go back and are executed on the host. Sliders are sent as
   invisible buttons with "-"/"+".
-- The alchemy scene can't be mirrored; for player 2 the host builds an alchemy window (`WndAlchemy`) with the
-  same logic, running on the host with hero 2's items.
+- Player 2 gets the same alchemy scene as player 1 (`CoopAlchemy`): the host sends `alchemy`, the client opens
+  `AlchemyScene` on its copy of the game. Only brewing and energizing are intents (`brew`, `energize`), executed
+  on the host with hero 2's items; `alchres` brings back the result. New states refill the input slots by the
+  ids of their backpack stacks. The trinket catalyst's choice is a mirrored window in the game scene.
 
 ### 2.7 Events
 
@@ -369,7 +371,6 @@ load error; a short network outage of the VM (both brokers unreachable) was brid
 
 - The client loads every state completely (12–60 ms on the desktop, more on weak phones). Applying only changed
   objects is possible because unchanged subtrees are shared; mirrored windows could also be sent as deltas.
-- Alchemy for player 2 is a mirrored window without the scene's animations; texts are in the host's language.
 - Text input inside mirrored windows (e.g. own notes) doesn't go over the network; notes are local. Notes on a
   single item (`customNoteID`) don't survive a state on the client.
 - Mirrored windows only transmit the visible part of scroll areas.

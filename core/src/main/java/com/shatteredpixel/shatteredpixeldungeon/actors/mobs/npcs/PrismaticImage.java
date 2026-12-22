@@ -124,6 +124,11 @@ public class PrismaticImage extends NPC {
 		return isAlive() || deathTimer > 0;
 	}
 
+	//coop: every hero has their own image
+	public boolean belongsTo( Hero owner ){
+		return heroID == owner.id();
+	}
+
 	private static final String HEROID	= "hero_id";
 	private static final String TIMER	= "timer";
 	
