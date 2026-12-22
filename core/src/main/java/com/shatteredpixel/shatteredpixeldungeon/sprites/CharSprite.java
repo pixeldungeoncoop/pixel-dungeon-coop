@@ -271,10 +271,11 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		
 		motion = new PosTweener( this, worldToCamera( to ), moveInterval );
 		motion.listener = this;
+		//before the tweener is added: the render thread could finish it right away, and the hero would then
+		//count as moving forever, with the actor thread waiting for the end
+		isMoving = true;
 		parent.add( motion );
 
-		isMoving = true;
-		
 		if (visible && Dungeon.level.water[from] && ch != null && !ch.flying) {
 			GameScene.ripple( from );
 		}

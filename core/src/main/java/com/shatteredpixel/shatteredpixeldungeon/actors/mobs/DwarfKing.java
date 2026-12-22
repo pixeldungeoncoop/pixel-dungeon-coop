@@ -459,6 +459,13 @@ public class DwarfKing extends Mob {
 		return HT / (float)(Dungeon.isChallenged(Challenges.STRONGER_BOSSES) ? 450 : 300);
 	}
 
+	//what the shield of the second phase loses with each subject. Rounded up: with scaled health the last
+	//subject would otherwise leave a rest of the shield, and the king stays invulnerable forever
+	private int subjectDamage(){
+		int subjects = Dungeon.isChallenged(Challenges.STRONGER_BOSSES) ? 18 : 12;
+		return (HT + subjects - 1) / subjects;
+	}
+
 	@Override
 	public void damage(int dmg, Object src) {
 		//hero counts as unarmed if they aren't attacking with a weapon and aren't benefiting from force
@@ -722,11 +729,7 @@ public class DwarfKing extends Mob {
 					Char ch = Actor.findChar(pos);
 					ch.damage(Random.NormalIntRange(20, 40), this);
 					if (((DwarfKing)target).phase == 2){
-						if (Dungeon.isChallenged(Challenges.STRONGER_BOSSES)){
-							target.damage(target.HT/18, new KingDamager());
-						} else {
-							target.damage(target.HT/12, new KingDamager());
-						}
+						target.damage(((DwarfKing)target).subjectDamage(), new KingDamager());
 					}
 					if (!ch.isAlive() && ch instanceof Hero) {
 						Dungeon.fail(DwarfKing.class);
@@ -802,8 +805,7 @@ public class DwarfKing extends Mob {
 			super.detach();
 			for (Mob m : Dungeon.level.mobs){
 				if (m instanceof DwarfKing){
-					int damage = m.HT / (Dungeon.isChallenged(Challenges.STRONGER_BOSSES) ? 18 : 12);
-					m.damage(damage, this);
+					m.damage(((DwarfKing) m).subjectDamage(), this);
 				}
 			}
 		}
