@@ -1,0 +1,7 @@
+- Player 2 has the same alchemy screen as player 1
+- All heroes from the first game, no tutorial level
+- Two difficulty levels: easy with saving, normal without
+- Revived heroes get up with 1 HP
+- Dew drops can be given to the partner
+- Scrolls, plants and monster animations work properly for both players
+- Android 7.0 or newer

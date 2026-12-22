@@ -1,0 +1,7 @@
+- Spieler 2 hat dieselbe Alchemie-Ansicht wie Spieler 1
+- Alle Helden ab dem ersten Spiel, kein Tutorial-Level
+- Zwei Schwierigkeitsstufen: Leicht mit Speichern, Normal ohne
+- Wiederbelebte Helden stehen mit 1 LP auf
+- Tautropfen lassen sich dem Partner geben
+- Schriftrollen, Pflanzen und Monsteranimationen wirken bei beiden Spielern richtig
+- Android 7.0 oder neuer
