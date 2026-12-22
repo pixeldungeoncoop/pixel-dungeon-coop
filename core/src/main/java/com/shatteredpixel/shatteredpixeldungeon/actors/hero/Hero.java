@@ -1241,7 +1241,7 @@ public class Hero extends Char {
 				return false;
 			}
 
-			//coop: the partner on the other device gets the alchemy as a window
+			//coop: the partner on the other device gets the alchemy scene there
 			if (CoopAlchemy.openRemote(this, null)) return false;
 			AlchemyScene.clearToolkit();
 			ShatteredPixelDungeon.switchScene(AlchemyScene.class);

@@ -149,6 +149,15 @@ public class WndBag extends WndTabbed {
 		return selector;
 	}
 
+	//online client: the same selection again, with the items of a new state
+	public WndBag withCurrentItems() {
+		Bag bag = Party.local().belongings.backpack;
+		for (Bag b : Party.local().belongings.getBags()) {
+			if (lastBag != null && b.getClass() == lastBag.getClass()) bag = b;
+		}
+		return new WndBag( bag, selector );
+	}
+
 	public static WndBag lastBag(ItemSelector selector ) {
 		
 		if (lastBag != null && Party.local().belongings.backpack.contains( lastBag )) {

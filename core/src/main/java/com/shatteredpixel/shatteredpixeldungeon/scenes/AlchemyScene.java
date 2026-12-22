@@ -75,6 +75,7 @@ import com.watabou.input.GameAction;
 import com.watabou.input.KeyBindings;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.SkinnedBlock;
@@ -567,6 +568,15 @@ public class AlchemyScene extends PixelScene {
 		createEnergyText();
 		//with empty slots the last result stays visible
 		if (filled) updateState();
+
+		//an open item selection still shows the items of the state before
+		for (Gizmo g : members.toArray(new Gizmo[0])){
+			if (g instanceof WndBag && ((WndBag) g).getSelector() != null){
+				WndBag old = (WndBag) g;
+				old.hide();
+				addToFront(old.withCurrentItems());
+			}
+		}
 	}
 
 	//online client: the host has brewed (result can be null) or energized something

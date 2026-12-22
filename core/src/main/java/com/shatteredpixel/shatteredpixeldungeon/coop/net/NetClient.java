@@ -176,6 +176,8 @@ public class NetClient {
 	private static final HashMap<Integer, WndRemote> windows = new HashMap<>();
 	private static WndOptions pausedWindow;
 	private static WndOptions lostWindow;
+	//the connection was lost while the alchemy scene was open
+	private static boolean lostInAlchemy;
 
 	public static void join( CoopInvite inv ){
 		arrivalShownDepth = 0;
@@ -193,6 +195,7 @@ public class NetClient {
 		lostWindow = null;
 		windows.clear();
 		answered.clear();
+		lostInAlchemy = false;
 		NetEvents.install();
 		NetSession.setHandler(new NetSession.Handler() {
 			@Override
@@ -310,6 +313,10 @@ public class NetClient {
 
 	//called every frame on the render thread
 	public static void update(){
+		if (lostInAlchemy && inGame()){
+			lostInAlchemy = false;
+			showLostWindow();
+		}
 		if (state != State.IN_GAME || pendingIntent == 0) return;
 		long now = System.currentTimeMillis();
 		//the host should answer within a moment, if not something got lost. A keyframe repairs everything.
@@ -511,7 +518,11 @@ public class NetClient {
 				break;
 			case "bye":
 			case NetSession.DISCONNECTED:
-				if (state == State.IN_GAME){
+				if (inAlchemy()){
+					//the window belongs to the game scene, update() shows it there
+					lostInAlchemy = true;
+					Game.switchScene(GameScene.class);
+				} else if (state == State.IN_GAME){
 					showLostWindow();
 				} else if (state != State.REJECTED && state != State.IDLE){
 					state = State.FAILED;
@@ -529,6 +540,7 @@ public class NetClient {
 	}
 
 	private static void closeLostWindow(){
+		lostInAlchemy = false;
 		if (lostWindow != null){
 			lostWindow.hide();
 			lostWindow = null;
