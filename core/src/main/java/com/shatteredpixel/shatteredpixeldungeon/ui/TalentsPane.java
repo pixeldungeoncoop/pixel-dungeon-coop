@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -197,7 +198,8 @@ public class TalentsPane extends ScrollPane {
 
 			if (mode == TalentButton.Mode.UPGRADE) {
 				setupStars();
-				if (hero.talentPointsAvailable(tier) > 0){
+				//not for the online client: it spends one point after the other, each confirmed by the host
+				if (hero.talentPointsAvailable(tier) > 0 && !Net.isClient()){
 
 					random = new IconButton(Icons.SHUFFLE.get()){
 						@Override
@@ -249,6 +251,13 @@ public class TalentsPane extends ScrollPane {
 			buttons = new ArrayList<>();
 			for (Talent talent : talents.keySet()){
 				TalentButton btn = new TalentButton(tier, talent, talents.get(talent), mode){
+					@Override
+					protected void pointsChanged() {
+						TalentTierPane.this.hero = this.hero;
+						setupStars();
+						TalentTierPane.this.layout();
+					}
+
 					@Override
 					public void upgradeTalent() {
 						super.upgradeTalent();

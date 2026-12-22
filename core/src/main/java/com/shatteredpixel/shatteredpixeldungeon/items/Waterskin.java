@@ -31,6 +31,9 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
+import com.shatteredpixel.shatteredpixeldungeon.coop.CoopItems;
+import com.shatteredpixel.shatteredpixeldungeon.coop.WndGiveAmount;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.GameMath;
 
@@ -41,6 +44,8 @@ public class Waterskin extends Item {
 	private static final int MAX_VOLUME	= 20;
 
 	private static final String AC_DRINK	= "DRINK";
+	//coop: pour dew into the partner's waterskin
+	private static final String AC_GIVE_DEW	= "GIVEDEW";
 
 	private static final float TIME_TO_DRINK = 1f;
 
@@ -76,6 +81,9 @@ public class Waterskin extends Item {
 		if (volume > 0) {
 			actions.add( AC_DRINK );
 		}
+		if (CoopItems.dewToGive( hero, this ) > 0) {
+			actions.add( AC_GIVE_DEW );
+		}
 		return actions;
 	}
 
@@ -83,6 +91,15 @@ public class Waterskin extends Item {
 	public void execute( final Hero hero, String action ) {
 
 		super.execute( hero, action );
+
+		if (action.equals( AC_GIVE_DEW )) {
+			int max = CoopItems.dewToGive( hero, this );
+			if (max > 1) {
+				GameScene.show( new WndGiveAmount( hero, this, max ) );
+			} else {
+				CoopItems.giveDew( hero, this, max );
+			}
+		}
 
 		if (action.equals( AC_DRINK )) {
 
@@ -185,6 +202,19 @@ public class Waterskin extends Item {
 
 	public void fill() {
 		volume = MAX_VOLUME;
+		updateQuickslot();
+	}
+
+	public int volume() {
+		return volume;
+	}
+
+	public int space() {
+		return MAX_VOLUME - volume;
+	}
+
+	public void addDew( int drops ) {
+		volume = (int)GameMath.gate( 0, volume + drops, MAX_VOLUME );
 		updateQuickslot();
 	}
 

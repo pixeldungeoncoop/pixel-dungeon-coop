@@ -23,6 +23,7 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.watabou.noosa.Game;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
@@ -30,8 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 
 /**
  * Entry point for all games from the title screen ("Betritt das Dungeon"): hosting or joining an online
- * game, the relay brokers of online games and the save transfer. The fork is online coop only: there is no
- * solo play and no play of both heroes on one device.
+ * game. The fork is online coop only: there is no solo play and no play of both heroes on one device.
  */
 public class WndCoopMenu extends WndOptions {
 
@@ -40,9 +40,8 @@ public class WndCoopMenu extends WndOptions {
 				Messages.get( WndCoopMenu.class, "title" ),
 				Messages.get( WndCoopMenu.class, "message" ),
 				Messages.get( WndCoopMenu.class, "host" ),
-				Messages.get( WndCoopMenu.class, "join" ),
-				Messages.get( WndCoopMenu.class, "brokers" ),
-				Messages.get( WndCoopMenu.class, "saves" ) );
+				Messages.get( WndCoopMenu.class, "join" ) );
+		Game.platform.requestLocalNetworkAccess();
 	}
 
 	@Override
@@ -51,10 +50,6 @@ public class WndCoopMenu extends WndOptions {
 			ShatteredPixelDungeon.scene().addToFront( new WndNetHost() );
 		} else if (index == 1){
 			WndNetJoin.ask();
-		} else if (index == 2){
-			ShatteredPixelDungeon.scene().addToFront( new WndCoopBrokers() );
-		} else if (index == 3){
-			ShatteredPixelDungeon.scene().addToFront( new WndSaveTransfer() );
 		}
 	}
 }

@@ -4,11 +4,10 @@ All balance values in one place. The source of truth is the table `coop/BalanceP
 (`core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/`); whoever changes a value there updates this
 file. The rules behind the values are in `docs/coop-design.md` (3.8, E52, E55, E56, E81).
 
-- **Setting:** co-op hero selection → options → "Difficulty" (`WndCoopBalance`): three presets (Easy, Medium,
-  Hard) and below them every value as a slider, on pages by topic. If a value differs from the preset, the
-  window shows "Own values".
-- **Validity:** the choice applies to the next new game and is saved with it (E55). The client gets the values
-  with the state from the host.
+- **Setting:** button "Difficulty" on the host's hero selection (player 2 sees the choice). Two choices:
+  **Easy** (the Easy values, the game can be saved and the last save loaded after game over) and **Normal**
+  (the Medium values, no saving; the running game is still kept so it can be continued). The values themselves
+  are not shown to players; the Hard column is only used by debug tools and old saves.
 - **Medium** equals the values before the presets were introduced, except the crab's meat chance (17 % instead
   of 16.7 %).
 - **Old saves:** missing values are "Medium"; saves without any sliders load with strength 200 %.
@@ -26,8 +25,12 @@ game time `t`, depth `d` (`b` for side branches) and the kind, followed by `key=
 
 | Kind | Content |
 |---|---|
-| `config` | on start and load: difficulty (`easy`, `medium`, `hard`, `own`), seed, all values |
+| `config` | on start and load: difficulty (`easy`, `medium`, `hard`, `own`; `medium` is "Normal"), seed, game version, all values |
 | `floor_start` | floor, number of enemies, gold, upgrades used, per hero class, level, HP, strength, weapon, armor |
+| `floor_content` | enemies by type and max HP, items lying on the floor (also in shops) |
+| `inventory` | per hero everything carried and worn with quantity and level, gold, energy (on every floor start and at game over) |
+| `use` | every item action of a hero: item, action (drink, eat, read, zap, throw, equip …), quantity, HP |
+| `talent` | every talent point spent: talent, points |
 | `floor_end` | summary of the floor: turns, seconds, per hero damage dealt and taken, absorbed by shields, healed, attacks, hits, dodges, kills, times down, revivals, lowest HP in %; damage taken per source |
 | `summary` | the same for the current floor, when the log is shared |
 | `damage` | every damage: source, causing hero, target, damage, absorbed by shield, HP after |
@@ -74,7 +77,6 @@ are first estimates and untested.
 | Parameter | Meaning | Range (step) | Easy | Medium | Hard |
 |---|---|---|---|---|---|
 | `REVIVE_TURNS` | Turns to revive | 1–8 (1) | 1 | 1 | 1 |
-| `REVIVE_HP` | Health after revive | 10–100 % (10) | 10 | 10 | 10 |
 | `INVOLUNTARY_REVIVE_HP` | Health, forced floor change | 5–50 % (5) | 20 | 10 | 5 |
 | `EXHAUSTED_DURATION` | Exhausted, turns | 10–150 (10) | 30 | 50 | 80 |
 | `EXHAUSTED_DAMAGE` | Exhausted, damage | 30–100 % (5) | 90 | 75 | 60 |

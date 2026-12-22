@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ArtifactRecharge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -40,14 +42,16 @@ public class ScrollOfMysticalEnergy extends ExoticScroll {
 
 		detach(curUser.belongings.backpack);
 		//append buff
-		Buff.affect(curUser, ArtifactRecharge.class).set( 30 ).ignoreHornOfPlenty = false;
+		for (Hero hero : Party.withPartner(curUser)){
+			Buff.affect(hero, ArtifactRecharge.class).set( 30 ).ignoreHornOfPlenty = false;
+			SpellSprite.show( hero, SpellSprite.CHARGE, 0, 1, 1 );
+			ScrollOfRecharging.charge(hero);
+		}
 
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		Sample.INSTANCE.play( Assets.Sounds.CHARGEUP );
 		
-		SpellSprite.show( curUser, SpellSprite.CHARGE, 0, 1, 1 );
 		identify();
-		ScrollOfRecharging.charge(curUser);
 		
 		readAnimation();
 	}

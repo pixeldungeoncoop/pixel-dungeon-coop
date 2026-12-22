@@ -86,6 +86,8 @@ public class WndNetJoin extends Window {
 
 	//joins with an invite found in the text (file content, message or clipboard)
 	public static void joinWith( String text ){
+		//also for invites opened from a file, without the coop menu
+		Game.platform.requestLocalNetworkAccess();
 		CoopInvite invite = CoopInvite.decode(text);
 		String error = null;
 		if (invite == null){

@@ -171,7 +171,8 @@ public class CoopInput {
 		Bundle b = intent( T_TALENT );
 		b.put( TALENT, talent );
 		if (Net.isClient()){
-			NetClient.submitIntent( b, false );
+			//nothing changes here until the host has confirmed the point
+			NetClient.requestTalent( b );
 		} else {
 			apply( hero, b );
 		}

@@ -433,6 +433,7 @@ public class Hero extends Char {
 			}
 		}
 		Talent.onTalentUpgraded(this, talent);
+		BalanceLog.talent( this, talent );
 	}
 
 	public int talentPointsSpent(int tier){
@@ -1643,7 +1644,8 @@ public class Hero extends Char {
 			sprite.turnTo( pos, partner.pos );
 			if (action.progress >= BalanceParam.REVIVE_TURNS.get()){
 				curAction = null;
-				partner.reviveFromDowned( BalanceParam.REVIVE_HP.factor(), this );
+				//helped up with 1 HP
+				partner.reviveFromDowned( 0, this );
 			} else {
 				sprite.showStatus( CharSprite.POSITIVE, Messages.get(Downed.class, "reviving", action.progress, BalanceParam.REVIVE_TURNS.get()) );
 			}

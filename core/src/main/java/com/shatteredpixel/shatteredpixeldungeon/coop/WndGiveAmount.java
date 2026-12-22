@@ -28,6 +28,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.PlayerPrompts;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
@@ -67,10 +68,15 @@ public class WndGiveAmount extends Window {
 	private RenderedTextBlock amountTxt;
 
 	public WndGiveAmount( Hero hero, Item item ){
+		this( hero, item, item.quantity() );
+	}
+
+	//for a waterskin, the amount is the number of dew drops
+	public WndGiveAmount( Hero hero, Item item, int max ){
 		super();
 		this.hero = hero;
 		this.item = item;
-		max = item.quantity();
+		this.max = max;
 		amount = Math.max(1, max / 2);
 
 		int width = PixelScene.landscape() ? WIDTH_L : WIDTH_P;
@@ -82,7 +88,8 @@ public class WndGiveAmount extends Window {
 
 		Hero partner = CoopItems.givingTarget(hero);
 		RenderedTextBlock message = PixelScene.renderTextBlock(6);
-		message.text(Messages.get(this, "message", partner != null ? CoopUI.name(partner) : "-"), width);
+		message.text(Messages.get(this, item instanceof Waterskin ? "dew_message" : "message",
+				partner != null ? CoopUI.name(partner) : "-"), width);
 		message.setPos(0, pos);
 		add(message);
 		pos = message.bottom() + 2*MARGIN;
@@ -164,7 +171,11 @@ public class WndGiveAmount extends Window {
 			@Override
 			protected void onClick() {
 				hide();
-				CoopItems.give(WndGiveAmount.this.hero, WndGiveAmount.this.item, amount);
+				if (WndGiveAmount.this.item instanceof Waterskin){
+					CoopItems.giveDew(WndGiveAmount.this.hero, (Waterskin) WndGiveAmount.this.item, amount);
+				} else {
+					CoopItems.give(WndGiveAmount.this.hero, WndGiveAmount.this.item, amount);
+				}
 			}
 		};
 		give.setRect(0, pos, width, BTN_HEIGHT);

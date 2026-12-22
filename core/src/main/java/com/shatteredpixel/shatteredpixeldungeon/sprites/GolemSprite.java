@@ -70,6 +70,7 @@ public class GolemSprite extends MobSprite {
 		teleParticles.autoKill = false;
 		teleParticles.pour(ElmoParticle.FACTORY, 0.05f);
 		teleParticles.on = false;
+		if (ch instanceof Golem && ((Golem) ch).isTeleporting()) teleParticles.on = true;
 	}
 
 	@Override

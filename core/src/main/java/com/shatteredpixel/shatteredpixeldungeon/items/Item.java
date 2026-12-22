@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopItems;
 import com.shatteredpixel.shatteredpixeldungeon.coop.WndGiveAmount;
@@ -207,6 +208,7 @@ public class Item implements Bundlable {
 		GameScene.cancel();
 		curUser = hero;
 		curItem = this;
+		BalanceLog.use( hero, this, action );
 		
 		if (action.equals( AC_DROP )) {
 			

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Foresight;
@@ -39,7 +41,9 @@ public class ScrollOfForesight extends ExoticScroll {
 		detach(curUser.belongings.backpack);
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		
-		Buff.affect(curUser, Foresight.class, Foresight.DURATION);
+		for (Hero hero : Party.withPartner(curUser)){
+			Buff.affect(hero, Foresight.class, Foresight.DURATION);
+		}
 
 		identify();
 		

@@ -85,6 +85,11 @@ public abstract class PlatformSupport {
 	 * Called when an online game starts or ends. A platform can keep the game alive in the background
 	 * meanwhile (Android: foreground service with a notification showing title and text).
 	 */
+	//Android 17+ only lets an app reach devices in the own network (WLAN) with the user's permission
+	public void requestLocalNetworkAccess(){
+		//does nothing by default
+	}
+
 	public void setOnlineSession( boolean active, String title, String text ){
 		//does nothing by default
 	}

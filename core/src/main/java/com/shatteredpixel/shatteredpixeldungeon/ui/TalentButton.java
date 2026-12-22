@@ -23,6 +23,8 @@ package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -67,6 +69,10 @@ public class TalentButton extends Button {
 
 	//the hero whose talents this button shows
 	protected Hero hero = TalentsPane.viewedHero != null ? TalentsPane.viewedHero : Party.local();
+
+	//online client: the hero objects are replaced with every state of the host, the index stays
+	private final int heroIndex = Party.inRun() ? Party.indexOf(hero) : -1;
+	private boolean waiting;
 
 	public TalentButton(int tier, Talent talent, int points, Mode mode){
 		super();
@@ -114,6 +120,32 @@ public class TalentButton extends Button {
 	}
 
 	@Override
+	public void update() {
+		super.update();
+		if (mode != Mode.UPGRADE || !Net.isClient() || heroIndex < 0 || Party.get(heroIndex) == null) return;
+		hero = Party.get(heroIndex);
+
+		boolean wait = heroIndex == Net.localHeroIndex && NetClient.pendingTalent() == talent;
+		if (wait != waiting){
+			waiting = wait;
+			icon.alpha(wait ? 0.4f : 1f);
+		}
+
+		int points = hero.pointsInTalent(talent);
+		if (points != pointsInTalent){
+			float oldWidth = fill.width();
+			boolean gained = points > pointsInTalent;
+			pointsInTalent = points;
+			layout();
+			if (gained) showUpgrade(oldWidth);
+			pointsChanged();
+		}
+	}
+
+	//the points shown here changed without a tap on this button
+	protected void pointsChanged(){}
+
+	@Override
 	protected void onClick() {
 		super.onClick();
 
@@ -122,7 +154,8 @@ public class TalentButton extends Button {
 				&& Party.inRun()
 				&& hero.isAlive()
 				&& hero.talentPointsAvailable(tier) > 0
-				&& hero.pointsInTalent(talent) < talent.maxPoints()){
+				&& hero.pointsInTalent(talent) < talent.maxPoints()
+				&& (!Net.isClient() || NetClient.pendingTalent() == null)){
 			toAdd = new WndInfoTalent(talent, pointsInTalent, new WndInfoTalent.TalentButtonCallback() {
 
 				@Override
@@ -254,15 +287,25 @@ public class TalentButton extends Button {
 
 	public void upgradeTalent(){
 		if (hero.talentPointsAvailable(tier) > 0 && parent != null) {
+			if (Net.isClient()){
+				//one point after the other: update() shows it once the host has confirmed it
+				if (NetClient.pendingTalent() == null) CoopInput.talent(hero, talent);
+				return;
+			}
 			CoopInput.talent(hero, talent);
 			float oldWidth = fill.width();
 			pointsInTalent++;
 			layout();
-			Sample.INSTANCE.play(Assets.Sounds.LEVELUP, 0.7f, 1.2f);
-			Emitter emitter = (Emitter) parent.recycle(Emitter.class);
-			emitter.revive();
-			emitter.pos(fill.x + (fill.width() + oldWidth) / 2f, fill.y + fill.height() / 2f);
-			emitter.burst(Speck.factory(Speck.STAR), 12);
+			showUpgrade(oldWidth);
 		}
+	}
+
+	private void showUpgrade(float oldWidth){
+		if (parent == null) return;
+		Sample.INSTANCE.play(Assets.Sounds.LEVELUP, 0.7f, 1.2f);
+		Emitter emitter = (Emitter) parent.recycle(Emitter.class);
+		emitter.revive();
+		emitter.pos(fill.x + (fill.width() + oldWidth) / 2f, fill.y + fill.height() / 2f);
+		emitter.burst(Speck.factory(Speck.STAR), 12);
 	}
 }

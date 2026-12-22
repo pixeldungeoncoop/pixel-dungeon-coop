@@ -25,6 +25,8 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Drowsy;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -52,7 +54,13 @@ public class ScrollOfLullaby extends Scroll {
 			}
 		}
 
-		Buff.affect( curUser, Drowsy.class, Drowsy.DURATION );
+		//coop fork: the song makes both heroes drowsy, not only the reader
+		for (Hero hero : Party.standing()) {
+			Buff.affect( hero, Drowsy.class, Drowsy.DURATION );
+			if (hero != curUser && hero.sprite != null) {
+				hero.sprite.centerEmitter().start( Speck.factory( Speck.NOTE ), 0.3f, 5 );
+			}
+		}
 
 		GLog.i( Messages.get(this, "sooth") );
 

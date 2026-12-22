@@ -101,6 +101,11 @@ public class Golem extends Mob {
 	private int selfTeleCooldown = 0;
 	private int enemyTeleCooldown = 0;
 
+	//coop: the particles which announce the teleport are restored from this
+	public boolean isTeleporting(){
+		return teleporting;
+	}
+
 	private static final String TELEPORTING = "teleporting";
 	private static final String SELF_COOLDOWN = "self_cooldown";
 	private static final String ENEMY_COOLDOWN = "enemy_cooldown";

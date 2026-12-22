@@ -27,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
@@ -50,8 +51,33 @@ public class CoopItems {
 	//items can be handed over if a partner stands next to the hero, equipped items must be unequipped first (E32, E41)
 	public static boolean canGive( Hero hero, Item item ){
 		return givingTarget(hero) != null
+				//of the waterskin only the dew can be handed over (giveDew)
+				&& !(item instanceof Waterskin)
 				&& hero.belongings.backpack.contains(item)
 				&& !item.isEquipped(hero);
+	}
+
+	//how many dew drops the hero can pour into the partner's waterskin right now
+	public static int dewToGive( Hero hero, Waterskin skin ){
+		Hero partner = givingTarget(hero);
+		if (partner == null || !hero.belongings.backpack.contains(skin)) return 0;
+		Waterskin other = partner.belongings.getItem(Waterskin.class);
+		return other == null ? 0 : Math.min(skin.volume(), other.space());
+	}
+
+	public static void giveDew( Hero hero, Waterskin skin, int amount ){
+		Hero partner = givingTarget(hero);
+		amount = Math.min(amount, dewToGive(hero, skin));
+		if (partner == null || amount <= 0){
+			GLog.w( Messages.get(CoopItems.class, "no_partner") );
+			return;
+		}
+		skin.addDew( -amount );
+		partner.belongings.getItem(Waterskin.class).addDew( amount );
+		GLog.i( Messages.get(CoopItems.class, "dew_given", amount, CoopUI.logName(partner)) );
+		Sample.INSTANCE.play( Assets.Sounds.DEWDROP );
+		if (hero.sprite != null) hero.sprite.turnTo( hero.pos, partner.pos );
+		hero.spendAndNext( BalanceParam.GIVE_TIME.get() );
 	}
 
 	public static void give( Hero hero, Item item ){

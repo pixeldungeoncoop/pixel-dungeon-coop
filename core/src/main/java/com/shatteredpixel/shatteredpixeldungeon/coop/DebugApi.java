@@ -384,10 +384,13 @@ public class DebugApi {
 				return "ok";
 			case "give":
 				Item item = (Item) Reflection.newInstance( Reflection.forName(
-						"com.shatteredpixel.shatteredpixeldungeon.items." + a[1] ) );
+						"com.shatteredpixel.shatteredpixeldungeon." + (a[1].startsWith( "plants." ) ? "" : "items.") + a[1] ) );
 				if (item == null) return "no item " + a[1];
 				if (a.length > 2) item.quantity( Integer.parseInt( a[2] ) );
-				item.identify().collect( Party.get( Integer.parseInt( a[0] ) ).belongings.backpack );
+				//"raw": as found, unidentified and cursed
+				if (a.length > 3 && a[3].equals( "raw" )) item.cursed = true;
+				else item.identify();
+				item.collect( Party.get( Integer.parseInt( a[0] ) ).belongings.backpack );
 				Item.updateQuickslot();
 				return "ok " + item.itemId();
 			case "spawn":
@@ -475,7 +478,11 @@ public class DebugApi {
 				+ " mobs=" );
 		for (Mob m : Dungeon.level.mobs.toArray( new Mob[0] )){
 			sb.append( m.getClass().getSimpleName() ).append( '@' ).append( m.pos ).append( ':' ).append( m.HP )
-					.append( '/' ).append( m.HT ).append( ':' ).append( m.alignment ).append( ',' );
+					.append( '/' ).append( m.HT ).append( ':' ).append( m.alignment ).append( '[' );
+			for (Buff b : m.buffs()) sb.append( b.getClass().getSimpleName() ).append( ';' );
+			sb.append( "]" );
+			if (m.sprite != null) sb.append( "pose=" ).append( m.sprite.pose() ).append( m.sprite.flipHorizontal ? "<" : ">" );
+			sb.append( "," );
 		}
 		return sb.toString();
 	}

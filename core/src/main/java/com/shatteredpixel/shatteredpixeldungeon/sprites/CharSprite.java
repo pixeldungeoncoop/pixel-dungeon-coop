@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import java.lang.reflect.Field;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -146,6 +147,48 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		}
 	}
 	
+	//coop: the pose of a monster can announce its next attack (charging, pumping up ...), so an online client
+	//has to show the same one as the host. "" for the usual ones, which the client plays by itself.
+	public String pose(){
+		if (curAnim == null) return "";
+		for (Class<?> c = getClass(); c != CharSprite.class; c = c.getSuperclass()){
+			for (Field f : c.getDeclaredFields()){
+				if (f.getType() == Animation.class && value(f) == curAnim){
+					//only poses which last, not one-off animations
+					return curAnim.looped || f.getName().equals("crumple") ? f.getName() : "";
+				}
+			}
+		}
+		return "";
+	}
+
+	//coop client: takes over the pose and the direction of the host's sprite
+	public void applyPose( String pose, boolean flip ){
+		flipHorizontal = flip;
+		if (pose.isEmpty()){
+			if (!pose().isEmpty()) idle();
+			return;
+		}
+		for (Class<?> c = getClass(); c != CharSprite.class; c = c.getSuperclass()){
+			for (Field f : c.getDeclaredFields()){
+				if (f.getType() == Animation.class && f.getName().equals(pose)){
+					Animation anim = (Animation) value(f);
+					if (anim != null && anim != curAnim) play(anim);
+					return;
+				}
+			}
+		}
+	}
+
+	private Object value( Field f ){
+		try {
+			f.setAccessible(true);
+			return f.get(this);
+		} catch (IllegalAccessException e){
+			return null;
+		}
+	}
+
 	//intended to be used for placing a character in the game world
 	public void link( Char ch ) {
 		linkVisuals( ch );

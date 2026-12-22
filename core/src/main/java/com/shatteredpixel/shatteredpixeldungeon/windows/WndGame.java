@@ -24,6 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.windows;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
@@ -115,8 +116,8 @@ public class WndGame extends Window {
 			curBtn.icon(Icons.get(Icons.RANKINGS));
 		}
 
-		// Save, only where the game runs: the online client has no save of its own
-		if (!Net.isClient() && Party.inRun() && !Party.allDowned()) {
+		// Save, only where the game runs (the online client has no save of its own) and only in an easy game
+		if (!Net.isClient() && Party.inRun() && !Party.allDowned() && BalanceParam.savingAllowed()) {
 			addButton( curBtn = new RedButton( Messages.get(this, "save") ) {
 				@Override
 				protected void onClick() {

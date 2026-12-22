@@ -324,7 +324,9 @@ public class SPDSettings extends GameSettings {
 	}
 	
 	public static boolean intro() {
-		return getBoolean( KEY_INTRO, true );
+		//coop fork: there is no tutorial run (find and read the guide before the menu opens up), no matter
+		//which way a game is started first, e.g. through an invite opened on the welcome screen
+		return false;
 	}
 	
 	public static void lastClass( int value ) {

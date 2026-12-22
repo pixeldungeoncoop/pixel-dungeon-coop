@@ -20,11 +20,12 @@ Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Dow
   their own inventory. Enemies and rules are adjusted for two players.
 - **Knocked down, not dead.** A hero who falls is knocked down first and can be revived by the partner.
 - **Online co-op only.** Every player plays their hero on their own device over the internet. There is no solo
-  play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run).
+  play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run). All six heroes are
+  available from the first game on.
 - **Online without an account.** The host shares an invite (a small file or a line of text, e.g. through a
   messenger); whoever has the invite can join.
 - **Saves.** An autosave slot plus six manual save slots. All saves can be exported to a file and imported on
-  another device (coop menu → *Transfer saves*).
+  another device (*Settings* → data tab → *Transfer saves*).
 - Everything else from Shattered Pixel Dungeon: six heroes with subclasses and talents, hundreds of items,
   five regions with 26 floors, bosses, challenges and badges.
 
@@ -32,7 +33,7 @@ Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Dow
 
 The devices connect directly where possible (local network, IPv6, UDP hole punching). If that doesn't work, the
 game packets are relayed through **public MQTT brokers** (by default `broker.hivemq.com`, `broker.emqx.io` and
-`test.mosquitto.org`, over TLS). The list can be changed in the game (coop menu → *Relay servers*); the joining
+`test.mosquitto.org`, over TLS). The list can be changed in the game (*Settings* → data tab → *Relay servers*); the joining
 player automatically also uses the brokers of the host.
 
 - All game traffic is **encrypted end to end** (ECDH key exchange per session, AES-GCM). Only the two holders of

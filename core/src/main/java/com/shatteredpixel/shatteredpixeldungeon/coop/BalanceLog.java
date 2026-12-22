@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.coop;
 
+import com.watabou.noosa.Game;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -115,6 +118,7 @@ public class BalanceLog {
 		BalanceParam.Difficulty d = BalanceParam.currentPreset();
 		sb.append( " difficulty=" ).append( d == null ? "own" : d.name().toLowerCase( Locale.ENGLISH ) );
 		sb.append( " seed=" ).append( Dungeon.seed );
+		sb.append( " version=" ).append( Game.version );
 		for (BalanceParam p : BalanceParam.values()){
 			sb.append( ' ' ).append( p.key() ).append( '=' ).append( p.get() );
 		}
@@ -141,6 +145,49 @@ public class BalanceLog {
 					.append( ",armor:" ).append( itemId( h.belongings.armor() ) );
 		}
 		add( "floor_start", sb.toString() );
+		floorContent();
+		inventory();
+	}
+
+	//what waits on this floor: enemies with their health, and the items lying around
+	private static void floorContent(){
+		TreeMap<String, Integer> mobs = new TreeMap<>();
+		for (Mob m : Dungeon.level.mobs){
+			count( mobs, id( m ) + "/" + m.HT + "hp", 1 );
+		}
+		TreeMap<String, Integer> loot = new TreeMap<>();
+		for (Heap heap : Dungeon.level.heaps.valueList()){
+			for (Item item : heap.items){
+				count( loot, (heap.type == Heap.Type.FOR_SALE ? "shop:" : "") + itemId( item ), item.quantity() );
+			}
+		}
+		add( "floor_content", "mobs=" + mobs + " loot=" + loot );
+	}
+
+	//what every hero carries (also worn): together with the uses it shows what was found and consumed
+	private static void inventory(){
+		for (Hero h : Party.heroes){
+			TreeMap<String, Integer> items = new TreeMap<>();
+			for (Item item : h.belongings) count( items, itemId( item ), item.quantity() );
+			add( "inventory", "hero=" + id( h ) + " gold=" + Dungeon.gold + " energy=" + Dungeon.energy + " items=" + items );
+		}
+	}
+
+	private static void count( TreeMap<String, Integer> map, String key, int n ){
+		Integer sum = map.get( key );
+		map.put( key, (sum == null ? 0 : sum) + n );
+	}
+
+	//an action with an item: drinking, eating, reading, zapping, throwing, equipping ...
+	public static synchronized void use( Hero hero, Item item, String action ){
+		if (!active() || !Party.heroes.contains( hero )) return;
+		add( "use", "hero=" + id( hero ) + " item=" + itemId( item ) + " action=" + action
+				+ " quantity=" + item.quantity() + " hp=" + hero.HP + "/" + hero.HT );
+	}
+
+	public static synchronized void talent( Hero hero, Talent talent ){
+		if (!active() || !Party.heroes.contains( hero )) return;
+		add( "talent", "hero=" + id( hero ) + " talent=" + talent.name() + " points=" + hero.pointsInTalent( talent ) );
 	}
 
 	private static String itemId( Item item ){
@@ -279,6 +326,7 @@ public class BalanceLog {
 	public static synchronized void gameOver( Object cause ){
 		if (!active()) return;
 		add( "game_over", "cause=" + sourceId( cause ) );
+		inventory();
 		summary( "floor_end" );
 	}
 
@@ -341,9 +389,11 @@ public class BalanceLog {
 		boolean own = (target instanceof Hero && Party.heroes.contains( target )) || CoopState.sourceHero( src ) != null;
 		if (!own && (Dungeon.level == null || target.pos < 0 || target.pos >= Dungeon.level.length()
 				|| !Dungeon.level.heroFOV[target.pos])) return;
+		//damage() calls this after the health was taken
+		int left = Math.max( 0, target.HP );
 		String text = shielded > 0
-				? Messages.get( BalanceLog.class, "damage_shield", name( src ), name( target ), dmg, shielded )
-				: Messages.get( BalanceLog.class, "damage", name( src ), name( target ), dmg );
+				? Messages.get( BalanceLog.class, "damage_shield", name( src ), name( target ), dmg, shielded, left )
+				: Messages.get( BalanceLog.class, "damage", name( src ), name( target ), dmg, left );
 		GLog.i( CoopUI.systemLog( text ) );
 	}
 

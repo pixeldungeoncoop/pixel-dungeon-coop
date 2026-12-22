@@ -170,6 +170,14 @@ public class Party {
 		return !heroes.isEmpty();
 	}
 
+	//helpful effects of an item reach the user and, in coop, the partner who is on their feet
+	public static ArrayList<Hero> withPartner( Hero user ){
+		ArrayList<Hero> result = standing();
+		result.remove( user );
+		result.add( 0, user );
+		return result;
+	}
+
 	public static ArrayList<Hero> standing(){
 		ArrayList<Hero> result = new ArrayList<>();
 		for (Hero h : heroes){

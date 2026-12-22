@@ -206,6 +206,8 @@ public class NetLink {
 	private final ConcurrentLinkedQueue<Object[]> relayIn = new ConcurrentLinkedQueue<>();
 	//everything on the public brokers is sealed with this key: anyone may read the topics there
 	private byte[] relayKey;
+	//joining: at first only addresses of the own network (e.g. the WLAN) are asked, then all others and the relays
+	private static final long LAN_FIRST = 1000;
 	//the client waits this long for a direct answer before it takes one over a relay
 	private static final long RELAY_GRACE = 1500;
 	private long handshakeStart;
@@ -870,9 +872,22 @@ public class NetLink {
 		setState(State.CONNECTING, REASON_NONE);
 	}
 
+	//a private IPv4 address or a unique local IPv6 address (fc00::/7). Relays have no address.
+	static boolean isLocal( InetSocketAddress a ){
+		if (MqttRelay.isRelay(a) || a.getAddress() == null) return false;
+		InetAddress ip = a.getAddress();
+		return ip.isSiteLocalAddress() || (ip instanceof Inet6Address && (ip.getAddress()[0] & 0xfe) == 0xfc);
+	}
+
 	private void sendHellos( long now ){
 		byte[] pub = NetCrypto.encodePublic(clientKeys);
+		boolean lanOnly = false;
+		if (now - handshakeStart < LAN_FIRST){
+			//nothing to prefer if the invite has no local address
+			for (InetSocketAddress t : targets) lanOnly |= isLocal(t);
+		}
 		for (InetSocketAddress t : targets){
+			if (lanOnly && !isLocal(t)) continue;
 			StateTree.Writer w = header(T_HELLO);
 			w.writeBytes(invite.id, 0, invite.id.length);
 			w.writeBytes(clientNonce, 0, NONCE);
@@ -901,7 +916,7 @@ public class NetLink {
 		if (session != null || !matchesNonce(b, len) || len < 4 + NONCE + 16) return;
 		if (!NetCrypto.equal(welcomeMac(b, len - 16), Arrays.copyOfRange(b, len - 16, len))) return;
 		//a direct connection is faster, it gets a moment to answer as well
-		if (MqttRelay.isRelay(from) && now - handshakeStart < RELAY_GRACE){
+		if (MqttRelay.isRelay(from) && now - handshakeStart < LAN_FIRST + RELAY_GRACE){
 			if (relayWelcome == null){
 				relayWelcome = Arrays.copyOf(b, len);
 				relayWelcomeFrom = from;
@@ -1127,7 +1142,7 @@ public class NetLink {
 				if (now - it.next().created > 30000) it.remove();
 			}
 		} else if (session == null && state == State.CONNECTING){
-			if (relayWelcome != null && now - handshakeStart >= RELAY_GRACE){
+			if (relayWelcome != null && now - handshakeStart >= LAN_FIRST + RELAY_GRACE){
 				byte[] w = relayWelcome;
 				relayWelcome = null;
 				Net.debug("no direct answer, connecting over the relay " + relayWelcomeFrom.getHostString());

@@ -282,7 +282,7 @@ networks), the packets go over public MQTT brokers without an account (`MqttRela
 - **Brokers:** by default `mqtts://broker.hivemq.com:8883`, `mqtts://broker.emqx.io:8883` and
   `mqtts://test.mosquitto.org:8886` (`MqttRelay.DEFAULT_BROKERS`). Only TLS (`mqtts://`) and host names are
   allowed, no IP addresses; the certificate is always checked against the name. Players can change the list in
-  the co-op menu → "Relay servers" (`WndCoopBrokers`, at most 8, setting `coop_brokers`). The invite carries the
+  title screen → Settings → data tab → "Relay servers" (`WndCoopBrokers`, at most 8, setting `coop_brokers`). The invite carries the
   host's brokers; the client uses them before its own (`NetLink.startRelays`).
 - **Name resolution:** if the network doesn't resolve a broker name, the game asks 1.1.1.1 or 8.8.8.8 over
   HTTPS (addressed by IP), then uses the addresses normal DNS returned last. All addresses of a broker are

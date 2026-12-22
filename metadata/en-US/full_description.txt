@@ -8,7 +8,7 @@
 
 <b>Online without an account</b>
 • The host shares an invite (as a file or a text, e.g. over a messenger). Whoever has the invite can join.
-• The devices connect directly where possible. Otherwise the packets go over public MQTT relay servers, which only see encrypted data. The list of relay servers can be changed in the coop menu.
+• The devices connect directly where possible. Otherwise the packets go over public MQTT relay servers, which only see encrypted data. The list of relay servers can be changed in the settings.
 • All game traffic is encrypted end to end (ECDH key exchange, AES-GCM).
 
 <b>Everything from Shattered Pixel Dungeon</b>

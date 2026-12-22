@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
@@ -36,8 +38,10 @@ public class ScrollOfAntiMagic extends ExoticScroll {
 	public void doRead() {
 
 		detach(curUser.belongings.backpack);
-		Buff.affect( curUser, MagicImmune.class, MagicImmune.DURATION );
-		new Flare( 5, 32 ).color( 0x00FF00, true ).show( curUser.sprite, 2f );
+		for (Hero hero : Party.withPartner(curUser)){
+			Buff.affect( hero, MagicImmune.class, MagicImmune.DURATION );
+			new Flare( 5, 32 ).color( 0x00FF00, true ).show( hero.sprite, 2f );
+		}
 
 		identify();
 		

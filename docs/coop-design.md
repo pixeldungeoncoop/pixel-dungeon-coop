@@ -32,7 +32,7 @@ hot-seat were removed completely (E83).
 | Upgrades | guaranteed scrolls of upgrade and potions of strength are doubled (→ E11) |
 | EXP | every hero involved in a fight gets the full EXP (see 3.8) (→ E17–E21, E34, E56) |
 | Classes | free choice, the same class twice is allowed (→ E14) |
-| Difficulty | presets Easy/Medium/Hard plus sliders, chosen at the start of a new game (→ E52, E55, E81) |
+| Difficulty | Easy (with saving) or Normal (without), chosen at the start of a new game |
 | Connection | host and client, invite shared over a messenger; direct UDP connection, public MQTT relays as fallback, end-to-end encrypted (→ E48, E54) |
 | Platform | Android, built on a PC; desktop version for development and tests (→ E7, E8) |
 | All decisions | full log with rejected alternatives: section 7 |
@@ -206,7 +206,7 @@ Input always went explicitly through `Party.acting()`.
   - is ignored by monsters and doesn't block them: monsters can swap places with them (as with allies via
     `Char.interact()`), so they aren't a wall in a corridor. (→ E25)
 - **Reviving:** the partner stands next to them and interacts. It takes 1 turn and can be cancelled by own
-  input; attacks and damage don't interrupt it. The hero comes back with 10 % HP and is invulnerable until
+  input; attacks and damage don't interrupt it. The hero comes back with 1 HP and is invulnerable until
   their first own turn (`ReviveShield`). (→ E36, E38)
 - **Exhausted:** after every revival (by the partner or an involuntary floor change) the hero has the new
   debuff `Exhausted` for 50 turns: less damage and accuracy, values in `CoopBalance`. Going down thus costs
@@ -257,7 +257,7 @@ Input always went explicitly through `Party.acting()`.
 ### 3.8 Progression and balancing
 
 All values are in one place, the table `coop/BalanceParam.java`; `docs/balancing.md` lists them. At the
-start of a new co-op game the host chooses a preset (Easy, Medium, Hard) or sets every value with sliders.
+start of a new co-op game the host chooses Easy (with saving) or Normal (without saving); values are not shown.
 The choice is fixed for the whole game and saved with it. (→ E52, E55, E81)
 
 | Setting | Medium (the original starting values) | Implementation |
@@ -338,9 +338,9 @@ Implementation:
   game" → "Continue a coop game"); the client gets the state from the host. Solo saves of older versions
   are kept but can't be continued. (→ E83)
 - An autosave slot (`game100`) plus six manual slots. The host saves every 30 s at a safe point (→ E64)
-  and on pause. A copy of the last save survives game over (→ E73).
+  and on pause. In an easy game a copy of the last save can be loaded after game over.
 - All saves, rankings, badges and the journal can be exported to one file and imported on another device
-  (co-op menu → "Transfer saves", see 10).
+  (Settings → data tab → "Transfer saves", see 10).
 - Rankings are marked "co-op" and get their own category. (→ E43)
 - In co-op, badges are only awarded for events that clearly belong to one hero; the rest is switched off,
   so solo badges keep their meaning. (→ E43)
@@ -588,7 +588,7 @@ tests.
 
 ## 8. Platform
 
-The game targets Android (→ E7): minSdk 21 (Android 5.0), libGDX, permissions `INTERNET` and
+The game targets Android (→ E7): minSdk 24 (Android 7.0), libGDX, permissions `INTERNET` and
 `ACCESS_NETWORK_STATE`; online games also use a foreground service.
 
 - **Build:** with Gradle on the PC (→ E8), see "Building" in `README.md`.
@@ -600,7 +600,8 @@ The game targets Android (→ E7): minSdk 21 (Android 5.0), libGDX, permissions 
   `appVersionCode` continues SPD's numbering (932) and is never reset, otherwise SPD's compatibility logic
   for old versions fails; `appVersionName` is the fork's own version plus the SPD base, e.g.
   `0.1.0-spd4.0.3`. Own icon and title logo; the credits of the original stay (GPLv3).
-- **First start:** no tutorial run, straight to the main menu (→ E84).
+- **First start:** welcome screen, then the main menu; no tutorial run (→ E84). All heroes are
+  unlocked from the start.
 - **Signing:** debug builds with the debug key; releases with an own release key that must be kept safe,
   because updates only install with the same key. F-Droid builds and signs its own version.
 - Network thread, app lifecycle, foreground service and error reports: `docs/networking.md` (3.6, 5).
@@ -653,9 +654,9 @@ Things that are not obvious from the rules above:
 - **Old saves:** all co-op readers tolerate missing fields. Saves without the marker `coop_pouches` give every
   partner without one a *Velvet Pouch* on loading (E79); a running blacksmith quest hands out missing pickaxes
   (`CoopRules.handOutPickaxes`, E82). Solo saves stay on disk but can't be continued (E83).
-- **Saving:** "Save game" in the game menu (host only) saves the current slot or copies the game into another
+- **Saving:** "Save game" in the game menu (host only, easy games only) saves the current slot or copies the game into another
   slot (`CoopSaves.copySlot`); the copy stays unchanged while play continues in the current slot.
-- **Save transfer:** co-op menu → "Transfer saves" (`WndSaveTransfer`, `SaveTransfer`). The export is a zip of
+- **Save transfer:** title screen → Settings → data tab → "Transfer saves" (`WndSaveTransfer`, `SaveTransfer`). The export is a zip of
   all slots (also `game100`, `game100-last`), `coop_notes/` and the `*.dat` files (rankings, badges, journal,
   bones) as one base64url text line with the prefix `PDCOOPSAVE1.` in a `.spdkoop` file, shared like an invite.
   Import only on the title screen and offline, after confirmation: slots in the export replace slots with the

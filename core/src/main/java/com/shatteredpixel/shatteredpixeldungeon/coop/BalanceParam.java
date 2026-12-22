@@ -45,7 +45,6 @@ public enum BalanceParam {
 
 	//Downed and revive
 	REVIVE_TURNS( Group.REVIVE, 1, 8, 1, 1, 1, 1, Unit.PLAIN ),
-	REVIVE_HP( Group.REVIVE, 10, 100, 10, 10, 10, 10, Unit.PERCENT ),
 	INVOLUNTARY_REVIVE_HP( Group.REVIVE, 5, 50, 5, 20, 10, 5, Unit.PERCENT ),
 	EXHAUSTED_DURATION( Group.REVIVE, 10, 150, 10, 30, 50, 80, Unit.PLAIN ),
 	EXHAUSTED_DAMAGE( Group.REVIVE, 30, 100, 5, 90, 75, 60, Unit.PERCENT ),
@@ -180,8 +179,8 @@ public enum BalanceParam {
 	}
 
 	private String settingKey(){
-		//the revive rule changed to 1 turn / 10 % HP (2026-12): values chosen before are not used anymore
-		if (this == REVIVE_TURNS || this == REVIVE_HP) return "coop_bal_" + key() + "_v2";
+		//the revive rule changed to 1 turn (2026-12): values chosen before are not used anymore
+		if (this == REVIVE_TURNS) return "coop_bal_" + key() + "_v2";
 		return "coop_bal_" + key();
 	}
 
@@ -204,6 +203,20 @@ public enum BalanceParam {
 	public static void restoreLegacy( int strength, int count ){
 		MOB_STRENGTH.value = Math.max( MOB_STRENGTH.min, Math.min( MOB_STRENGTH.max, strength ) );
 		MOB_COUNT.value = Math.max( MOB_COUNT.min, Math.min( MOB_COUNT.max, count ) );
+	}
+
+	//only the easy game can be saved by hand
+	public static boolean savingAllowed(){
+		return currentPreset() == Difficulty.EASY;
+	}
+
+	//players only choose between easy and normal, older own values or "hard" count as normal
+	public static Difficulty offeredChoice(){
+		Difficulty chosen = chosenPreset();
+		if (chosen != Difficulty.EASY && chosen != Difficulty.MEDIUM){
+			choosePreset( chosen = Difficulty.MEDIUM );
+		}
+		return chosen;
 	}
 
 	//the difficulty the chosen values are exactly, or null for own values
@@ -263,7 +276,6 @@ public enum BalanceParam {
 		//older games get the new revive rule
 		if (!bundle.contains( REVIVE_RULE )){
 			REVIVE_TURNS.value = REVIVE_TURNS.preset( Difficulty.MEDIUM );
-			REVIVE_HP.value = REVIVE_HP.preset( Difficulty.MEDIUM );
 		}
 	}
 }

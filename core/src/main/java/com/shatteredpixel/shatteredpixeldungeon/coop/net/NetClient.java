@@ -23,6 +23,7 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.net;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -33,6 +34,8 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.CoopOverlay;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
+import java.util.LinkedHashMap;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.coop.DebugLog;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
@@ -234,6 +237,9 @@ public class NetClient {
 		return link != null && link.publicCandidate() != null;
 	}
 
+	//the host's choice for the new game: a preset, -1 for own values, -2 not known yet
+	public static int hostDifficulty = -2;
+
 	public static void chooseClass( int heroClass ){
 		Bundle b = NetSession.message("lobby");
 		b.put("cls", heroClass);
@@ -265,6 +271,33 @@ public class NetClient {
 		NetSession.sendIntent(intent);
 	}
 
+	//the talent point which waits for the host's confirmation, only one at a time
+	private static int talentIntent;
+	private static Talent pendingTalent;
+	private static long talentSince;
+
+	public static void requestTalent( Bundle intent ){
+		talentIntent = nextIntent;
+		pendingTalent = intent.getEnum( CoopInput.TALENT, Talent.class );
+		talentSince = System.currentTimeMillis();
+		submitIntent( intent, false );
+	}
+
+	//null if no talent point is waiting for the host. Gives up after a while, so a lost answer doesn't lock the talents
+	public static Talent pendingTalent(){
+		return talentIntent != 0 && System.currentTimeMillis() - talentSince < 10000 ? pendingTalent : null;
+	}
+
+	//the host's answer: the hero gets exactly the points the host has, side effects come with the next state
+	private static void confirmTalent( Bundle answer ){
+		talentIntent = 0;
+		Hero local = Party.local();
+		if (local == null || !answer.getBoolean("ok") || !answer.contains("points")) return;
+		for (LinkedHashMap<Talent, Integer> tier : local.talents){
+			if (tier.containsKey(pendingTalent)) tier.put(pendingTalent, answer.getInt("points"));
+		}
+	}
+
 	private static void setLocalReady(){
 		Hero local = Party.local();
 		if (local == null || !inGame()) return;
@@ -293,6 +326,7 @@ public class NetClient {
 			case NetSession.CONNECTED:
 				//a new session: the host knows nothing about us yet and expects a hello
 				pendingIntent = 0;
+				talentIntent = 0;
 				Bundle hello = NetSession.message("hello");
 				hello.put("version", Game.versionCode);
 				hello.put("name", "");
@@ -301,6 +335,9 @@ public class NetClient {
 			case "paused":
 				//the host's turn cut off this player's walk or action
 				if (inGame()) GameScene.flashPause();
+				break;
+			case "diff":
+				hostDifficulty = m.getInt("d");
 				break;
 			case "cont":
 				hostContinues = m.getBoolean("on");
@@ -311,6 +348,7 @@ public class NetClient {
 				plansVersion = 0;
 				predictedIntent = 0;
 				hostContinues = hostNewGame = false;
+				hostDifficulty = -2;
 				joinedRunning = m.getBoolean("ingame");
 				Net.localHeroIndex = m.getInt("hero");
 				sendFastForward();
@@ -341,6 +379,7 @@ public class NetClient {
 				}
 				break;
 			case "ir":
+				if (talentIntent != 0 && m.getInt("iid") == talentIntent) confirmTalent(m);
 				if (m.getInt("iid") == predictedIntent) predictedIntent = 0;
 				if (m.getInt("iid") == pendingIntent){
 					recordTurnTime((int) (System.currentTimeMillis() - pendingSince));
@@ -583,6 +622,20 @@ public class NetClient {
 		Net.debug("state " + u.seq + (u.keyframe ? " (keyframe)" : "") + " applied in " + (System.nanoTime() - start) / 1000000 + " ms");
 	}
 
+	//after the sprites are linked to the new state: monsters look like on the host
+	//also called by a new GameScene (first state, new floor), whose sprites don't exist before
+	private static String[] lastPoses;
+
+	public static void applyPoses(){
+		String[] poses = lastPoses;
+		if (poses == null || !(Game.scene() instanceof GameScene)) return;
+		for (String entry : poses){
+			String[] p = entry.split(":", -1);
+			Actor a = Actor.findById(Integer.parseInt(p[0]));
+			if (a instanceof Mob && ((Mob) a).sprite != null) ((Mob) a).sprite.applyPose(p[1], p[2].equals("1"));
+		}
+	}
+
 	private static void applyStateInner( StateSync.Update u ){
 		StateTree.Node gameTree = u.tree.get("g");
 		StateTree.Node levelTree = u.tree.get("l");
@@ -670,6 +723,9 @@ public class NetClient {
 			plansVersion = meta.getInt("pv");
 			plans = meta.getIntArray("plans");
 		}
+		lastPoses = meta.getStringArray("poses");
+		applyPoses();
+
 		boolean[] resumable = meta.getBooleanArray("resumable");
 		canResume = resumable != null && Net.localHeroIndex < resumable.length && resumable[Net.localHeroIndex];
 		lastWait = wait;

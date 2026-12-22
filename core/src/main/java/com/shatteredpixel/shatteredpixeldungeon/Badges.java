@@ -325,6 +325,9 @@ public class Badges {
 			} catch (IOException e) {
 				global = new HashSet<>();
 			}
+			//coop fork: all heroes are available from the start, so no unlock is ever announced
+			Collections.addAll( global, Badge.UNLOCK_MAGE, Badge.UNLOCK_ROGUE, Badge.UNLOCK_HUNTRESS,
+					Badge.UNLOCK_DUELIST, Badge.UNLOCK_CLERIC );
 		}
 	}
 

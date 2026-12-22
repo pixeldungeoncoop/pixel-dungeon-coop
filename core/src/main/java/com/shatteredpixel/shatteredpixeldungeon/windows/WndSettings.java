@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.DebugLog;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -30,6 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -790,6 +792,10 @@ public class WndSettings extends WndTabbed {
 		CheckBox chkWifi;
 		ColorBlock sep2;
 		RedButton btnBackupRestore;
+		ColorBlock sep3;
+		RedButton btnBrokers;
+		RedButton btnSaves;
+		RedButton btnLog;
 
 		@Override
 		protected void createChildren() {
@@ -867,6 +873,38 @@ public class WndSettings extends WndTabbed {
 				};
 				add(btnBackupRestore);
 			}
+
+			//coop fork: only on the title screen, neither may change under a running game
+			if (ShatteredPixelDungeon.scene() instanceof TitleScene) {
+
+				sep3 = new ColorBlock(1, 1, 0xFF000000);
+				add(sep3);
+
+				btnBrokers = new RedButton( Messages.get(WndCoopMenu.class, "brokers") ){
+					@Override
+					protected void onClick() {
+						ShatteredPixelDungeon.scene().addToFront(new WndCoopBrokers());
+					}
+				};
+				add(btnBrokers);
+
+				btnSaves = new RedButton( Messages.get(WndCoopMenu.class, "saves") ){
+					@Override
+					protected void onClick() {
+						ShatteredPixelDungeon.scene().addToFront(new WndSaveTransfer());
+					}
+				};
+				add(btnSaves);
+			}
+
+			//also in a running game, to report something right away
+			btnLog = new RedButton( Messages.get(DebugLog.class, "share") ){
+				@Override
+				protected void onClick() {
+					DebugLog.share();
+				}
+			};
+			add(btnLog);
 		}
 
 		@Override
@@ -909,6 +947,19 @@ public class WndSettings extends WndTabbed {
 				btnBackupRestore.setRect(0, pos + GAP, width, BTN_HEIGHT);
 				pos = btnBackupRestore.bottom();
 			}
+
+			if (sep3 != null){
+				sep3.size(width, 1);
+				sep3.y = pos + GAP;
+				pos = sep3.y + 1;
+
+				btnBrokers.setRect(0, pos + GAP, width, BTN_HEIGHT);
+				btnSaves.setRect(0, btnBrokers.bottom() + GAP, width, BTN_HEIGHT);
+				pos = btnSaves.bottom();
+			}
+
+			btnLog.setRect(0, pos + GAP, width, BTN_HEIGHT);
+			pos = btnLog.bottom();
 
 			height = pos;
 

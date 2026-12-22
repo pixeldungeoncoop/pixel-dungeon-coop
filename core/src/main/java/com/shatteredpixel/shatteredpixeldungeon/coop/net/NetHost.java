@@ -23,6 +23,8 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.net;
 
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
@@ -30,6 +32,8 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopOverlay;
@@ -64,6 +68,21 @@ import java.util.TreeMap;
  * The host side of an online game: runs the game, sends states and prompts, applies the client's intents (4.1).
  */
 public class NetHost {
+
+	//the difficulty player 2 was told last: a preset, -1 for own values, -2 nothing yet
+	private static int sentDifficulty = -2;
+
+	//player 2 sees the difficulty the host has chosen for the new game
+	public static void sendDifficulty(){
+		if (!clientWelcomed || inGame()) return;
+		BalanceParam.Difficulty d = BalanceParam.chosenPreset();
+		int value = d == null ? -1 : d.ordinal();
+		if (value == sentDifficulty) return;
+		sentDifficulty = value;
+		Bundle b = NetSession.message("diff");
+		b.put("d", value);
+		NetSession.send(b);
+	}
 
 	//class chosen by the client in the lobby, -1 if none yet
 	public static int clientClass = -1;
@@ -344,6 +363,7 @@ public class NetHost {
 				}
 				clientName = m.getString("name");
 				clientWelcomed = true;
+				sentDifficulty = -2;
 				partnerAway = false;
 				lastIntent = 0;
 				closeLostWindow();
@@ -463,6 +483,10 @@ public class NetHost {
 			//true if the hero still waits for input, e.g. because the target couldn't be reached
 			r.put("again", h != null && Actor.currentActor() == h && h.ready);
 			r.put("turn", turn);
+			//the points the hero really has now, the client shows nothing before
+			if (ok && CoopInput.T_TALENT.equals(intent.getString(CoopInput.TYPE))){
+				r.put("points", h.pointsInTalent(intent.getEnum(CoopInput.TALENT, Talent.class)));
+			}
 			//the intent opened a prompt (e.g. the target of a wand), which follows this answer
 			synchronized (NetHost.class){ r.put("prompt", nextPromptId != promptsBefore); }
 			captureIfIdle();
@@ -623,6 +647,14 @@ public class NetHost {
 				boolean[] resumable = new boolean[Party.size()];
 				for (int i = 0; i < resumable.length; i++) resumable[i] = Party.get(i).lastAction != null;
 				meta.put("resumable", resumable);
+
+				//what the monsters look like, see CharSprite.pose()
+				ArrayList<String> poses = new ArrayList<>();
+				for (Mob mob : Dungeon.level.mobs){
+					CharSprite s = mob.sprite;
+					if (s != null) poses.add(mob.id() + ":" + s.pose() + ":" + (s.flipHorizontal ? 1 : 0));
+				}
+				meta.put("poses", poses.toArray(new String[0]));
 
 				long built = System.nanoTime();
 				boolean levelChanged = Dungeon.depth != lastDepth || Dungeon.branch != lastBranch;

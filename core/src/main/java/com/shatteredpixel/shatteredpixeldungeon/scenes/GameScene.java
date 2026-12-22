@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.PingButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.PingIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetChat;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetBag;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopSaves;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndNetJoin;
 import com.shatteredpixel.shatteredpixeldungeon.ui.PauseFlash;
@@ -900,6 +901,9 @@ public class GameScene extends PixelScene {
 
 		if (!invVisible) toggleInvPane();
 		fadeIn();
+
+		//online client: the new sprites take over the host's monster poses
+		if (!runLogic) NetClient.applyPoses();
 
 		//online clients get the state from the host and only calculate what their heroes see
 		if (!runLogic){
@@ -1840,7 +1844,7 @@ public class GameScene extends PixelScene {
 		final int slot = GamesInProgress.curSlot;
 		final String invite = SPDSettings.coopLastInvite();
 		boolean rejoin = onlineClient && invite != null && !invite.isEmpty();
-		boolean load = Net.isHost() && Party.isCoop() && CoopSaves.hasBackup(slot);
+		boolean load = Net.isHost() && Party.isCoop() && BalanceParam.savingAllowed() && CoopSaves.hasBackup(slot);
 		if (rejoin || load) {
 			StyledButton again = new StyledButton(Chrome.Type.GREY_BUTTON_TR,
 					Messages.get(CoopSaves.class, rejoin ? "rejoin" : "load"), 9){

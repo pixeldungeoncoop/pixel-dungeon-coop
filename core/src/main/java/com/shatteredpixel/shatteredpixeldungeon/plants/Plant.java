@@ -78,12 +78,24 @@ public abstract class Plant implements Bundlable {
 
 		wither();
 		activate( ch );
+		//coop: a helpful plant also reaches the partner right next to the hero who stepped on it
+		if (ch instanceof Hero && sharedWithPartner()){
+			Hero partner = Party.partnerOf( (Hero) ch );
+			if (partner != null && Party.standing().contains( partner ) && Dungeon.level.adjacent( pos, partner.pos )){
+				activate( partner );
+			}
+		}
 		Bestiary.setSeen(getClass());
 		Bestiary.countEncounter(getClass());
 	}
 	
 	public abstract void activate( Char ch );
 	
+	private boolean sharedWithPartner(){
+		return this instanceof Sungrass || this instanceof Earthroot
+				|| this instanceof Starflower || this instanceof Mageroyal;
+	}
+
 	public void wither() {
 		Dungeon.level.uproot( pos );
 

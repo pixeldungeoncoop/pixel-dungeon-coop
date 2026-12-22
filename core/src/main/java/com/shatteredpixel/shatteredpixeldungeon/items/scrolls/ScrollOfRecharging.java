@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -43,14 +45,16 @@ public class ScrollOfRecharging extends Scroll {
 	public void doRead() {
 
 		detach(curUser.belongings.backpack);
-		Buff.affect(curUser, Recharging.class, Recharging.DURATION);
-		charge(curUser);
+		for (Hero hero : Party.withPartner(curUser)){
+			Buff.affect(hero, Recharging.class, Recharging.DURATION);
+			charge(hero);
+			SpellSprite.show( hero, SpellSprite.CHARGE );
+		}
 
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		Sample.INSTANCE.play( Assets.Sounds.CHARGEUP );
 
 		GLog.i( Messages.get(this, "surge") );
-		SpellSprite.show( curUser, SpellSprite.CHARGE );
 		identify();
 
 		readAnimation();

@@ -207,6 +207,21 @@ public class AndroidPlatformSupport extends PlatformSupport {
 	private static boolean askedForNotifications = false;
 
 	@Override
+	public void requestLocalNetworkAccess() {
+		final AndroidApplication launcher = AndroidLauncher.instance;
+		if (launcher == null || Build.VERSION.SDK_INT < 37) return;
+		launcher.runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				String permission = "android.permission.ACCESS_LOCAL_NETWORK";
+				if (launcher.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+					launcher.requestPermissions(new String[]{permission}, 1);
+				}
+			}
+		});
+	}
+
+	@Override
 	public void setOnlineSession( final boolean active, final String title, final String text ) {
 		final AndroidApplication launcher = AndroidLauncher.instance;
 		if (launcher == null) return;

@@ -26,7 +26,7 @@ allprojects {
         appJavaCompatibility = JavaVersion.VERSION_11
 
         appAndroidCompileSDK = 37   //Android 16
-        appAndroidMinSDK = 21       //Android 5.0
+        appAndroidMinSDK = 24       //Android 7.0
         appAndroidTargetSDK = 37    //Android 16
 
         gdxVersion = '1.14.2'
