@@ -346,7 +346,7 @@ Implementation:
   and on pause. In an easy game a copy of the last save can be loaded after game over.
 - All saves, rankings, badges and the journal can be exported to one file and imported on another device
   (Settings → data tab → "Transfer saves", see 10).
-- Rankings are marked "co-op" and get their own category. (→ E43)
+- The rankings only show co-op runs. (→ E43)
 - In co-op, badges are only awarded for events that clearly belong to one hero; the rest is switched off,
   so solo badges keep their meaning. (→ E43)
 
