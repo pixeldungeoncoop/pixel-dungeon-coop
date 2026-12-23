@@ -43,6 +43,7 @@ import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * The last lines of what happened (network, game log, caught errors), to be shared through a messenger
@@ -137,6 +138,14 @@ public class DebugLog {
 		return String.join(" | ", result);
 	}
 
+	private static final Pattern IPV4 = Pattern.compile("(?<![\\d.])\\d{1,3}(?:\\.\\d{1,3}){3}(?![\\d.])");
+	private static final Pattern IPV6 = Pattern.compile("(?<![\\w:.])(?=[0-9a-fA-F:]*:[0-9a-fA-F:]*:)(?=[0-9a-fA-F:]*(?:::|(?::[0-9a-fA-F]{1,4}){3}))[0-9a-fA-F:]{3,}(?:%\\w+)?");
+
+	//the log is passed on: it says nothing about where the players are
+	static String withoutAddresses( String text ){
+		return IPV6.matcher(IPV4.matcher(text).replaceAll("<IPv4>")).replaceAll("<IPv6>");
+	}
+
 	public static String text(){
 		readPrevious();
 		StringBuilder sb = new StringBuilder();
@@ -164,8 +173,7 @@ public class DebugLog {
 			sb.append("\n--- session before ---\n");
 			sb.append(previous);
 		}
-		sb.append(BalanceLog.text());
-		return sb.toString();
+		return withoutAddresses(sb.toString()) + BalanceLog.text();
 	}
 
 	//hands the log to a messenger (Android) or saves it and copies it (desktop)

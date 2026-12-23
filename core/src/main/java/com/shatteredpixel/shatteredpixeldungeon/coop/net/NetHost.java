@@ -436,10 +436,10 @@ public class NetHost {
 				NetBag.received(m);
 				break;
 			case NetSession.DEGRADED:
-				if (clientWelcomed && inGame()) GLog.w(CoopUI.systemLog(Messages.get(NetHost.class, "degraded")));
+				if (clientWelcomed && inGame() && !NetSession.newerStateWaiting()) GLog.w(CoopUI.systemLog(Messages.get(NetHost.class, "degraded")));
 				break;
 			case NetSession.RESTORED:
-				if (clientWelcomed && inGame()) GLog.p(CoopUI.systemLog(Messages.get(NetHost.class, "restored")));
+				if (clientWelcomed && inGame() && !NetSession.newerStateWaiting()) GLog.p(CoopUI.systemLog(Messages.get(NetHost.class, "restored")));
 				closeLostWindow();
 				if (partnerAway && clientWelcomed){
 					//nothing was sent while the partner was away, they get everything again

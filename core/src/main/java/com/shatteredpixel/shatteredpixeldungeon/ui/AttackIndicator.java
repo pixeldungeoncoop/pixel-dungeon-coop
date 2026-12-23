@@ -26,6 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
@@ -116,10 +117,10 @@ public class AttackIndicator extends Tag {
 	private synchronized void checkEnemies() {
 
 		candidates.clear();
-		int v = Party.local().visibleEnemies();
-		for (int i=0; i < v; i++) {
-			Mob mob = Party.local().visibleEnemy( i );
-			if ( Party.local().canAttack( mob) ) {
+		//coop: a copy, the other thread can replace the list with a shorter one meanwhile
+		Hero local = Party.local();
+		for (Mob mob : local.getVisibleEnemies()) {
+			if ( local.canAttack( mob) ) {
 				candidates.add( mob );
 			}
 		}

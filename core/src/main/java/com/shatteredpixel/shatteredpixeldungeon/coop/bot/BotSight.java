@@ -102,6 +102,8 @@ class BotSight {
 	static class EnemyInfo {
 		int pos, hp, ht;
 		boolean immune, seen, line, boss, asleep, champion;
+		//the person fights it, only for piranhas
+		boolean fought;
 		java.util.Set<String> states;
 		String name, type;
 	}
@@ -190,6 +192,7 @@ class BotSight {
 			e.asleep = m.state == m.SLEEPING;
 			e.champion = !m.buffs( ChampionEnemy.class ).isEmpty();
 			e.states = states( m );
+			e.fought = m instanceof Piranha && fought( hero, m );
 			e.immune = m.isInvulnerable( Hero.class );
 			//the partner may see enemies this hero can't: they can only be approached
 			e.seen = hero.fieldOfView != null && hero.fieldOfView[m.pos];
@@ -402,6 +405,15 @@ class BotSight {
 	private static final java.util.HashMap<Integer, Float> smell = new java.util.HashMap<>();
 	private static final int FORGET = 100;
 
+	//true while the bot plays with a person
+	static boolean withPerson = false;
+
+	//a person who fights a piranha gets help, as long as the bot is well enough
+	private static boolean fought( Hero me, Mob m ){
+		Hero partner = Party.partnerOf( me );
+		return withPerson && partner != null && !partner.isDowned() && 2 * me.HP >= me.HT && Dungeon.level.distance( partner.pos, m.pos ) <= 1;
+	}
+
 	/** who only fights when somebody attacks them or comes close: they are left alone */
 	static boolean harmless( Mob m ){
 		if (m instanceof Statue) return m.state == m.PASSIVE;
@@ -424,7 +436,7 @@ class BotSight {
 			//a piranha can't leave the water
 			if (m instanceof Piranha){
 				fields.add( flood( m.pos, true ) );
-				if (Dungeon.level.heroFOV[m.pos]){
+				if (Dungeon.level.heroFOV[m.pos] && !fought( me, m )){
 					Field bank = around( m.pos, 1 );
 					bank.edge = true;
 					fields.add( bank );

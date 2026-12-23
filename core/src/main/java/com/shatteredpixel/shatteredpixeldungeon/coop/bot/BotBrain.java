@@ -107,6 +107,8 @@ class BotBrain {
 
 	//how far from their partner the companion still looks for things, and when it comes back to them
 	private static final int LEASH = 12, FOLLOW = 15;
+	//whether it is on its way back: it doesn't turn round for something else until it is close
+	private boolean following = false;
 
 	/** the options and the numbers for the net */
 	static class Choice {
@@ -604,6 +606,7 @@ class BotBrain {
 			}
 		}
 		if (health < 0.35 && (!s.enemies.isEmpty() || health < 0.2)) todo( todo, "drink", moves.get( "drink" ) );
+		if (companion) for (BotSight.EnemyInfo e : s.enemies) if (e.fought && s.distance( s.me.pos, e.pos ) > 1) ashore( s, todo, e.pos );
 		if (s.enemies.isEmpty()){
 			if (companion && s.partner.downed){
 				int[] way = way( s, s.partner.pos );
@@ -677,6 +680,18 @@ class BotBrain {
 		}
 	}
 
+	//to the edge of the water, next to the piranha the person fights (way() doesn't lead into its pool)
+	private void ashore( BotSight s, List<String[]> todo, int piranha ){
+		int[] best = null;
+		for (int dy = -s.width; dy <= s.width; dy += s.width) for (int dx = -1; dx <= 1; dx++){
+			int cell = piranha + dy + dx;
+			if (cell == piranha || cell == s.partner.pos) continue;
+			int[] way = way( s, cell );
+			if (way != null && way[GOAL] == cell && (best == null || way[STEPS] < best[STEPS])) best = way;
+		}
+		if (best != null) todo( todo, "help", "cell " + best[GOAL] );
+	}
+
 	//the person leads: the bot comes where they point, to the stairs when they wait there, and not too far away
 	private void follow( BotSight s, List<String[]> todo, int apart ){
 		if (called >= 0){
@@ -696,9 +711,13 @@ class BotBrain {
 			todo( todo, "wait", "rest" );
 			return;
 		}
-		if (!leaving && apart <= 2) return;
+		if (!leaving && apart <= 2){
+			following = false;
+			return;
+		}
 		int[] way = way( s, s.partner.pos );
-		if (way != null && (leaving || way[STEPS] >= FOLLOW)) todo( todo, "follow", "cell " + way[BEFORE] );
+		following = way != null && (leaving || way[STEPS] >= (following ? 5 : FOLLOW));
+		if (following) todo( todo, "follow", "cell " + way[BEFORE] );
 	}
 
 	private static int rank( BotSight.EnemyInfo e ){
@@ -807,8 +826,8 @@ class BotBrain {
 		loot.addAll( shop );
 		BotSight.EnemyInfo beside = null;
 		for (BotSight.EnemyInfo e : enemies) {
-			//not into the water to a piranha
-			if (!e.immune && (!e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
+			//not into the water to a piranha, but from the edge if the person fights one
+			if (!e.immune && (!e.type.equals( "Piranha" ) || e.fought || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
 			//next to the bot the one who heals the others (a necromancer its skeleton), or else the weakest
 			if (!e.immune && s.distance( s.me.pos, e.pos ) <= 1 && (beside == null || rank( e ) < rank( beside )
 					|| rank( e ) == rank( beside ) && e.pos < beside.pos)) beside = e;
@@ -837,7 +856,9 @@ class BotBrain {
 		}
 		if (companion){
 			for (String name : new String[]{ "loot", "explore" }){
-				if (found.containsKey( name ) && s.distance( found.get( name )[GOAL], partner.pos ) > LEASH) found.remove( name );
+				//(near as the crow flies can be a long way round)
+				if (found.containsKey( name ) && (s.distance( found.get( name )[GOAL], partner.pos ) > LEASH
+						|| found.get( name )[STEPS] >= FOLLOW)) found.remove( name );
 			}
 		}
 		idle = !found.containsKey( "loot" ) && !found.containsKey( "explore" ) && enemies.isEmpty();

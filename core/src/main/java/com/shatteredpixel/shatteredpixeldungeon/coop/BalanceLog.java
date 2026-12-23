@@ -124,6 +124,11 @@ public class BalanceLog {
 			sb.append( ' ' ).append( p.key() ).append( '=' ).append( p.get() );
 		}
 		add( "config", sb.toString() );
+		//nothing of the game before belongs to this one
+		floorDepth = -1;
+		stats.clear();
+		damageBySource.clear();
+		knownHealth.clear();
 	}
 
 	//a floor was entered: the summary of the one before, and how the heroes arrive

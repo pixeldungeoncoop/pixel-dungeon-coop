@@ -281,6 +281,16 @@ public class NetSession {
 	}
 
 	//called every frame on the render thread
+	//true if a newer state of the connection is already waiting, e.g. after the app was in the background
+	static boolean newerStateWaiting(){
+		for (Object o : inbox){
+			if (!(o instanceof Bundle)) continue;
+			String type = ((Bundle) o).getString(TYPE);
+			if (DEGRADED.equals(type) || RESTORED.equals(type) || DISCONNECTED.equals(type)) return true;
+		}
+		return false;
+	}
+
 	public static void update(){
 		Object o;
 		while ((o = inbox.poll()) != null){

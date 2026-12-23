@@ -510,10 +510,10 @@ public class NetClient {
 				NetBag.received(m);
 				break;
 			case NetSession.DEGRADED:
-				if (inGame()) GLog.w(CoopUI.systemLog(Messages.get(NetClient.class, "degraded")));
+				if (inGame() && !NetSession.newerStateWaiting()) GLog.w(CoopUI.systemLog(Messages.get(NetClient.class, "degraded")));
 				break;
 			case NetSession.RESTORED:
-				if (inGame()) GLog.p(CoopUI.systemLog(Messages.get(NetClient.class, "restored")));
+				if (inGame() && !NetSession.newerStateWaiting()) GLog.p(CoopUI.systemLog(Messages.get(NetClient.class, "restored")));
 				closeLostWindow();
 				break;
 			case "bye":

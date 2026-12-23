@@ -33,6 +33,8 @@ import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
 
+import java.util.ArrayList;
+
 public class DangerIndicator extends Tag {
 	
 	public static final int COLOR	= 0xC03838;
@@ -121,9 +123,11 @@ public class DangerIndicator extends Tag {
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (Party.local().visibleEnemies() > 0) {
+		//coop: a copy, the other thread can replace the list with a shorter one meanwhile
+		ArrayList<Mob> enemies = Party.local().getVisibleEnemies();
+		if (!enemies.isEmpty()) {
 
-			Mob target = Party.local().visibleEnemy(++enemyIndex);
+			Mob target = enemies.get(++enemyIndex % enemies.size());
 
 			QuickSlotButton.target(target);
 			if (Party.local().canAttack(target)) AttackIndicator.target(target);

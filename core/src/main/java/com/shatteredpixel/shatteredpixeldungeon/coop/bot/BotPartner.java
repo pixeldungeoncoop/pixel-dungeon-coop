@@ -167,6 +167,7 @@ public class BotPartner {
 				return;
 			}
 			spendTalents( h );
+			BotSight.withPerson = true;
 			BotSight sight = new BotSight( h );
 			String[] move = brain.think( sight, net );
 			if (brain.rolledFor != null){
