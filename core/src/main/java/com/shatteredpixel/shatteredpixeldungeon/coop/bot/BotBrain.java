@@ -431,8 +431,19 @@ class BotBrain {
 		return 900 - s.me.hunger - s.partner.hunger + 300 * (s.me.food + s.partner.food) < 900;
 	}
 
-	//turns after which the heroes leave a floor, explored or not
+	//turns after which the heroes leave a floor at the latest, explored or not
 	private static final int LONG = 600;
+
+	//the part of their health from which the heroes go on: walking heals as fast as sleeping, and both make hungry
+	private static double healthy( BotSight s ){
+		return foodIsShort( s ) ? 0.5 : 0.75;
+	}
+
+	//how many turns the heroes spend on a floor before they go for the stairs: what the food allows
+	private static double patience( BotSight s ){
+		double lasts = (900 - s.me.hunger - s.partner.hunger + 300 * (s.me.food + s.partner.food)) / 2.0;
+		return Math.max( 250, Math.min( LONG, lasts - 150 ) );
+	}
 
 	private Map<String, String> itemMoves( BotSight s, List<BotSight.EnemyInfo> enemies ){
 		Map<String, String> moves = new LinkedHashMap<>();
@@ -857,14 +868,18 @@ class BotBrain {
 		int hunger = Math.max( me.hunger, partner.hunger ), meals = me.food + partner.food;
 		//(every turn makes hungry: no long search or rest when the way down is known)
 		boolean wayDown = found.containsKey( "exit" ) || s.exit >= 0 && s.distance( pos, s.exit ) <= 1;
-		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + LONG){
-			double well = foodIsShort( s ) ? 0.5 : 0.8;
+		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + patience( s )){
+			double well = healthy( s );
 			boolean hurt = me.hp < well * me.ht || partner.hp < well * partner.ht;
 			if (found.containsKey( "loot" ) || found.containsKey( "explore" ) || hurt && enemies.isEmpty()){
 				found.remove( "exit" );
 				goals.remove( "exit" );
 			}
-		} else if (!companion && found.containsKey( "exit" ) && enemies.isEmpty() && !partner.downed) found.remove( "explore" );
+		} else if (!companion && found.containsKey( "exit" ) && enemies.isEmpty() && !partner.downed){
+			//only what lies nearby is still picked up
+			found.remove( "explore" );
+			if (found.containsKey( "loot" ) && found.get( "loot" )[STEPS] > 8) found.remove( "loot" );
+		}
 		if (found.containsKey( "attack" ) && !overTrap.containsKey( "attack" ) && found.get( "attack" )[BEFORE] == partner.pos){
 			//the partner fights there already: another way, or none. Else the two change places again and again
 			char there = s.map[partner.pos];
@@ -917,8 +932,8 @@ class BotBrain {
 		} else {
 			//healthy heroes only wait for their partner
 			//(nobody recovers on a locked boss floor: sleeping until healed would never end there)
-			if (me.hp < me.ht && me.hunger < 450 && !s.locked) moves.put( "rest", "sleep" );
-			else if (partner.hp < partner.ht && partner.hunger < 450 && !s.locked || apart > s.stairs) moves.put( "rest", "rest" );
+			if (me.hp < healthy( s ) * me.ht && me.hunger < 450 && !s.locked) moves.put( "rest", "sleep" );
+			else if (partner.hp < healthy( s ) * partner.ht && partner.hunger < 450 && !s.locked || apart > s.stairs) moves.put( "rest", "rest" );
 			int place = wayDown ? -1 : searchPlace( s );
 			if (place == -1 && !wayDown){
 				//everywhere already: once more, and closer together
