@@ -77,6 +77,7 @@ are first estimates and untested.
 | Parameter | Meaning | Range (step) | Easy | Medium | Hard |
 |---|---|---|---|---|---|
 | `REVIVE_TURNS` | Turns to revive | 1–8 (1) | 1 | 1 | 1 |
+| `REVIVE_COOLDOWN` | Turns until a revived hero can be revived again | 0–100 (5) | 25 | 25 | 25 |
 | `INVOLUNTARY_REVIVE_HP` | Health, forced floor change | 5–50 % (5) | 20 | 10 | 5 |
 | `EXHAUSTED_DURATION` | Exhausted (only after a forced floor change), turns | 10–150 (10) | 30 | 50 | 80 |
 | `EXHAUSTED_DAMAGE` | Exhausted, damage | 30–100 % (5) | 90 | 75 | 60 |

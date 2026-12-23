@@ -618,7 +618,7 @@ class BotBrain {
 		if (s.enemies.isEmpty()){
 			if (companion && s.partner.downed){
 				int[] way = way( s, s.partner.pos );
-				if (way != null) todo( todo, "help", "cell " + way[GOAL] );
+				if (way != null) todo( todo, "help", s.partner.wait > 0 && apart <= 1 ? "rest" : "cell " + way[GOAL] );
 			}
 			for (BotSight.ItemInfo i : s.items){
 				if (i.name.equals( "TengusMask" ) || i.name.equals( "KingsCrown" )){
@@ -951,6 +951,8 @@ class BotBrain {
 		if (found.containsKey( "partner" ) && !overTrap.containsKey( "partner" )){
 			//walking onto a standing partner would swap the places
 			moves.put( "partner", "cell " + found.get( "partner" )[partner.downed ? GOAL : BEFORE] );
+			//was revived only a short time ago
+			if (partner.downed && partner.wait > 0 && apart <= 1) moves.put( "partner", "rest" );
 		}
 		if (!enemies.isEmpty()){
 			int best = -1, bestDist = -1;

@@ -45,6 +45,7 @@ public enum BalanceParam {
 
 	//Downed and revive
 	REVIVE_TURNS( Group.REVIVE, 1, 8, 1, 1, 1, 1, Unit.PLAIN ),
+	REVIVE_COOLDOWN( Group.REVIVE, 0, 100, 5, 25, 25, 25, Unit.PLAIN ),
 	INVOLUNTARY_REVIVE_HP( Group.REVIVE, 5, 50, 5, 20, 10, 5, Unit.PERCENT ),
 	EXHAUSTED_DURATION( Group.REVIVE, 10, 150, 10, 30, 50, 80, Unit.PLAIN ),
 	EXHAUSTED_DAMAGE( Group.REVIVE, 30, 100, 5, 90, 75, 60, Unit.PERCENT ),

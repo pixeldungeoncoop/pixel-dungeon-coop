@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceLog;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopAlchemy;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Exhausted;
+import com.shatteredpixel.shatteredpixeldungeon.coop.ReviveCooldown;
 import com.shatteredpixel.shatteredpixeldungeon.coop.ReviveShield;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Downed;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
@@ -1643,6 +1644,13 @@ public class Hero extends Char {
 		}
 
 		if (Dungeon.level.adjacent( pos, partner.pos )){
+			//revived only a short time ago: takes no turn
+			int wait = ReviveCooldown.turns( partner );
+			if (wait > 0){
+				GLog.w( Messages.get(ReviveCooldown.class, "wait", CoopUI.logName(partner), wait) );
+				ready();
+				return false;
+			}
 			action.progress++;
 			sprite.turnTo( pos, partner.pos );
 			if (action.progress >= BalanceParam.REVIVE_TURNS.get()){
@@ -1677,6 +1685,8 @@ public class Hero extends Char {
 		if (reviver == null) Buff.affect(this, Exhausted.class, BalanceParam.EXHAUSTED_DURATION.get());
 		//can't be harmed until this hero has taken their first turn
 		Buff.affect(this, ReviveShield.class);
+		int wait = BalanceParam.REVIVE_COOLDOWN.get();
+		if (wait > 0) Buff.prolong(this, ReviveCooldown.class, wait);
 		if (sprite != null){
 			sprite.revive();
 			sprite.showStatus(CharSprite.POSITIVE, Messages.get(Downed.class, "revived_status"));
@@ -1703,7 +1713,9 @@ public class Hero extends Char {
 		BalanceLog.down( this, cause );
 		CoopState.lastDownedCause = cause;
 		if (sprite != null) sprite.die();
-		GLog.n( Messages.get(Downed.class, "downed", CoopUI.logName(this)) );
+		int wait = ReviveCooldown.turns( this );
+		if (wait > 0) GLog.n( Messages.get(ReviveCooldown.class, "downed", CoopUI.logName(this), wait) );
+		else GLog.n( Messages.get(Downed.class, "downed", CoopUI.logName(this)) );
 		Sample.INSTANCE.play( Assets.Sounds.DEATH, 0.7f );
 		GameScene.flash(0x80FF0000);
 		BuffIndicator.refreshHero();

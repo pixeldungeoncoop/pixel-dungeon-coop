@@ -49,6 +49,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.ReviveCooldown;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
 import com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
@@ -98,6 +99,8 @@ class BotSight {
 		boolean rage;
 		java.util.Set<String> states;
 		boolean downed;
+		//turns until they can be revived again
+		int wait;
 	}
 
 	static class EnemyInfo {
@@ -270,6 +273,7 @@ class BotSight {
 		i.str = h.STR();
 		i.cls = h.heroClass.ordinal();
 		i.downed = h.isDowned();
+		i.wait = ReviveCooldown.turns( h );
 		for (Item item : h.belongings) if (edible( item )) i.food += item.quantity();
 		i.room = h.belongings.backpack.capacity() - h.belongings.backpack.items.size();
 		return i;

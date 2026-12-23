@@ -208,6 +208,8 @@ Input always went explicitly through `Party.acting()`.
 - **Reviving:** the partner stands next to them and interacts. It takes 1 turn and can be cancelled by own
   input; attacks and damage don't interrupt it. The hero comes back with 1 HP and is invulnerable until
   their first own turn (`ReviveShield`). (→ E36, E38)
+- **Not again at once:** for 25 turns after getting up (`REVIVE_COOLDOWN`) a hero can't be revived by the
+  partner again. If they fall before that, the partner has to hold out alone (`ReviveCooldown`).
 - **Exhausted:** a hero who gets up again through an involuntary floor change has the new debuff `Exhausted`
   for 50 turns: less damage and accuracy, values in `BalanceParam`. A hero revived by the partner isn't
   exhausted. (→ E25, E36)
