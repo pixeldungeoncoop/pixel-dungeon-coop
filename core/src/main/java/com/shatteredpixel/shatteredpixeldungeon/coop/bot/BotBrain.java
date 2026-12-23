@@ -23,6 +23,7 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,7 +82,7 @@ class BotBrain {
 	private static final List<String> CAST = Arrays.asList( "ScrollOfTerror", "ScrollOfDread", "ScrollOfMirrorImage",
 			"ScrollOfPrismaticImage", "ScrollOfRetribution", "ScrollOfPsionicBlast" );
 	//wands which don't hurt an enemy they are pointed at
-	private static final List<String> NO_WEAPON = Arrays.asList( "WandOfWarding", "WandOfRegrowth" );
+	private static final List<String> NO_WEAPON = Arrays.asList( "WandOfRegrowth" );
 	private static final List<String> FLEE = Arrays.asList( "ScrollOfTeleportation", "PotionOfInvisibility",
 			"PotionOfHaste", "PotionOfStamina" );
 	private static final int CLASSES = 6;
@@ -492,15 +493,21 @@ class BotBrain {
 		for (BotSight.EnemyInfo e : enemies) if (target == null && e.line && e.seen && !e.immune) target = e;
 		if (target != null){
 			boolean near = s.distance( s.me.pos, target.pos ) <= 1;
+			boolean crowded = s.distance( s.partner.pos, target.pos ) <= 1;
+			String shot = null;
+			//the staff and wands first. A ward is set up in front of the enemy, fire and lightning also hit who stands beside it
 			for (BotSight.ItemInfo i : s.items){
-				String action;
-				if ((i.kind.equals( "wand" ) || i.name.equals( "MagesStaff" )) && i.n > 0 && !i.cursed && !NO_WEAPON.contains( i.name )) action = "ZAP";
-				else if (i.kind.equals( "missile" ) && !near) action = "THROW";
-				else if (i.kind.equals( "bow" ) && !near) action = "SHOOT";
-				else continue;
-				moves.put( "shoot", "aim " + i.id + " " + action + " " + target.pos );
-				break;
+				if (shot != null || !i.kind.equals( "wand" ) && !i.name.equals( "MagesStaff" ) || i.n <= 0 || i.cursed
+						|| NO_WEAPON.contains( i.name ) || near && i.name.equals( "WandOfWarding" )
+						|| crowded && (i.name.equals( "WandOfFireblast" ) || i.name.equals( "WandOfLightning" ))) continue;
+				shot = i.id + " ZAP ";
 			}
+			if (!near) for (BotSight.ItemInfo i : s.items){
+				if (shot != null) break;
+				if (i.kind.equals( "missile" )) shot = i.id + " THROW ";
+				else if (i.kind.equals( "bow" )) shot = i.id + " SHOOT ";
+			}
+			if (shot != null) moves.put( "shoot", "aim " + shot + target.pos );
 			//gas and fire spread: not beside one of the heroes
 			if (s.distance( s.me.pos, target.pos ) >= 3 && s.distance( s.partner.pos, target.pos ) >= 3){
 				BotSight.ItemInfo use = first( s, HURL );
@@ -546,8 +553,9 @@ class BotBrain {
 		return false;
 	}
 
+	//of what the hero wears. The mage keeps the staff: no other weapon is better
 	private static int wornTier( BotSight s, String kind ){
-		for (BotSight.ItemInfo i : s.items) if (i.kind.equals( kind ) && i.worn) return i.tier;
+		for (BotSight.ItemInfo i : s.items) if (i.kind.equals( kind ) && i.worn) return i.name.equals( "MagesStaff" ) ? 9 : i.tier;
 		return 0;
 	}
 
@@ -623,6 +631,14 @@ class BotBrain {
 			todo( todo, "eat", moves.get( "eat" ) );
 			sellOrDrop( s, todo );
 			food( s, todo, apart );
+			//wands are worth more with the mage, whenever they meet (with a person the die has decided)
+			int mage = HeroClass.MAGE.ordinal();
+			if (!companion && s.me.cls != mage && s.partner.cls == mage && s.partner.room > 0 && !s.partner.downed && apart <= 1){
+				for (BotSight.ItemInfo i : s.items) if (i.kind.equals( "wand" ) && !i.cursed){
+					todo( todo, "give", "give " + i.id );
+					break;
+				}
+			}
 			//finding out what something is: only while both are well, and potions not beside a person
 			if (health > 0.8 && s.partner.hp > 0.6 * s.partner.ht){
 				todo( todo, "read", moves.get( "read" ) );

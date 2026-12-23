@@ -38,6 +38,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.*;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotHeart;
@@ -448,6 +449,13 @@ class BotSight {
 			for (Tengu.BombAbility bomb : m.buffs( Tengu.BombAbility.class )){
 				if (bomb.bombPos < 0) continue;
 				Field f = around( bomb.bombPos, 2 );
+				f.passes = true;
+				fields.add( f );
+			}
+			//its strong attack is announced two turns before and reaches two cells: whoever runs away at once escapes.
+			//It costs many attacks, so only who could be knocked out does
+			if (m instanceof Goo && ((Goo) m).charging() && me.HP <= ((Goo) m).strongest()){
+				Field f = around( m.pos, 2 );
 				f.passes = true;
 				fields.add( f );
 			}

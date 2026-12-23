@@ -66,6 +66,16 @@ public class Goo extends Mob {
 	private int pumpedUp = 0;
 	private int healInc = 1;
 
+	//coop: true while it announces its strong attack, for the bot
+	public boolean charging(){
+		return pumpedUp > 0;
+	}
+
+	//coop: the most its strong attack can do
+	public int strongest(){
+		return HP*2 <= HT ? 36 : 24;
+	}
+
 	@Override
 	public int damageRoll() {
 		int min = 1;

@@ -46,6 +46,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTradeItem;
@@ -257,9 +258,11 @@ public class BotPartner {
 		}
 	}
 
-	//the berserker's rage makes hits stronger by itself, the gladiator's combos would have to be used
+	//the berserker's rage makes hits stronger by itself, the gladiator's combos would have to be used.
+	//The battlemage's staff charges with every hit
 	private static HeroSubClass subclass( Hero hero ){
-		return hero.heroClass == HeroClass.WARRIOR ? HeroSubClass.BERSERKER : Random.oneOf( hero.heroClass.subClasses() );
+		return hero.heroClass == HeroClass.WARRIOR ? HeroSubClass.BERSERKER
+				: hero.heroClass == HeroClass.MAGE ? HeroSubClass.BATTLEMAGE : Random.oneOf( hero.heroClass.subClasses() );
 	}
 
 	//talents take no turn: the points go to the first talents which have room for them
@@ -287,6 +290,8 @@ public class BotPartner {
 
 	//upgrades and the like are worth most on what is worn
 	private static Item pick( Hero h, WndBag.ItemSelector selector ){
+		//the mage's staff is worth more than anything else
+		if (h.belongings.weapon instanceof MagesStaff && selector.itemSelectable( h.belongings.weapon )) return h.belongings.weapon;
 		if (h.belongings.armor != null && selector.itemSelectable( h.belongings.armor )) return h.belongings.armor;
 		if (h.belongings.weapon != null && selector.itemSelectable( h.belongings.weapon )) return h.belongings.weapon;
 		for (Item item : h.belongings){
