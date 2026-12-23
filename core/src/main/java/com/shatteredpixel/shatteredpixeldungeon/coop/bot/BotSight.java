@@ -25,6 +25,8 @@ package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ChampionEnemy;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -193,7 +195,7 @@ class BotSight {
 		}
 
 		for (Heap heap : Dungeon.level.heaps.valueList()){
-			if (heap.seen && canOpen( heap )){
+			if (heap.seen && canOpen( heap ) && !danger[heap.pos]){
 				heaps.add( heap.pos );
 				HeapInfo h = new HeapInfo();
 				h.closed = heap.type != Heap.Type.HEAP || heap.isEmpty();
@@ -287,8 +289,12 @@ class BotSight {
 	}
 
 	private static boolean canOpen( Heap heap ){
+		//Tengu's things can't be picked up
+		if (heap.peek() instanceof Tengu.BombAbility.BombItem || heap.peek() instanceof Tengu.ShockerAbility.ShockerItem) return false;
 		switch (heap.type){
 			case FOR_SALE: return false;
+			//wraiths come out of a tomb: too much for beginners
+			case TOMB: return Party.heroes.get( 0 ).lvl >= 6;
 			case LOCKED_CHEST: return Notes.keyCount( new GoldenKey( Dungeon.depth ) ) > 0;
 			case CRYSTAL_CHEST: return Notes.keyCount( new CrystalKey( Dungeon.depth ) ) > 0;
 			default: return true;
@@ -341,7 +347,7 @@ class BotSight {
 			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class );
 	private static final List<Class<? extends Blob>> FIRES = Arrays.asList(
 			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class, GooWarn.class,
-			Tengu.FireAbility.FireBlob.class, Tengu.ShockerAbility.ShockerBlob.class );
+			Tengu.FireAbility.FireBlob.class );
 
 	//per cell: ? unknown, f fire and other harm in sight, g gas in sight, t known trap, w water, h tall grass, d door.
 	//Hidden traps and doors look like any other cell
@@ -384,6 +390,8 @@ class BotSight {
 		final boolean[] cells = new boolean[Dungeon.level.length()];
 		//it passes by itself: better to wait, even if the partner lies in there
 		boolean passes;
+		//no reason to walk around it, but not a place to stay: where a piranha can bite
+		boolean edge;
 	}
 
 	//where gas was seen last, and when: behind a closed door it is still there
@@ -396,18 +404,23 @@ class BotSight {
 		for (Mob m : Dungeon.level.mobs){
 			if (!Dungeon.level.visited[m.pos]) continue;
 			//a piranha can't leave the water
-			if (m instanceof Piranha) fields.add( flood( m.pos, true ) );
+			if (m instanceof Piranha){
+				fields.add( flood( m.pos, true ) );
+				if (Dungeon.level.heroFOV[m.pos]){
+					Field bank = around( m.pos, 1 );
+					bank.edge = true;
+					fields.add( bank );
+				}
+			}
 			if (m instanceof SentryRoom.Sentry) fields.add( flood( m.pos, false ) );
 			for (Tengu.BombAbility bomb : m.buffs( Tengu.BombAbility.class )){
 				if (bomb.bombPos < 0) continue;
-				Field f = new Field();
+				Field f = around( bomb.bombPos, 2 );
 				f.passes = true;
-				int w = Dungeon.level.width();
-				for (int i = 0; i < f.cells.length; i++){
-					f.cells[i] = Math.max( Math.abs( i % w - bomb.bombPos % w ), Math.abs( i / w - bomb.bombPos / w ) ) <= 2;
-				}
 				fields.add( f );
 			}
+			//its lightning strikes other cells every turn, but always around the same place
+			for (Tengu.ShockerAbility shocker : m.buffs( Tengu.ShockerAbility.class )) fields.add( around( shocker.shockerPos, 1 ) );
 		}
 		for (Class<? extends Blob> type : FIRES) if (!me.isImmune( type )){
 			Field f = new Field();
@@ -434,6 +447,15 @@ class BotSight {
 		}
 		if (!smell.isEmpty() && !me.isImmune( ToxicGas.class )) fields.add( toxic );
 		return fields;
+	}
+
+	private static Field around( int center, int reach ){
+		Field f = new Field();
+		int w = Dungeon.level.width();
+		for (int i = 0; i < f.cells.length; i++){
+			f.cells[i] = Math.max( Math.abs( i % w - center % w ), Math.abs( i / w - center / w ) ) <= reach;
+		}
+		return f;
 	}
 
 	private static boolean spread( boolean[] cells, Class<? extends Blob> type ){
@@ -473,7 +495,7 @@ class BotSight {
 		boolean[] danger = new boolean[Dungeon.level.length()];
 		boolean rescue = Party.partnerOf( me ).isDowned() && me.HP >= 0.7f * me.HT;
 		for (Field f : fields( me )){
-			if (f.cells[me.pos] || rescue && !f.passes) continue;
+			if (f.edge || f.cells[me.pos] || rescue && !f.passes) continue;
 			for (int i = 0; i < danger.length; i++) danger[i] |= f.cells[i];
 		}
 		return danger;
@@ -488,7 +510,10 @@ class BotSight {
 			inside = true;
 			passes |= f.passes;
 		}
-		if (!inside || !passes && Party.partnerOf( me ).isDowned() && me.HP >= 0.4f * me.HT) return -1;
+		//water puts out the fire on a hero and washes off caustic ooze, if it is near enough to be worth the way
+		int far = me.flying ? 0 : me.buff( Ooze.class ) != null ? 10 : me.buff( Burning.class ) != null ? 5 : 0;
+		boolean swim = far > 0;
+		if (!swim && (!inside || !passes && Party.partnerOf( me ).isDowned() && me.HP >= 0.4f * me.HT)) return -1;
 		boolean[] danger = new boolean[Dungeon.level.length()];
 		for (Field f : fields) for (int i = 0; i < danger.length; i++) danger[i] |= f.cells[i];
 		int[] steps = new int[danger.length];
@@ -498,8 +523,12 @@ class BotSight {
 		int best = -1, least = Integer.MAX_VALUE;
 		while (!todo.isEmpty()){
 			int from = todo.poll();
-			if (steps[from] >= least) break;
-			if (!danger[from]){
+			if (swim){
+				if (steps[from] > far) swim = false;
+				else if (Dungeon.level.water[from] && !danger[from]) return from;
+			}
+			if (!swim && (!inside || steps[from] >= least)) break;
+			if (inside && !danger[from]){
 				int price = steps[from];
 				for (int n : PathFinder.NEIGHBOURS8) if (danger[from + n]){
 					price += 2;

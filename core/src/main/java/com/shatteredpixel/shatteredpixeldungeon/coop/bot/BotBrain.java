@@ -672,10 +672,15 @@ class BotBrain {
 
 	//the first cell of the way: the game doesn't know which cells the bot walks around
 	private static String firstStep( BotSight s, String move, int blocked ){
-		if (!move.startsWith( "cell " )) return move;
-		int goal = target( move ), start = s.me.pos, w = s.width;
-		if (goal == start) return move;
-		int[] before = new int[s.map.length];
+		if (!move.startsWith( "cell " ) || target( move ) == s.me.pos) return move;
+		int step = step( s.map, s.width, s.me.pos, target( move ), blocked );
+		return step < 0 ? null : "cell " + step;
+	}
+
+	//the first cell on the way, the goal itself if there is none. With a cell that is blocked: -1 if there is none
+	private static int step( char[] map, int w, int start, int goal, int blocked ){
+		if (goal == start) return goal;
+		int[] before = new int[map.length];
 		Arrays.fill( before, -1 );
 		if (blocked >= 0) before[blocked] = blocked;
 		before[start] = start;
@@ -685,17 +690,47 @@ class BotBrain {
 			int cell = queue.poll();
 			if (cell == goal && goal != blocked){
 				while (before[cell] != start) cell = before[cell];
-				return "cell " + cell;
+				return cell;
 			}
-			if (s.map[cell] != '.' && cell != start) continue;
+			if (map[cell] != '.' && cell != start) continue;
 			for (int d : new int[]{ -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 }){
 				int n = cell + d;
-				if (n < 0 || n >= before.length || before[n] != -1 || s.map[n] != '.' && n != goal) continue;
+				if (n < 0 || n >= before.length || before[n] != -1 || map[n] != '.' && n != goal) continue;
 				before[n] = cell;
 				queue.add( n );
 			}
 		}
-		return blocked >= 0 ? null : move;
+		return blocked >= 0 ? -1 : goal;
+	}
+
+
+	//the next move on a way which is barred by a known trap: something thrown on it from afar sets it off. Without
+	//anything to throw the bot has to walk over it. s.map has the traps open at this moment, closed has them not
+	private String pastTrap( BotSight s, char[] closed, int goal ){
+		int pos = s.me.pos, w = s.width, trap = pos;
+		Set<Integer> seen = new HashSet<>();
+		while (trap != goal && !seen.contains( trap ) && (trap == pos || closed[trap] == '.')){
+			seen.add( trap );
+			trap = step( s.map, w, trap, goal, -1 );
+		}
+		BotSight.ItemInfo missile = null;
+		for (BotSight.ItemInfo i : s.items) if (missile == null && i.kind.equals( "missile" ) && i.n > 0) missile = i;
+		if (missile != null && closed[trap] != '.' && s.ground[trap] == 't') for (int least = 3; least >= 2; least--){
+			int place = -1;
+			for (int d : new int[]{ -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 }){
+				for (int k = 1; k <= 6; k++){
+					int c = trap + d * k;
+					if (c < 0 || c >= closed.length || closed[c] != '.' && c != pos) break;
+					if (k < least || c != pos && step( closed, w, pos, c, trap ) < 0) continue;
+					if (place == -1 || s.distance( pos, c ) < s.distance( pos, place )
+							|| s.distance( pos, c ) == s.distance( pos, place ) && c < place) place = c;
+				}
+			}
+			if (place == -1) continue;
+			String move = place == pos ? "aim " + missile.id + " THROW " + trap : "cell " + place;
+			if (count( tried, pos + " " + move ) <= 2) return move;
+		}
+		return "cell " + step( s.map, w, pos, goal, -1 );
 	}
 
 	//whether the partner stands right beside the bot in a corridor or a door: the game finds no way past them
@@ -763,6 +798,27 @@ class BotBrain {
 		}
 		idle = !found.containsKey( "loot" ) && !found.containsKey( "explore" ) && enemies.isEmpty();
 
+		Map<String, String> overTrap = new HashMap<>();
+		List<String> barred = partner.downed ? Collections.singletonList( "partner" ) : Arrays.asList( "loot", "exit", "explore" );
+		boolean foe = false;
+		for (BotSight.EnemyInfo e : enemies) foe |= e.seen;
+		if ((!companion || partner.downed) && !foe && Collections.disjoint( found.keySet(), barred ) && pos != s.exit
+				&& (me.hp >= 0.7 * me.ht || me.hunger >= 300)){
+			//a known trap bars the only way on: over it, step by step
+			List<Integer> traps = new ArrayList<>();
+			for (int i = 0; i < s.map.length; i++) if (s.ground[i] == 't' && s.map[i] != '.') traps.add( i );
+			char[] closed = s.map.clone();
+			for (int i : traps) s.map[i] = '.';
+			if (!traps.isEmpty()) for (Map.Entry<String, int[]> way : search( s, goals ).entrySet()){
+				String name = way.getKey();
+				if (!barred.contains( name )) continue;
+				String step = pastTrap( s, closed, way.getValue()[GOAL] );
+				if (step.equals( "cell " + partner.pos )) continue;
+				found.put( name, way.getValue() );
+				overTrap.put( name, step );
+			}
+			for (int i : traps) s.map[i] = closed[i];
+		}
 		//going down early means meeting the next boss too weak: first the floor is explored and the heroes recover,
 		//unless they are starving or have been here for long
 		int hunger = Math.max( me.hunger, partner.hunger ), meals = me.food + partner.food;
@@ -779,13 +835,14 @@ class BotBrain {
 			s.map[partner.pos] = '#';
 			int[] other = search( s, Collections.singletonMap( "attack", attack ) ).get( "attack" );
 			s.map[partner.pos] = there;
-			if (other == null) found.remove( "attack" );
+			if (other == null || other[STEPS] > found.get( "attack" )[STEPS] + 6) found.remove( "attack" );
 			else found.put( "attack", other );
 		}
 		for (String name : new String[]{ "attack", "loot", "exit", "explore" }){
 			if (found.containsKey( name )) moves.put( name, "cell " + found.get( name )[GOAL] );
 		}
-		if (found.containsKey( "loot" ) && shop.contains( found.get( "loot" )[GOAL] )) moves.put( "loot", "buy " + found.get( "loot" )[GOAL] );
+		for (String name : overTrap.keySet()) if (found.containsKey( name )) moves.put( name, overTrap.get( name ) );
+		if (found.containsKey( "loot" ) && shop.contains( found.get( "loot" )[GOAL] ) && !overTrap.containsKey( "loot" )) moves.put( "loot", "buy " + found.get( "loot" )[GOAL] );
 		if (shop.contains( pos ) && !givenUp.contains( pos )) moves.put( "loot", "buy " + pos );
 		if (found.containsKey( "attack" )){
 			int goal = found.get( "attack" )[GOAL], before = found.get( "attack" )[BEFORE];
@@ -803,7 +860,7 @@ class BotBrain {
 			else moves.remove( "exit" );
 		}
 		if (!partner.downed && apart <= 1) found.remove( "partner" );
-		if (found.containsKey( "partner" )){
+		if (found.containsKey( "partner" ) && !overTrap.containsKey( "partner" )){
 			//walking onto a standing partner would swap the places
 			moves.put( "partner", "cell " + found.get( "partner" )[partner.downed ? GOAL : BEFORE] );
 		}
@@ -1032,12 +1089,22 @@ class BotBrain {
 			for (BotSight.EnemyInfo e : s.enemies) if (e.seen){
 				immune |= e.immune;
 				open |= !e.immune;
-			}
+			} else open |= e.type.equals( "Pylon" ) && !e.immune;
 			//e.g. the fists of the last boss: they can only be hurt away from it
 			if (immune && !open) order.add( order.indexOf( "explore" ), "retreat" );
 		}
 		//everything is explored, but the partner isn't at the stairs yet: wait instead of searching for doors
-		if (s.exit >= 0 && s.distance( s.me.pos, s.exit ) <= 1) order.remove( "search" );
+		if (s.exit >= 0 && s.distance( s.me.pos, s.exit ) <= 1){
+			order.remove( "search" );
+			if (!s.partner.downed) order.remove( "partner" );
+		}
+		//starving: down to the next food together, whatever is left here
+		boolean foe = false;
+		for (BotSight.EnemyInfo e : s.enemies) foe |= e.seen;
+		if (Math.max( s.me.hunger, s.partner.hunger ) >= 300 && s.me.food + s.partner.food == 0 && !s.partner.downed && s.exit >= 0 && !foe){
+			order.add( 0, "exit" );
+			if (s.distance( s.me.pos, s.exit ) <= 1 && s.distance( s.me.pos, s.partner.pos ) > s.stairs) order.add( 0, "rest" );
+		}
 		for (String name : order) if (can.containsKey( name )) return name;
 		return can.keySet().iterator().next();
 	}
