@@ -1091,7 +1091,8 @@ public class GameScene extends PixelScene {
 		if (partnerTurnHint != null){
 			boolean show = Net.partnerTurn();
 			if (show != partnerTurnHint.visible){
-				partnerTurnHint.visible = show;
+				//the bot chooses at once, this would only flicker
+				partnerTurnHint.visible = show && !NetHost.bot;
 			}
 			//stays as long as this player has to choose, gently pulsing
 			Hero me = Party.viewer();
@@ -1910,6 +1911,7 @@ public class GameScene extends PixelScene {
 	public static void showTurnBanner( Hero hero ){
 		if (scene == null) return;
 		NetChat.onTurn( hero );
+		if (NetHost.bot && hero != Party.viewer()) return;
 		//viewer, not local: on the host local() is the partner's hero while their turn is handled
 		String text = hero == Party.viewer() && Net.isOnline()
 				? Messages.get(CoopUI.class, "your_turn")
