@@ -21,6 +21,7 @@ Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Dow
 - **Knocked down, not dead.** A hero who falls is knocked down first and can be revived by the partner.
 - **Play together with Bot.** Nobody around? A bot plays the second hero, without any connection. It
   stays near you, fights at your side, helps you up and comes where you point.
+  It rolls a die for every item: half of the loot is yours.
 - **Co-op only.** With another person, every player plays their hero on their own device over the internet. There
   is no solo play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run). All six heroes are
   available from the first game on.

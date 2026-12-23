@@ -37,6 +37,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
+import com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal;
+import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
+import com.shatteredpixel.shatteredpixeldungeon.items.journal.DocumentPage;
+import com.shatteredpixel.shatteredpixeldungeon.items.journal.Guidebook;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
@@ -90,6 +95,14 @@ class BotSight {
 		boolean known, worn, cursed;
 	}
 
+	//something on the floor
+	static class HeapInfo {
+		int id;
+		String name, kind, title;
+		//closed: a chest, a tomb and the like. common: belongs to both heroes anyway
+		boolean closed, common;
+	}
+
 	static class ShopInfo {
 		int pos, tier, price;
 		String name, kind;
@@ -104,6 +117,9 @@ class BotSight {
 	final char[] map;
 	final ArrayList<EnemyInfo> enemies = new ArrayList<>();
 	final ArrayList<Integer> heaps = new ArrayList<>();
+	//the same by cell, without locked doors, and the ids of what the partner carries
+	final java.util.HashMap<Integer, HeapInfo> things = new java.util.HashMap<>();
+	final java.util.HashSet<Integer> partners = new java.util.HashSet<>();
 	//shopkeepers and the like
 	final ArrayList<Integer> npcs = new ArrayList<>();
 	final ArrayList<ShopInfo> shop = new ArrayList<>();
@@ -152,7 +168,20 @@ class BotSight {
 		}
 
 		for (Heap heap : Dungeon.level.heaps.valueList()){
-			if (heap.seen && canOpen( heap )) heaps.add( heap.pos );
+			if (heap.seen && canOpen( heap )){
+				heaps.add( heap.pos );
+				HeapInfo h = new HeapInfo();
+				h.closed = heap.type != Heap.Type.HEAP || heap.isEmpty();
+				if (!h.closed){
+					Item i = heap.peek();
+					h.id = i.itemId();
+					h.name = i.getClass().getSimpleName();
+					h.kind = kind( i );
+					h.title = i.name();
+					h.common = i instanceof Gold || i instanceof Key || i instanceof EnergyCrystal || i instanceof DocumentPage || i instanceof Guidebook;
+				}
+				things.put( heap.pos, h );
+			}
 			if (heap.seen && heap.type == Heap.Type.FOR_SALE && heap.size() == 1){
 				Item i = heap.peek();
 				ShopInfo s = new ShopInfo();
@@ -173,6 +202,7 @@ class BotSight {
 		Shopkeeper k = keeper();
 		keeper = k == null ? -1 : k.pos;
 
+		for (Item i : Party.partnerOf( hero ).belongings) partners.add( i.itemId() );
 		for (Item i : hero.belongings){
 			ItemInfo info = new ItemInfo();
 			info.id = i.itemId();
@@ -242,6 +272,13 @@ class BotSight {
 			if (m instanceof Shopkeeper && Dungeon.level.visited[m.pos]) return (Shopkeeper) m;
 		}
 		return null;
+	}
+
+	//for the log
+	String dangers(){
+		StringBuilder s = new StringBuilder();
+		for (EnemyInfo e : enemies) s.append( ' ' ).append( e.type ).append( '@' ).append( e.pos );
+		return s.toString();
 	}
 
 	//a raw blandfruit has to be cooked first

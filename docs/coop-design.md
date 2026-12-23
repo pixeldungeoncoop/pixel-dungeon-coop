@@ -436,8 +436,10 @@ Everything about state sync, transport, connecting, encryption and robustness is
   both sides. The file isn't included yet: on 2026-12-23 the net played as well as the rules, not better.
 - **The person leads:** the bot explores and collects only near them, follows when they get too far away,
   comes where they point (ping), waits at the stairs and never takes them, buys nothing with the shared gold,
-  hands over every second scroll of upgrade and potion of strength, brings food to a hungry partner and
-  helps them up.
+  brings food to a hungry partner and helps them up.
+- **Loot:** the bot rolls a die once for every item it finds, half of them it leaves to the person. It always
+  takes what belongs to both (gold, keys, energy), its own missiles, and food or dew when in need. What the
+  person points at it fetches, what they put down it leaves alone. Chests and locked doors are theirs to open.
 - **Chat:** a few messages (`BotChat`), each with a long pause. The bot doesn't understand what is written.
 - Long walks are never cut off by the bot's turns, as with fast forward on both sides.
 - Every coop save can be continued with the bot or with a person.

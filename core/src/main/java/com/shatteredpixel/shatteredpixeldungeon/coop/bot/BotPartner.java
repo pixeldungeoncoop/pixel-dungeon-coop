@@ -165,8 +165,13 @@ public class BotPartner {
 			spendTalents( h );
 			BotSight sight = new BotSight( h );
 			String[] move = brain.think( sight, net );
+			if (brain.rolledFor != null){
+				String thing = brain.rolledFor;
+				Net.debug( "bot rolled " + (brain.won ? "mine: " : "yours: ") + thing );
+				chat.say( brain.won ? "mine" : "yours", thing );
+			}
 			chat.look( sight, move[0], brain.idle );
-			Net.debug( "bot at " + h.pos + ": " + move[0] + " -> " + move[1] );
+			Net.debug( "bot at " + h.pos + ": " + move[0] + " -> " + move[1] + sight.dangers() );
 			play( h, move[1] );
 		} );
 	}

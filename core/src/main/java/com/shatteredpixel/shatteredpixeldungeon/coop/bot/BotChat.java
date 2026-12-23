@@ -78,7 +78,7 @@ class BotChat {
 			say( "hurt" );
 		} else if (s.enemies.size() >= 4){
 			say( "many" );
-		} else if (doing.startsWith( "share " ) || doing.equals( "give" ) && s.distance( s.me.pos, s.partner.pos ) <= 1){
+		} else if (doing.equals( "give" ) && s.distance( s.me.pos, s.partner.pos ) <= 1){
 			say( "gift" );
 		} else if (s.me.hunger >= 300 && s.me.food == 0){
 			say( "hungry" );

@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -40,7 +41,8 @@ import java.util.Set;
  * net gets have to stay exactly the same there and here.
  *
  * With a person as the partner (companion) some things are different from the training: the person leads. The bot
- * stays near them, doesn't take the stairs or spend the shared gold by itself, and shares the upgrades it finds.
+ * stays near them, doesn't take the stairs or spend the shared gold by itself, and rolls a die for every item it
+ * finds: it takes one half and leaves the other to the person (see mine()).
  *
  * Moves are short texts: "cell N", "rest", "sleep", "search", "item ID ACTION", "aim ID ACTION CELL", "wear ID",
  * "give ID", "sell ID", "buy CELL".
@@ -93,8 +95,6 @@ class BotBrain {
 	//worth buying
 	private static final Set<String> WANTED = new HashSet<>( GOOD );
 	static { WANTED.addAll( Arrays.asList( "PotionOfHealing", "Ankh", "Food", "Pasty", "SmallRation" ) ); }
-	//the game gives out two of each for the two heroes
-	private static final Set<String> SHARED = new HashSet<>( Arrays.asList( "PotionOfStrength", "ScrollOfUpgrade" ) );
 
 	//how far from their partner the companion still looks for things, and when it comes back to them
 	private static final int LEASH = 12, FOLLOW = 15;
@@ -124,8 +124,18 @@ class BotBrain {
 	private int lastPos;
 	private String lastSituation;
 
-	//shared items: how many of each kind the bot has used and given away
-	private final Map<String, Integer> used = new HashMap<>(), given = new HashMap<>();
+	//items on the floor by id: whether the die gave them to the bot. Rolled once, so that it can't try again
+	private final Map<Integer, Boolean> rolled = new HashMap<>();
+	private final Random die = new Random();
+	//ids of what the person has carried: what they put down stays where it is
+	private final Set<Integer> theirs = new HashSet<>();
+	//which of the two items for the subclass and the armor ability is the bot's
+	private final Map<String, Integer> chosen = new HashMap<>();
+	//the missiles the bot throws are its own
+	private final Set<String> thrown = new HashSet<>();
+	//the last roll, for the chat: the item, and who got it
+	String rolledFor;
+	boolean won;
 
 	//the cell the partner has pointed at, -1 if none
 	volatile int called = -1;
@@ -139,14 +149,30 @@ class BotBrain {
 	}
 
 	/** the name of what the bot does next, and the move */
+	//ways which would end on something that is left to the person
+	private String[] spare( BotSight s, String[] todo ){
+		if (todo[1].startsWith( "aim " ) && todo[1].contains( " THROW " )){
+			for (BotSight.ItemInfo i : s.items) if (i.kind.equals( "missile" ) && todo[1].startsWith( "aim " + i.id + " " )) thrown.add( i.name );
+		}
+		if (!todo[1].startsWith( "cell " )) return todo;
+		int cell = target( todo[1] );
+		if (cell == s.partner.pos || !leaves( s, cell )) return todo;
+		for (BotSight.EnemyInfo e : s.enemies) if (e.pos == cell) return todo;
+		givenUp.add( cell );
+		return new String[]{ "rest", "rest" };
+	}
+
 	String[] think( BotSight s, BotNet net ){
 		remember( s );
+		theirs.addAll( s.partners );
+		rolledFor = null;
 		String[] todo = chore( s );
 		if (todo == null){
 			Choice choice = options( s );
 			String name = net != null ? best( net.rate( view( s ), choice.features ), choice.moves ) : rule( s, choice.moves );
 			todo = new String[]{ name, choice.moves.get( name ) };
 		}
+		if (companion) todo = spare( s, todo );
 		lastName = todo[0];
 		lastMove = todo[1];
 		lastPos = s.me.pos;
@@ -192,8 +218,6 @@ class BotBrain {
 			}
 			//(e.g. a scroll against curses while nothing is cursed: tried again much later)
 			if (!effect) futile.put( lastMove, s.turns + (companion && lastName.equals( "upgrade" ) ? 200 : 10) );
-			else if (lastName.startsWith( "share " )) add( given, lastName.substring( 6 ) );
-			else if (lastName.startsWith( "use " )) add( used, lastName.substring( 4 ) );
 			lastMove = null;
 		}
 		//a boss floor is rebuilt when the fight starts and ends
@@ -363,7 +387,6 @@ class BotBrain {
 		for (String[] kind : new String[][]{ { "quaff", "potion", "DRINK" }, { "read", "scroll", "READ" } }){
 			for (BotSight.ItemInfo i : s.items){
 				if (!i.kind.equals( kind[1] ) || i.known && !GOOD.contains( i.name )) continue;
-				if (companion && !forMe( i.name )) continue;
 				moves.put( kind[0], "item " + i.id + " " + kind[2] );
 				break;
 			}
@@ -456,9 +479,40 @@ class BotBrain {
 		return 0;
 	}
 
-	//of the items which are there twice, every second one is for the partner
-	private boolean forMe( String name ){
-		return !SHARED.contains( name ) || count( used, name ) <= count( given, name );
+	//with a person: whether the bot may take what lies there
+	private boolean mine( BotSight s, int cell ){
+		BotSight.HeapInfo h = s.things.get( cell );
+		//(locked doors aren't in the list: the person opens them, and chests)
+		if (h == null) return false;
+		if (cell == called) return true;
+		if (h.closed) return false;
+		if (h.common) return true;
+		if (theirs.contains( h.id )) return false;
+		if (h.kind.equals( "missile" ) && thrown.contains( h.name )) return true;
+		//the bosses drop one for each hero
+		if (h.name.equals( "TengusMask" ) || h.name.equals( "KingsCrown" )){
+			if (chosen.containsKey( h.name )) return chosen.get( h.name ) == h.id;
+			chosen.put( h.name, h.id );
+			return true;
+		}
+		//in need
+		if (h.kind.equals( "food" ) && s.me.hunger >= 300 && s.me.food == 0) return true;
+		if (h.name.equals( "Dewdrop" ) && s.me.hp < 0.4 * s.me.ht) return true;
+		Boolean result = rolled.get( h.id );
+		if (result == null){
+			result = die.nextBoolean();
+			rolled.put( h.id, result );
+			if (!h.name.equals( "Dewdrop" )){
+				rolledFor = h.title;
+				won = result;
+			}
+		}
+		return result;
+	}
+
+	//walking onto an item picks it up: true if the bot must not end its way there
+	private boolean leaves( BotSight s, int cell ){
+		return companion && s.things.containsKey( cell ) && !mine( s, cell );
 	}
 
 	private static void todo( List<String[]> list, String name, String move ){
@@ -481,16 +535,7 @@ class BotBrain {
 				if (i.name.equals( "TengusMask" ) || i.name.equals( "KingsCrown" )){
 					todo( todo, "wear", "wear " + i.id );
 				} else if (GOOD.contains( i.name ) && (i.kind.equals( "potion" ) || i.kind.equals( "scroll" ))){
-					if (!companion || forMe( i.name )){
-						todo( todo, companion && SHARED.contains( i.name ) ? "use " + i.name : "upgrade",
-								"item " + i.id + (i.kind.equals( "scroll" ) ? " READ" : " DRINK") );
-					} else if (s.partner.room > 0 && !s.partner.downed){
-						if (apart <= 1) todo( todo, "share " + i.name, "give " + i.id );
-						else if (count( tried, "give" ) < 40){
-							int[] way = way( s, s.partner.pos );
-							if (way != null) todo( todo, "bring", "cell " + way[BEFORE] );
-						}
-					}
+					todo( todo, "upgrade", "item " + i.id + (i.kind.equals( "scroll" ) ? " READ" : " DRINK") );
 				}
 			}
 			todo( todo, "equip", moves.get( "equip" ) );
@@ -506,8 +551,6 @@ class BotBrain {
 		}
 		for (String[] t : todo){
 			if (!possible( s, t[1] )) continue;
-			//(counted here, not where it is planned: something else may come first)
-			if (t[0].equals( "bring" )) add( tried, "give" );
 			return t;
 		}
 		return null;
@@ -560,8 +603,11 @@ class BotBrain {
 	private void follow( BotSight s, List<String[]> todo, int apart ){
 		if (called >= 0){
 			int[] way = way( s, called );
-			if (way == null || way[STEPS] <= 1){
+			//something they point at is fetched, or opened
+			boolean thing = s.things.containsKey( called ) && s.me.pos != called;
+			if (way == null || way[STEPS] <= 1 && (!thing || add( tried, "called" ) > 6)){
 				called = -1;
+				tried.remove( "called" );
 				stay = s.turns + 10;
 			}
 			else todo( todo, "called", "cell " + (called == s.partner.pos || called == s.exit ? way[BEFORE] : way[GOAL]) );
@@ -595,11 +641,11 @@ class BotBrain {
 		}
 		Map<String, List<Integer>> goals = new LinkedHashMap<>();
 		List<Integer> loot = new ArrayList<>(), attack = new ArrayList<>();
-		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c )) loot.add( c );
+		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c ) && (!companion || mine( s, c ))) loot.add( c );
 		loot.addAll( shop );
 		for (BotSight.EnemyInfo e : enemies) {
-			//not into the water to a piranha
-			if (!e.immune && (!e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
+			//not into the water to a piranha, unless it keeps the bot from a partner who needs help
+			if (!e.immune && (partner.downed || !e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
 		}
 		goals.put( "loot", loot );
 		goals.put( "attack", attack );
@@ -665,7 +711,7 @@ class BotBrain {
 			int best = -1, bestDist = -1;
 			for (int d : new int[]{ -w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1 }){
 				int c = pos + d;
-				if (!walkable( s, c ) || c == partner.pos) continue;
+				if (!walkable( s, c ) || c == partner.pos || leaves( s, c )) continue;
 				int near = Integer.MAX_VALUE;
 				for (BotSight.EnemyInfo e : enemies) near = Math.min( near, s.distance( c, e.pos ) );
 				if (near > 0 && near > bestDist){
