@@ -457,8 +457,8 @@ class BotSight {
 				fields.add( f );
 			}
 			//its strong attack is announced two turns before and reaches two cells: whoever runs away at once escapes.
-			//It costs many attacks, so only who could be knocked out does
-			if (m instanceof Goo && ((Goo) m).charging() && me.HP <= ((Goo) m).strongest()){
+			//It costs many attacks, so only who would probably be knocked out does
+			if (m instanceof Goo && ((Goo) m).charging() && me.HP <= ((Goo) m).strong()){
 				Field f = around( m.pos, 2 );
 				f.passes = true;
 				fields.add( f );

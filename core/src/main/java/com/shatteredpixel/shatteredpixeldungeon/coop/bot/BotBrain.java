@@ -453,7 +453,8 @@ class BotBrain {
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
 		BotSight.ItemInfo healing = named( s, "PotionOfHealing" ), skin = null;
 		for (BotSight.ItemInfo i : s.items) if (skin == null && i.kind.equals( "waterskin" ) && i.n > 0) skin = i;
-		if (health < 1){
+		//(not while the last potion still works)
+		if (health < 1 && !s.me.states.contains( "Healing" )){
 			BotSight.ItemInfo use = healing != null && (health < 0.35 || skin == null) ? healing : skin;
 			if (use != null) moves.put( "drink", "item " + use.id + " DRINK" );
 		}
@@ -1175,6 +1176,8 @@ class BotBrain {
 			}
 			if (s.partner.downed) order.add( 0, "partner" );
 		} else {
+			//two fight better than one
+			if (s.partner.downed && s.partner.wait <= 0 && s.distance( s.me.pos, s.partner.pos ) <= 6) order.add( 0, "partner" );
 			boolean immune = false, open = false;
 			for (BotSight.EnemyInfo e : s.enemies) if (e.seen){
 				immune |= e.immune;

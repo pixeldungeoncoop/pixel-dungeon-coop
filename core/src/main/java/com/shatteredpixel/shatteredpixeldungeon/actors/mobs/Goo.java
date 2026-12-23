@@ -71,9 +71,10 @@ public class Goo extends Mob {
 		return pumpedUp > 0;
 	}
 
-	//coop: the most its strong attack can do
-	public int strongest(){
-		return HP*2 <= HT ? 36 : 24;
+	//coop: what its strong attack usually does. It can do twice as much, but whoever fears that runs all the time
+	//and Goo recovers in the water
+	public int strong(){
+		return HP*2 <= HT ? 18 : 12;
 	}
 
 	@Override
