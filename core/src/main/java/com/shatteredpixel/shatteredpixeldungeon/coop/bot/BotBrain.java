@@ -371,6 +371,44 @@ class BotBrain {
 		return fallback;
 	}
 
+	//steps to the end of a corridor, to search there
+	private static final int DETOUR = 6;
+
+	/** the nearest end of a corridor within a few steps where nobody has looked for a hidden door yet: a search only
+	 * finds what is right beside the hero, but that for certain. The end is left to a partner who is closer, a person
+	 * isn't expected to search there, but the bot stays near them */
+	private int deadEnd( BotSight s ){
+		int start = s.me.pos, w = s.width;
+		int[] around = { -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 };
+		int[] steps = new int[s.map.length];
+		ArrayDeque<Integer> queue = new ArrayDeque<>();
+		steps[start] = 1;
+		queue.add( start );
+		while (!queue.isEmpty()){
+			int cell = queue.poll();
+			if (cell > w && cell < s.map.length - w - 1 && s.ground[cell] != 'd' && (s.exit < 0 || s.distance( cell, s.exit ) > 1)){
+				int beside = 0, open = 0;
+				boolean fits = companion ? s.distance( s.partner.pos, cell ) <= DETOUR
+						: s.distance( s.partner.pos, cell ) >= s.distance( start, cell );
+				for (int i = 0; i < 8; i++){
+					fits &= s.map[cell + around[i]] != '?';
+					if (!walkable( s, cell + around[i] )) continue;
+					open++;
+					if (i < 4) beside++;
+				}
+				for (int c : searched.keySet()) fits &= s.distance( cell, c ) >= 2;
+				if (fits && beside <= 1 && open <= 2) return cell;
+			}
+			if (steps[cell] <= DETOUR) for (int d : around){
+				int n = cell + d;
+				if (!walkable( s, n ) || steps[n] > 0) continue;
+				steps[n] = steps[cell] + 1;
+				queue.add( n );
+			}
+		}
+		return -1;
+	}
+
 	private static boolean walkable( BotSight s, int cell ){
 		return cell >= 0 && cell < s.map.length && s.map[cell] == '.';
 	}
@@ -983,6 +1021,9 @@ class BotBrain {
 			}
 			if (place != -1) moves.put( "search", place == pos ? "search" : "cell " + place );
 		}
+		int end = !enemies.isEmpty() || s.locked || foodIsShort( s ) ? -1 : deadEnd( s );
+		s.deadEnd = end != -1;
+		if (s.deadEnd) moves.put( "search", end == pos ? "search" : "cell " + end );
 		if (inTheWay( s )) for (String name : new String[]{ "loot", "exit", "explore", "search" }){
 			if (!moves.containsKey( name ) || firstStep( s, moves.get( name ), partner.pos ) != null) continue;
 			//the heroes change places, but not back at once: one of them waits longer. A person isn't pushed around
@@ -1006,9 +1047,9 @@ class BotBrain {
 			moves.remove( "search" );
 		}
 		if (companion){
-			//a long sleep would leave the person alone, and hidden doors are theirs to look for
+			//a long sleep would leave the person alone, and hidden doors are theirs to look for, except in dead ends
 			if (moves.containsKey( "rest" )) moves.put( "rest", "rest" );
-			moves.remove( "search" );
+			if (!s.deadEnd) moves.remove( "search" );
 			//done here: stay close and wait for them
 			if (idle && !moves.containsKey( "exit" )){
 				if (apart <= 3) moves.remove( "partner" );
@@ -1185,6 +1226,10 @@ class BotBrain {
 			} else open |= e.type.equals( "Pylon" ) && !e.immune;
 			//e.g. the fists of the last boss: they can only be hurt away from it
 			if (immune && !open) order.add( order.indexOf( "explore" ), "retreat" );
+		}
+		if (s.deadEnd){
+			order.remove( "search" );
+			order.add( order.indexOf( "explore" ), "search" );
 		}
 		//everything is explored, but the partner isn't at the stairs yet: wait instead of searching for doors
 		if (s.exit >= 0 && s.distance( s.me.pos, s.exit ) <= 1){

@@ -144,6 +144,8 @@ class BotSight {
 	final char[] map;
 	//what is special about a cell, see ground()
 	final char[] ground;
+	//a dead end to search in is close by, see BotBrain.deadEnd()
+	boolean deadEnd;
 	final ArrayList<EnemyInfo> enemies = new ArrayList<>();
 	final ArrayList<Integer> heaps = new ArrayList<>();
 	//the same by cell, without locked doors, and the ids of what the partner carries
