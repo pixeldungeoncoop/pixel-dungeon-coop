@@ -1673,7 +1673,8 @@ public class Hero extends Char {
 		if (d != null) d.detach();
 		downed = false;
 		HP = Math.max(1, Math.round(HT * hpPercent));
-		Buff.affect(this, Exhausted.class, BalanceParam.EXHAUSTED_DURATION.get());
+		//only who gets up without help is exhausted
+		if (reviver == null) Buff.affect(this, Exhausted.class, BalanceParam.EXHAUSTED_DURATION.get());
 		//can't be harmed until this hero has taken their first turn
 		Buff.affect(this, ReviveShield.class);
 		if (sprite != null){

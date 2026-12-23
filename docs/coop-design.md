@@ -208,9 +208,9 @@ Input always went explicitly through `Party.acting()`.
 - **Reviving:** the partner stands next to them and interacts. It takes 1 turn and can be cancelled by own
   input; attacks and damage don't interrupt it. The hero comes back with 1 HP and is invulnerable until
   their first own turn (`ReviveShield`). (→ E36, E38)
-- **Exhausted:** after every revival (by the partner or an involuntary floor change) the hero has the new
-  debuff `Exhausted` for 50 turns: less damage and accuracy, values in `CoopBalance`. Going down thus costs
-  more than the partner's turns. (→ E25, E36)
+- **Exhausted:** a hero who gets up again through an involuntary floor change has the new debuff `Exhausted`
+  for 50 turns: less damage and accuracy, values in `BalanceParam`. A hero revived by the partner isn't
+  exhausted. (→ E25, E36)
 - **Rankings only at game over:** `Dungeon.fail(cause)` submits the rankings entry immediately in the
   original; it is called in 70 places in 57 files right after lethal damage. In co-op it only remembers the
   cause of death of that hero. The entry is submitted when both are down (`Party.allDowned()`).
