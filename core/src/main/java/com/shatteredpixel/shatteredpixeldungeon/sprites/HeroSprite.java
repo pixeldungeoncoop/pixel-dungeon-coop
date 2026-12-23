@@ -206,7 +206,10 @@ public class HeroSprite extends CharSprite {
 		if (isMoving || curAnim != run) {
 			stillFor = 0;
 		} else if (Party.isCoop() && (stillFor += Game.elapsed) > 0.15f) {
-			idle();
+			//in one step, see stopWalking(): the game's thread may start another animation right now
+			synchronized (this) {
+				if (!isMoving && curAnim == run) idle();
+			}
 		}
 
 		super.update();

@@ -672,8 +672,13 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	@Override
 	public void update() {
 		if (paused && ch != null && curAnim != null && !curAnim.looped && !finished){
-			listener.onComplete(curAnim);
-			finished = true;
+			//coop: finished first and in one step, otherwise an animation which starts right now would never end
+			synchronized (this) {
+				if (curAnim != null && !curAnim.looped && !finished){
+					finished = true;
+					listener.onComplete(curAnim);
+				}
+			}
 		}
 		
 		super.update();
