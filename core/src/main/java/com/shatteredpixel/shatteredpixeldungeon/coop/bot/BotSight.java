@@ -40,6 +40,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotHeart;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotLasher;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
@@ -174,7 +177,7 @@ class BotSight {
 
 		for (Mob m : Dungeon.level.mobs){
 			if (m instanceof NPC && Dungeon.level.heroFOV[m.pos]) npcs.add( m.pos );
-			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive()
+			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive() || harmless( m )
 					//the game shows the way to a pylon which protects the boss
 					|| (!Dungeon.level.heroFOV[m.pos] && !(m instanceof Pylon))) continue;
 			EnemyInfo e = new EnemyInfo();
@@ -397,7 +400,22 @@ class BotSight {
 	//where gas was seen last, and when: behind a closed door it is still there
 	private static com.shatteredpixel.shatteredpixeldungeon.levels.Level smelled;
 	private static final java.util.HashMap<Integer, Float> smell = new java.util.HashMap<>();
-	private static final int FORGET = 200;
+	private static final int FORGET = 100;
+
+	/** who only fights when somebody attacks them or comes close: they are left alone */
+	static boolean harmless( Mob m ){
+		if (m instanceof Statue) return m.state == m.PASSIVE;
+		if (m instanceof RotLasher){
+			for (Hero h : Party.heroes) if (Dungeon.level.distance( h.pos, m.pos ) <= 1) return false;
+			return true;
+		}
+		if (m instanceof Piranha){
+			//it can't leave the water
+			for (Hero h : Party.heroes) if (!h.isDowned() && Dungeon.level.distance( h.pos, m.pos ) <= 2) return false;
+			return true;
+		}
+		return m instanceof RotHeart;
+	}
 
 	private static ArrayList<Field> fields( Hero me ){
 		ArrayList<Field> fields = new ArrayList<>();
@@ -412,6 +430,8 @@ class BotSight {
 					fields.add( bank );
 				}
 			}
+			//they stay where they are and hit whoever comes close
+			if (m instanceof RotLasher || m instanceof RotHeart) fields.add( around( m.pos, 1 ) );
 			if (m instanceof SentryRoom.Sentry) fields.add( flood( m.pos, false ) );
 			for (Tengu.BombAbility bomb : m.buffs( Tengu.BombAbility.class )){
 				if (bomb.bombPos < 0) continue;

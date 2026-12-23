@@ -410,6 +410,30 @@ class BotBrain {
 	}
 
 	/** the moves with items: name of the option -> move */
+	private static int fills( BotSight.ItemInfo i ){
+		return i.name.equals( "Pasty" ) ? 450 : i.name.equals( "Food" ) ? 300 : 150;
+	}
+
+	//what to eat now: nothing which fills more than the hero is hungry, as long as it can wait
+	private static BotSight.ItemInfo meal( BotSight s ){
+		if (s.me.hunger < 300) return null;
+		BotSight.ItemInfo first = null, best = null;
+		for (BotSight.ItemInfo i : s.items){
+			if (!i.kind.equals( "food" )) continue;
+			if (first == null) first = i;
+			if (fills( i ) <= s.me.hunger && (best == null || fills( i ) > fills( best ))) best = i;
+		}
+		return best != null ? best : s.me.hunger >= 400 ? first : null;
+	}
+
+	//less than one and a half meals for each hero until they starve
+	private static boolean foodIsShort( BotSight s ){
+		return 900 - s.me.hunger - s.partner.hunger + 300 * (s.me.food + s.partner.food) < 900;
+	}
+
+	//turns after which the heroes leave a floor, explored or not
+	private static final int LONG = 600;
+
 	private Map<String, String> itemMoves( BotSight s, List<BotSight.EnemyInfo> enemies ){
 		Map<String, String> moves = new LinkedHashMap<>();
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
@@ -426,8 +450,8 @@ class BotBrain {
 				break;
 			}
 		}
-		BotSight.ItemInfo food = item( s, "food" );
-		if (food != null && s.me.hunger >= 300) moves.put( "eat", "item " + food.id + " EAT" );
+		BotSight.ItemInfo food = meal( s );
+		if (food != null) moves.put( "eat", "item " + food.id + " EAT" );
 
 		//better armor or a better weapon the hero is strong enough for
 		if (enemies.isEmpty()) for (String kind : new String[]{ "armor", "weapon" }){
@@ -760,11 +784,20 @@ class BotBrain {
 		Map<String, List<Integer>> goals = new LinkedHashMap<>();
 		List<Integer> loot = new ArrayList<>(), attack = new ArrayList<>();
 		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c ) && (!companion || mine( s, c ))) loot.add( c );
+		if (loot.size() > 1 && !companion && !partner.downed){
+			//not both to the same one
+			int theirs = -1;
+			for (int c : loot){
+				int d = theirs == -1 ? 1 : s.distance( partner.pos, theirs ) - s.distance( partner.pos, c );
+				if (d > 0 || d == 0 && c < theirs) theirs = c;
+			}
+			if (s.distance( partner.pos, theirs ) < s.distance( pos, theirs )) loot.remove( Integer.valueOf( theirs ) );
+		}
 		loot.addAll( shop );
 		BotSight.EnemyInfo beside = null;
 		for (BotSight.EnemyInfo e : enemies) {
-			//not into the water to a piranha, unless it keeps the bot from a partner who needs help
-			if (!e.immune && (partner.downed || !e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
+			//not into the water to a piranha
+			if (!e.immune && (!e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
 			//next to the bot the one who heals the others (a necromancer its skeleton), or else the weakest
 			if (!e.immune && s.distance( s.me.pos, e.pos ) <= 1 && (beside == null || rank( e ) < rank( beside )
 					|| rank( e ) == rank( beside ) && e.pos < beside.pos)) beside = e;
@@ -799,9 +832,9 @@ class BotBrain {
 		idle = !found.containsKey( "loot" ) && !found.containsKey( "explore" ) && enemies.isEmpty();
 
 		Map<String, String> overTrap = new HashMap<>();
-		List<String> barred = partner.downed ? Collections.singletonList( "partner" ) : Arrays.asList( "loot", "exit", "explore" );
+		List<String> barred = partner.downed ? Collections.singletonList( "partner" ) : Arrays.asList( "loot", "exit", "explore", "attack" );
 		boolean foe = false;
-		for (BotSight.EnemyInfo e : enemies) foe |= e.seen;
+		for (BotSight.EnemyInfo e : enemies) foe |= e.seen && s.distance( pos, e.pos ) <= 1;
 		if ((!companion || partner.downed) && !foe && Collections.disjoint( found.keySet(), barred ) && pos != s.exit
 				&& (me.hp >= 0.7 * me.ht || me.hunger >= 300)){
 			//a known trap bars the only way on: over it, step by step
@@ -822,14 +855,17 @@ class BotBrain {
 		//going down early means meeting the next boss too weak: first the floor is explored and the heroes recover,
 		//unless they are starving or have been here for long
 		int hunger = Math.max( me.hunger, partner.hunger ), meals = me.food + partner.food;
-		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + 1500){
-			boolean hurt = me.hp < 0.8 * me.ht || partner.hp < 0.8 * partner.ht;
+		//(every turn makes hungry: no long search or rest when the way down is known)
+		boolean wayDown = found.containsKey( "exit" ) || s.exit >= 0 && s.distance( pos, s.exit ) <= 1;
+		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + LONG){
+			double well = foodIsShort( s ) ? 0.5 : 0.8;
+			boolean hurt = me.hp < well * me.ht || partner.hp < well * partner.ht;
 			if (found.containsKey( "loot" ) || found.containsKey( "explore" ) || hurt && enemies.isEmpty()){
 				found.remove( "exit" );
 				goals.remove( "exit" );
 			}
-		}
-		if (found.containsKey( "attack" ) && found.get( "attack" )[BEFORE] == partner.pos){
+		} else if (!companion && found.containsKey( "exit" ) && enemies.isEmpty() && !partner.downed) found.remove( "explore" );
+		if (found.containsKey( "attack" ) && !overTrap.containsKey( "attack" ) && found.get( "attack" )[BEFORE] == partner.pos){
 			//the partner fights there already: another way, or none. Else the two change places again and again
 			char there = s.map[partner.pos];
 			s.map[partner.pos] = '#';
@@ -844,7 +880,7 @@ class BotBrain {
 		for (String name : overTrap.keySet()) if (found.containsKey( name )) moves.put( name, overTrap.get( name ) );
 		if (found.containsKey( "loot" ) && shop.contains( found.get( "loot" )[GOAL] ) && !overTrap.containsKey( "loot" )) moves.put( "loot", "buy " + found.get( "loot" )[GOAL] );
 		if (shop.contains( pos ) && !givenUp.contains( pos )) moves.put( "loot", "buy " + pos );
-		if (found.containsKey( "attack" )){
+		if (found.containsKey( "attack" ) && !overTrap.containsKey( "attack" )){
 			int goal = found.get( "attack" )[GOAL], before = found.get( "attack" )[BEFORE];
 			for (BotSight.EnemyInfo e : enemies){
 				if (e.pos != goal || e.seen) continue;
@@ -882,9 +918,9 @@ class BotBrain {
 			//healthy heroes only wait for their partner
 			//(nobody recovers on a locked boss floor: sleeping until healed would never end there)
 			if (me.hp < me.ht && me.hunger < 450 && !s.locked) moves.put( "rest", "sleep" );
-			else if (partner.hp < partner.ht && !s.locked || apart > s.stairs) moves.put( "rest", "rest" );
-			int place = searchPlace( s );
-			if (place == -1){
+			else if (partner.hp < partner.ht && partner.hunger < 450 && !s.locked || apart > s.stairs) moves.put( "rest", "rest" );
+			int place = wayDown ? -1 : searchPlace( s );
+			if (place == -1 && !wayDown){
 				//everywhere already: once more, and closer together
 				searched.clear();
 				gap = 2;
@@ -1077,7 +1113,7 @@ class BotBrain {
 		if (health < 0.4) order.add( 0, "drink" );
 		if (s.enemies.isEmpty()){
 			//(else nobody recovers)
-			if (health < 0.6 && s.me.hunger < 450 && !s.locked) order.add( 0, "rest" );
+			if (health < (foodIsShort( s ) ? 0.4 : 0.6) && s.me.hunger < 450 && !s.locked) order.add( 0, "rest" );
 			if (!s.partner.downed && s.distance( s.me.pos, s.partner.pos ) <= 8){
 				//looking for hidden doors goes faster in two places
 				order.remove( "partner" );
