@@ -39,18 +39,24 @@ class BotNet {
 	private static final String FILE = "bot/partner.net";
 	private static final int MAGIC = 0x50444231;
 
-	static final int VIEW = 11, CHANNELS = 7;
+	static final int VIEW = 11, CHANNELS = 13;
 	private static final int C1 = 32, C2 = 64, SIDE = (VIEW + 1) / 2, H1 = 384, H2 = 256;
 
+	//a net from before some inputs were added only gets those it knows, they come first
+	private final int channels, features;
 	private final float[] conv1, bias1, conv2, bias2, body1, bodyBias1, body2, bodyBias2, policy, policyBias;
 
 	private BotNet( DataInputStream in, int features, int options ) throws IOException {
 		if (in.readInt() != MAGIC) throw new IOException( "not a bot net" );
-		conv1 = read( in, C1 * CHANNELS * 9 );
+		conv1 = read( in, 0 );
+		channels = conv1.length / (C1 * 9);
 		bias1 = read( in, C1 );
 		conv2 = read( in, C2 * C1 * 9 );
 		bias2 = read( in, C2 );
-		body1 = read( in, H1 * (C2 * SIDE * SIDE + features) );
+		body1 = read( in, 0 );
+		this.features = body1.length / H1 - C2 * SIDE * SIDE;
+		if (channels < 1 || channels > CHANNELS || conv1.length != C1 * channels * 9 || this.features < 1
+				|| this.features > features || body1.length != H1 * (C2 * SIDE * SIDE + this.features)) throw new IOException( "the net has another shape" );
 		bodyBias1 = read( in, H1 );
 		body2 = read( in, H2 * H1 );
 		bodyBias2 = read( in, H2 );
@@ -68,10 +74,12 @@ class BotNet {
 		}
 	}
 
+	//expected: 0 if the net itself says how much there is
 	private static float[] read( DataInputStream in, int expected ) throws IOException {
-		if (in.readInt() != expected) throw new IOException( "the net has another shape" );
-		float[] result = new float[expected];
-		for (int i = 0; i < expected; i++) result[i] = half( in.readUnsignedShort() );
+		int size = in.readInt();
+		if (size < 0 || size > 4000000 || expected > 0 && size != expected) throw new IOException( "the net has another shape" );
+		float[] result = new float[size];
+		for (int i = 0; i < size; i++) result[i] = half( in.readUnsignedShort() );
 		return result;
 	}
 
@@ -84,11 +92,11 @@ class BotNet {
 
 	/** the value of every option, higher is better */
 	float[] rate( float[] view, float[] features ){
-		float[] a = convolve( view, CHANNELS, VIEW, conv1, bias1, C1, 1 );
+		float[] a = convolve( view, channels, VIEW, conv1, bias1, C1, 1 );
 		float[] b = convolve( a, C1, VIEW, conv2, bias2, C2, 2 );
-		float[] joined = new float[b.length + features.length];
+		float[] joined = new float[b.length + this.features];
 		System.arraycopy( b, 0, joined, 0, b.length );
-		System.arraycopy( features, 0, joined, b.length, features.length );
+		System.arraycopy( features, 0, joined, b.length, this.features );
 		return layer( layer( layer( joined, body1, bodyBias1, true ), body2, bodyBias2, true ), policy, policyBias, false );
 	}
 

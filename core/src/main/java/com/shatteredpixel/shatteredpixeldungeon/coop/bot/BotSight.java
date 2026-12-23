@@ -24,6 +24,9 @@
 package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ChampionEnemy;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -84,17 +87,19 @@ class BotSight {
 		int pos, hp, ht, lvl, hunger, shield, str, cls, food, room;
 		//a berserker whose rage is complete
 		boolean rage;
+		java.util.Set<String> states;
 		boolean downed;
 	}
 
 	static class EnemyInfo {
 		int pos, hp, ht;
-		boolean immune, seen, line, boss;
+		boolean immune, seen, line, boss, asleep, champion;
+		java.util.Set<String> states;
 		String name, type;
 	}
 
 	static class ItemInfo {
-		int id, n, tier, str, value;
+		int id, n, tier, str, value, level;
 		String name, kind;
 		boolean known, worn, cursed;
 	}
@@ -119,6 +124,8 @@ class BotSight {
 	final int index;
 	//per cell: ? unknown, . walkable, # blocked
 	final char[] map;
+	//what is special about a cell, see ground()
+	final char[] ground;
 	final ArrayList<EnemyInfo> enemies = new ArrayList<>();
 	final ArrayList<Integer> heaps = new ArrayList<>();
 	//the same by cell, without locked doors, and the ids of what the partner carries
@@ -152,6 +159,8 @@ class BotSight {
 			else map[i] = Dungeon.level.passable[i] && !danger[i] ? '.' : '#';
 		}
 
+		ground = ground();
+
 		for (Mob m : Dungeon.level.mobs){
 			if (m instanceof NPC && Dungeon.level.heroFOV[m.pos]) npcs.add( m.pos );
 			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive()
@@ -164,6 +173,9 @@ class BotSight {
 			e.hp = m.HP;
 			e.ht = m.HT;
 			e.boss = Char.hasProp( m, Char.Property.BOSS );
+			e.asleep = m.state == m.SLEEPING;
+			e.champion = !m.buffs( ChampionEnemy.class ).isEmpty();
+			e.states = states( m );
 			e.immune = m.isInvulnerable( Hero.class );
 			//the partner may see enemies this hero can't: they can only be approached
 			e.seen = hero.fieldOfView != null && hero.fieldOfView[m.pos];
@@ -220,6 +232,7 @@ class BotSight {
 			info.cursed = i.cursed && i.cursedKnown;
 			info.tier = i instanceof Armor ? ((Armor) i).tier : i instanceof MeleeWeapon ? ((MeleeWeapon) i).tier : 0;
 			info.str = i instanceof Armor ? ((Armor) i).STRReq() : i instanceof MeleeWeapon ? ((MeleeWeapon) i).STRReq() : 0;
+			info.level = i.visiblyUpgraded();
 			info.value = Shopkeeper.canSell( i ) ? i.value() : 0;
 			items.add( info );
 		}
@@ -235,6 +248,7 @@ class BotSight {
 		i.hunger = hunger != null ? hunger.hunger() : 0;
 		i.shield = h.shielding();
 		i.rage = ActionIndicator.actionOf( h ) instanceof Berserk;
+		i.states = states( h );
 		i.str = h.STR();
 		i.cls = h.heroClass.ordinal();
 		i.downed = h.isDowned();
@@ -312,6 +326,46 @@ class BotSight {
 		if (i instanceof MagesStaff) return ((MagesStaff) i).seemsEmpty() ? 0 : 1;
 		if (i instanceof Wand) return ((Wand) i).seemsEmpty() ? 0 : ((Wand) i).curChargeKnown ? ((Wand) i).curCharges : 1;
 		return i.quantity();
+	}
+
+	private static final Class<?>[] GASES = {
+			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class };
+	private static final Class<?>[] FIRES = {
+			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class, GooWarn.class };
+
+	//per cell: ? unknown, f fire and other harm in sight, g gas in sight, t known trap, w water, h tall grass, d door.
+	//Hidden traps and doors look like any other cell
+	static char[] ground(){
+		char[] ground = new char[Dungeon.level.length()];
+		for (int i = 0; i < ground.length; i++){
+			if (!Dungeon.level.visited[i] && !Dungeon.level.mapped[i]) ground[i] = '?';
+			else switch (Dungeon.level.map[i]){
+				case Terrain.TRAP: ground[i] = 't'; break;
+				case Terrain.WATER: ground[i] = 'w'; break;
+				case Terrain.HIGH_GRASS: case Terrain.FURROWED_GRASS: ground[i] = 'h'; break;
+				case Terrain.DOOR: case Terrain.OPEN_DOOR: case Terrain.LOCKED_DOOR: case Terrain.CRYSTAL_DOOR:
+				case Terrain.HERO_LKD_DR: ground[i] = 'd'; break;
+				default: ground[i] = '.';
+			}
+		}
+		spread( ground, GASES, 'g' );
+		spread( ground, FIRES, 'f' );
+		return ground;
+	}
+
+	private static void spread( char[] ground, Class<?>[] types, char sign ){
+		for (Class<?> type : types){
+			Blob blob = Dungeon.level.blobs.get( type );
+			if (blob == null || blob.volume == 0 || blob.cur == null) continue;
+			for (int i = 0; i < ground.length; i++) if (blob.cur[i] > 0 && Dungeon.level.heroFOV[i]) ground[i] = sign;
+		}
+	}
+
+	//what the game shows as the state of a hero or an enemy
+	static java.util.Set<String> states( Char c ){
+		java.util.Set<String> states = new java.util.TreeSet<>();
+		for (Buff b : c.buffs()) if (b.icon() != BuffIndicator.NONE) states.add( b.getClass().getSimpleName() );
+		return states;
 	}
 
 	private static final Class<?>[] HARMFUL = {

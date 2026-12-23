@@ -86,8 +86,17 @@ class BotBrain {
 			"PotionOfHaste", "PotionOfStamina" );
 	private static final int CLASSES = 6;
 	private static final int ENEMIES = 3;
+	//what a hero or enemy can suffer from or enjoy
+	private static final List<String> STATES = Arrays.asList( (
+			"Poison Burning Bleeding Paralysis Frost Chill Slow Roots Cripple "
+			+ "Ooze Corrosion Weakness Vulnerable Hex Daze Blindness Vertigo Charm "
+			+ "Terror Dread Amok MagicalSleep Drowsy Degrade MagicImmune Haste Adrenaline "
+			+ "Invisibility Levitation Barkskin Bless Healing Stamina Doom").split( " " ) );
+	private static final int LOOK_BACK = 4;
 	static final int FEATURES = 30 + 5 * ENEMIES + 8 + OPTIONS.length + 2 * CLASSES
-			+ 2 * (TYPES.size() + 1) + POTIONS.size() + SCROLLS.size() + 2;
+			+ 2 * (TYPES.size() + 1) + POTIONS.size() + SCROLLS.size() + 2
+			//later still: rage, upgrades, states, sleeping and champion enemies, what happened before
+			+ 2 + 4 + 3 * STATES.size() + 2 * ENEMIES + 2 * OPTIONS.length + 6;
 
 	//identified potions and scrolls which are worth using at any time
 	private static final Set<String> GOOD = new HashSet<>( Arrays.asList( "PotionOfStrength", "PotionOfExperience",
@@ -111,7 +120,8 @@ class BotBrain {
 	//what the bot remembers about the floor: goals which led nowhere, and when it was entered
 	private int depth = 0;
 	private boolean locked = false;
-	private float cleared, arrived;
+	private float cleared;
+	float arrived;
 	private final Set<Integer> givenUp = new HashSet<>();
 	private final Set<Integer> dropped = new HashSet<>();
 	private final Map<String, Integer> tried = new HashMap<>();
@@ -123,6 +133,9 @@ class BotBrain {
 	private String lastName, lastMove;
 	private int lastPos;
 	private String lastSituation;
+	//the last choices between the options, and how everyone was then
+	final ArrayList<String> choices = new ArrayList<>();
+	final ArrayList<double[]> healths = new ArrayList<>();
 
 	//items on the floor by id: whether the die gave them to the bot. Rolled once, so that it can't try again
 	private final Map<Integer, Boolean> rolled = new HashMap<>();
@@ -171,6 +184,12 @@ class BotBrain {
 			Choice choice = options( s );
 			String name = net != null ? best( net.rate( view( s ), choice.features ), choice.moves ) : rule( s, choice.moves );
 			todo = new String[]{ name, choice.moves.get( name ) };
+			choices.add( name );
+			healths.add( health( s ) );
+			if (choices.size() > LOOK_BACK){
+				choices.remove( 0 );
+				healths.remove( 0 );
+			}
 		}
 		if (companion) todo = spare( s, todo );
 		lastName = todo[0];
@@ -178,6 +197,13 @@ class BotBrain {
 		lastPos = s.me.pos;
 		lastSituation = situation( s );
 		return todo;
+	}
+
+	//how the hero, the partner (parts of 1) and the enemies in sight are
+	private static double[] health( BotSight s ){
+		int enemies = 0;
+		for (BotSight.EnemyInfo e : s.enemies) enemies += e.hp;
+		return new double[]{ s.me.hp / (double) Math.max( 1, s.me.ht ), s.partner.hp / (double) Math.max( 1, s.partner.ht ), enemies / 100.0 };
 	}
 
 	private static String situation( BotSight s ){
@@ -349,6 +375,8 @@ class BotBrain {
 				int row = top + y, col = left + x;
 				char c = row < 0 || row >= h || col < 0 || col >= w ? '#' : s.map[row * w + col];
 				out[((c == '.' ? 0 : c == '#' ? 1 : 2) * size + y) * size + x] = 1;
+				int layer = row < 0 || row >= h || col < 0 || col >= w ? -1 : "fgtwhd".indexOf( s.ground[row * w + col] );
+				if (layer >= 0) out[((7 + layer) * size + y) * size + x] = 1;
 			}
 		}
 		for (BotSight.EnemyInfo e : s.enemies) mark( out, 3, e.pos, top, left, w );
@@ -852,6 +880,30 @@ class BotBrain {
 		for (String name : SCROLLS) put( f, carried( s, "ScrollOf" + name ) );
 		put( f, carried( s, "potion" ) );
 		put( f, carried( s, "scroll" ) );
+
+		put( f, me.rage ? 1 : 0 );
+		put( f, partner.rage ? 1 : 0 );
+		for (String kind : new String[]{ "armor", "weapon" }){
+			BotSight.ItemInfo worn = null;
+			for (BotSight.ItemInfo i : s.items) if (i.worn && i.kind.equals( kind )) worn = i;
+			put( f, worn == null ? 0 : Math.min( Math.max( worn.level, -3 ), 15 ) / 10.0 );
+			put( f, worn != null && worn.known ? 1 : 0 );
+		}
+		for (String n : STATES) put( f, me.states.contains( n ) ? 1 : 0 );
+		for (String n : STATES) put( f, partner.states.contains( n ) ? 1 : 0 );
+		for (String n : STATES) put( f, e != null && e.states.contains( n ) ? 1 : 0 );
+		for (int i = 0; i < ENEMIES; i++){
+			put( f, i < enemies.size() && enemies.get( i ).asleep ? 1 : 0 );
+			put( f, i < enemies.size() && enemies.get( i ).champion ? 1 : 0 );
+		}
+		int past = choices.size();
+		for (int back = 1; back <= 2; back++){
+			for (String n : OPTIONS) put( f, past >= back && choices.get( past - back ).equals( n ) ? 1 : 0 );
+		}
+		double[] now = health( s ), last = past > 0 ? healths.get( past - 1 ) : now, first = past > 0 ? healths.get( 0 ) : now;
+		for (int i = 0; i < 3; i++) put( f, Math.min( Math.max( now[i] - last[i], -1 ), 1 ) );
+		for (int i = 0; i < 2; i++) put( f, Math.min( Math.max( now[i] - first[i], -1 ), 1 ) );
+		put( f, Math.min( s.turns - arrived, 1500 ) / 1500 );
 		return f;
 	}
 
