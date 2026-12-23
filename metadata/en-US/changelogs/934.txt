@@ -1,0 +1,6 @@
+- Play together with Bot: a bot plays the second hero, no connection needed
+- Long press on the clock: wait for a chosen number of turns
+- Rankings only show co-op runs
+- The Dwarf King can be defeated on Easy again
+- Fixed rare freezes and crashes, e.g. in the fight against Goo
+- The version number in the main menu is no longer covered

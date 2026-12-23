@@ -1,0 +1,6 @@
+- Zusammen mit dem Bot spielen: Ein Bot übernimmt den zweiten Helden, ganz ohne Verbindung
+- Langer Druck auf die Uhr: eine gewählte Anzahl Runden warten
+- Die Bestenliste zeigt nur noch Koop-Läufe
+- Der Zwergenkönig ist auf Leicht wieder besiegbar
+- Seltene Hänger und Abstürze behoben, z. B. im Kampf gegen Goo
+- Die Versionsnummer im Hauptmenü wird nicht mehr verdeckt

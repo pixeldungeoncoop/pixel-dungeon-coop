@@ -2,6 +2,7 @@
 
 <b>Gemeinsam spielen</b>
 • Online: Jeder Spieler spielt seinen Helden auf seinem eigenen Gerät.
+• Zusammen mit dem Bot: Ein Bot spielt den zweiten Helden, ganz ohne Verbindung.
 • Beide Helden teilen sich die Etage, das Gold und die alchemistische Energie, jeder Held hat sein eigenes Inventar.
 • Wer fällt, ist zuerst nur niedergestreckt und kann vom Partner wiederbelebt werden.
 • Gegner und Regeln sind auf zwei Spieler abgestimmt.

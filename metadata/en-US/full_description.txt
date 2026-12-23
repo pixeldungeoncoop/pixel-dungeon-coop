@@ -2,6 +2,7 @@
 
 <b>Play together</b>
 • Online: every player plays their hero on their own device.
+• Play together with Bot: a bot plays the second hero, without any connection.
 • Both heroes share the floor, the gold and the alchemical energy, every hero keeps their own inventory.
 • A hero who falls is knocked down instead of dying at once, and the partner can revive them.
 • Enemies and rules are adjusted for two players.
