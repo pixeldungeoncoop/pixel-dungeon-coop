@@ -278,6 +278,10 @@ public class TitleScene extends PixelScene {
 		btnFade.icon().originToCenter();
 		btnFade.icon().angle = 180f;
 		btnFade.setRect(btnAreaLeft + (buttonAreaWidth-16)/2, camera.main.height - 16 - insets.bottom, 16, 16);
+		//coop fork: the version is longer than SPD's, on a narrow screen the arrow would cover it
+		if (version.x < btnFade.right()){
+			btnFade.setPos( btnFade.left(), version.y - btnFade.height() );
+		}
 		add(btnFade);
 
 		PointerArea fadeResetter = new PointerArea(0, 0, Camera.main.width, Camera.main.height){
