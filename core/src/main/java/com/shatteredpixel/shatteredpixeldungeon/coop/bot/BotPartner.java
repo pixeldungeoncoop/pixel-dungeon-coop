@@ -23,6 +23,8 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -236,6 +238,10 @@ public class BotPartner {
 				if (item != null && keeper != null && Dungeon.level.adjacent( keeper.pos, h.pos ) && Shopkeeper.canSell( item )){
 					WndTradeItem.sell( item, keeper );
 				}
+				break;
+			case "rage":
+				//takes no turn
+				if (ActionIndicator.actionOf( h ) instanceof Berserk) CoopInput.action( ActionIndicator.actionOf( h ) );
 				break;
 			case "wear":
 				item = CoopInput.findItem( h, Integer.parseInt( a[1] ) );

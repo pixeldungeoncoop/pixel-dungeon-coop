@@ -23,6 +23,8 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -80,6 +82,8 @@ class BotSight {
 
 	static class HeroInfo {
 		int pos, hp, ht, lvl, hunger, shield, str, cls, food, room;
+		//a berserker whose rage is complete
+		boolean rage;
 		boolean downed;
 	}
 
@@ -230,6 +234,7 @@ class BotSight {
 		Hunger hunger = h.buff( Hunger.class );
 		i.hunger = hunger != null ? hunger.hunger() : 0;
 		i.shield = h.shielding();
+		i.rage = ActionIndicator.actionOf( h ) instanceof Berserk;
 		i.str = h.STR();
 		i.cls = h.heroClass.ordinal();
 		i.downed = h.isDowned();

@@ -525,6 +525,13 @@ class BotBrain {
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
 		int apart = s.distance( s.me.pos, s.partner.pos );
 		List<String[]> todo = new ArrayList<>();
+		//going berserk gives a shield, the bigger the fewer health is left, and has to be built up again for long
+		if (s.me.rage && health < 0.5){
+			for (BotSight.EnemyInfo e : s.enemies) if (e.seen && s.distance( s.me.pos, e.pos ) <= 2){
+				todo( todo, "rage", "rage" );
+				break;
+			}
+		}
 		if (health < 0.35 && (!s.enemies.isEmpty() || health < 0.2)) todo( todo, "drink", moves.get( "drink" ) );
 		if (s.enemies.isEmpty()){
 			if (companion && s.partner.downed){
