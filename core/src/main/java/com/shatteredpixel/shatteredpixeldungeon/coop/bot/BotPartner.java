@@ -86,6 +86,9 @@ public class BotPartner {
 	private static float busySince = -1;
 	private static final int TOO_MANY = 40;
 
+	//the heroes the bot has learned to play, only these can be chosen for it
+	public static final java.util.List<HeroClass> PLAYS = java.util.Arrays.asList( HeroClass.WARRIOR, HeroClass.MAGE );
+
 	public static final PlayerPrompt PROMPT = new PlayerPrompt() {
 		@Override
 		public void selectCell( Hero who, final CellSelector.Listener listener ) {

@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.bot.BotPartner;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
@@ -257,8 +258,7 @@ public class HeroSelectScene extends PixelScene {
 					if (clientReady || !Net.isClient()) return;
 					NetClient.chooseClass(GamesInProgress.selectedClass.ordinal());
 					clientReady = true;
-					text(Messages.titleCase(Messages.get(HeroSelectScene.class, "coop_waiting")));
-					setSize(reqWidth() + 8, 21);
+					startText("coop_waiting");
 					enable(false);
 					return;
 				} else if (coopMode && coopBot && coopStep == 0){
@@ -619,9 +619,40 @@ public class HeroSelectScene extends PixelScene {
 
 			optionsPane.setPos(heroBtns.get(0).left(), startBtn.top() - optionsPane.height() - 2);
 			align(optionsPane);
+
+			//another hero was chosen, but player 2 is still missing
+			if (shownWaitingP2) startText("coop_waiting_p2");
 		}
 
 		updateOptionsColor();
+	}
+
+	//coop: another text on the start button. It stays centered, and the icons beside it make room for its new width
+	private void startText( String key ){
+		float cx = startBtn.left() + startBtn.width() / 2f;
+		startBtn.text(Messages.titleCase(Messages.get(HeroSelectScene.class, key)));
+		startBtn.setSize(startBtn.reqWidth() + 8, 21);
+		startBtn.setPos(cx - startBtn.width() / 2f, startBtn.top());
+		align(startBtn);
+
+		if (landscape()){
+			btnFade.setPos(startBtn.left() - btnFade.width(), startBtn.top());
+			align(btnFade);
+			btnOptions.setPos(startBtn.right(), startBtn.top());
+			optionsPane.setPos(btnOptions.right(), btnOptions.top() - optionsPane.height() - 2);
+		} else {
+			float left = startBtn.left() - btnOptions.width(), right = startBtn.right(), top = startBtn.top();
+			//no room beside a long text on a narrow screen: above its ends
+			if (left < insets.left || right + infoButton.width() > Camera.main.width - insets.right){
+				left = startBtn.left();
+				right = startBtn.right() - infoButton.width();
+				top -= infoButton.height();
+			}
+			btnOptions.setPos(left, top);
+			infoButton.setPos(right, top);
+			optionsPane.setPos(optionsPane.left(), top - optionsPane.height() - 2);
+		}
+		align(optionsPane);
 	}
 
 	private float uiAlpha;
@@ -668,11 +699,7 @@ public class HeroSelectScene extends PixelScene {
 		boolean waitingP2 = coopMode && coopOnline && NetHost.clientClass < 0;
 		if (waitingP2 != shownWaitingP2 && startBtn != null && GamesInProgress.selectedClass != null){
 			shownWaitingP2 = waitingP2;
-			startBtn.text(Messages.titleCase(Messages.get(this, waitingP2 ? "coop_waiting_p2" : "start")));
-			float cx = startBtn.left() + startBtn.width() / 2f;
-			startBtn.setSize(startBtn.reqWidth() + 8, 21);
-			startBtn.setPos(cx - startBtn.width() / 2f, startBtn.top());
-			align(startBtn);
+			startText(waitingP2 ? "coop_waiting_p2" : "start");
 		}
 		if (SPDSettings.intro() && Rankings.INSTANCE.totalNumber > 0){
 			SPDSettings.intro(false);
@@ -784,11 +811,16 @@ public class HeroSelectScene extends PixelScene {
 
 		}
 
+		//false while the bot's hero is chosen, if it hasn't learned to play this one
+		private boolean forBot(){
+			return !coopMode || !coopBot || coopStep == 0 || BotPartner.PLAYS.contains(cl);
+		}
+
 		@Override
 		public void update() {
 			super.update();
 			if (cl != GamesInProgress.selectedClass){
-				if (!cl.isUnlocked()){
+				if (!cl.isUnlocked() || !forBot()){
 					icon.brightness(0.1f);
 				} else {
 					icon.brightness(0.6f);
@@ -804,6 +836,8 @@ public class HeroSelectScene extends PixelScene {
 
 			if( !cl.isUnlocked() ){
 				ShatteredPixelDungeon.scene().addToFront( new WndMessage(cl.unlockMsg()));
+			} else if (!forBot()){
+				ShatteredPixelDungeon.scene().addToFront( new WndMessage(Messages.get(HeroSelectScene.class, "coop_bot_class")));
 			} else if (GamesInProgress.selectedClass == cl) {
 				Window w = new WndHeroInfo(cl);
 				if (landscape()){

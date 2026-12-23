@@ -8,7 +8,7 @@ DATA=$REPO/build/coop-test
 mkdir -p "$DATA"
 HOST_PORT=7101
 CLIENT_PORT=7102
-#visible on the own screen (right half: host top, client bottom) or on an invisible Xvfb display
+#visible on the own screen (phone view: host left, client right) or on an invisible Xvfb display
 VISIBLE_DISPLAY=${VISIBLE_DISPLAY:-:0}
 HIDDEN_DISPLAY=:99
 
@@ -41,8 +41,8 @@ settings(){
 	[ -f "$f" ] && { sed -i '/coop_host_slot\|coop_host_bot\|coop_rejoin/d' "$f"; return; }
 	printf '%s\n' '<?xml version="1.0" encoding="UTF-8" standalone="no"?>' \
 		'<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">' '<properties>' \
-		'<entry key="window_maximized">false</entry>' '<entry key="window_width">760</entry>' \
-		'<entry key="window_height">430</entry>' '<entry key="intro">false</entry>' \
+		'<entry key="window_maximized">false</entry>' '<entry key="window_width">720</entry>' \
+		'<entry key="window_height">960</entry>' '<entry key="full_ui">0</entry>' '<entry key="scale">4</entry>' '<entry key="intro">false</entry>' \
 		'<entry key="language">de</entry>' '<entry key="fullscreen">false</entry>' '</properties>' > "$f"
 }
 
@@ -95,9 +95,9 @@ case "${1:-}" in
 			#every xdotool call with a timeout: on the own screen one of them sometimes never returned
 			pid=$(timeout 3 xdotool getwindowpid "$w" 2>/dev/null)
 			if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -q "XDG_DATA_HOME=.*/host$"; then
-				timeout 3 xdotool windowmove "$w" 1160 0
+				timeout 3 xdotool windowmove "$w" 460 0
 			else
-				timeout 3 xdotool windowmove "$w" 1160 490
+				timeout 3 xdotool windowmove "$w" 1190 0
 			fi
 		done
 		echo "started on $DISPLAY";;

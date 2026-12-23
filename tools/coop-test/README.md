@@ -6,7 +6,7 @@ Two desktop instances (host and client) on one PC, driven through the debug inte
 ```
 tools/coop-test/coop-test.sh build            # build the jars (1 GB heap, the Gradle daemon is stopped afterwards)
 tools/coop-test/coop-test.sh classpath        # write the classpath again (needed after a version change)
-tools/coop-test/coop-test.sh start visible    # visible on the right (host top, client bottom); without "visible" on Xvfb :99
+tools/coop-test/coop-test.sh start visible    # visible in the phone view (host left, client right); without "visible" on Xvfb :99
 tools/coop-test/coop-test.sh newgame          # host, join, new game (host warrior, client mage)
 tools/coop-test/coop-test.sh api host state
 tools/coop-test/coop-test.sh api client "click Online-Spiel beitreten"
