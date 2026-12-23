@@ -110,6 +110,8 @@ public class InterlevelScene extends PixelScene {
 	private IconButton btnHideStory;
 	
 	private static Thread thread;
+	//set when the thread has finished its work, it can still be alive for a moment then
+	private static boolean loaded = false;
 	private static Exception error = null;
 	private float waitingTime;
 
@@ -425,6 +427,7 @@ public class InterlevelScene extends PixelScene {
 		timeLeft = fadeTime;
 		
 		if (thread == null) {
+			loaded = false;
 			thread = new Thread() {
 				@Override
 				public void run() {
@@ -464,6 +467,7 @@ public class InterlevelScene extends PixelScene {
 					}
 
 					synchronized (thread) {
+						loaded = true;
 						if (phase == Phase.STATIC && error == null) {
 							afterLoading();
 						}
@@ -511,7 +515,7 @@ public class InterlevelScene extends PixelScene {
 			loadingText.alpha( Math.max(0, fadeTime - (timeLeft-0.333f)));
 			if ((timeLeft -= Game.elapsed) <= 0) {
 				synchronized (thread) {
-					if (!thread.isAlive() && error == null) {
+					if ((loaded || !thread.isAlive()) && error == null) {
 						afterLoading();
 					} else {
 						phase = Phase.STATIC;

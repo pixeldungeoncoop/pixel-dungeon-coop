@@ -28,6 +28,8 @@ import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
@@ -238,7 +240,7 @@ public class BotPartner {
 			case "wear":
 				item = CoopInput.findItem( h, Integer.parseInt( a[1] ) );
 				if (item instanceof TengusMask){
-					((TengusMask) item).choose( h, Random.oneOf( h.heroClass.subClasses() ) );
+					((TengusMask) item).choose( h, subclass( h ) );
 				} else if (item instanceof KingsCrown && h.belongings.armor != null){
 					((KingsCrown) item).upgradeArmor( h, h.belongings.armor, Random.oneOf( h.heroClass.armorAbilities() ) );
 				}
@@ -246,6 +248,11 @@ public class BotPartner {
 			default:
 				CoopInput.rest( false );
 		}
+	}
+
+	//the berserker's rage makes hits stronger by itself, the gladiator's combos would have to be used
+	private static HeroSubClass subclass( Hero hero ){
+		return hero.heroClass == HeroClass.WARRIOR ? HeroSubClass.BERSERKER : Random.oneOf( hero.heroClass.subClasses() );
 	}
 
 	//talents take no turn: the points go to the first talents which have room for them
