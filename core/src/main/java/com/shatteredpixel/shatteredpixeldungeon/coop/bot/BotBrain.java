@@ -47,11 +47,43 @@ import java.util.Set;
  */
 class BotBrain {
 
+	//the last three came later, see features()
 	static final String[] OPTIONS = { "attack", "shoot", "loot", "exit", "explore", "partner", "retreat", "rest",
-			"search", "drink", "quaff", "read", "equip", "eat" };
+			"search", "drink", "quaff", "read", "equip", "eat" , "hurl", "cast", "flee" };
+	private static final int OLD_OPTIONS = OPTIONS.length - 3;
+	//what the net is told by name, in the order of the simulator's agent.py
+	private static final List<String> TYPES = Arrays.asList( (
+			"Acidic Albino AllyNewBornElemental ArmoredBrute ArmoredStatue Bandit Bat Bee BellJelly "
+			+ "BlueShaman BrightFist Brute BurningFist CausticSlime ChaosElemental Crab CrystalGuardian "
+			+ "CrystalMimic CrystalSpire CrystalWisp DKGhoul DKGolem DKMonk DKWarlock DarkFist DemonSpawner "
+			+ "DustWraith DwarfKing EbonyMimic Elemental Eye FetidRat FireElemental FrostElemental "
+			+ "FungalCore FungalSentry FungalSpinner Ghoul Gnoll GnollExile GnollGeomancer GnollGuard "
+			+ "GnollSapper GnollTrickster GoldenMimic Golem Goo GreatCrab Guard HermitCrab Larva Mimic Monk "
+			+ "NecroSkeleton Necromancer NewbornFireElemental PearlClam PhantomPiranha Piranha PurpleShaman "
+			+ "Pylon Rat RedShaman RipperDemon RotHeart RotLasher RottingFist RustedFist Scorpio Senior "
+			+ "Shaman ShockElemental SiltShepherd Skeleton Slime Snake SoiledFist SpectralNecromancer "
+			+ "Spinner Statue Succubus Swarm Tengu Thief TideCrab TormentedSpirit VaultBossElemental "
+			+ "VaultElemental VaultGhoul VaultGolem VaultRat VaultShaman VaultSkeleton Warlock Wraith "
+			+ "YogDzewa YogEye YogFist YogRipper YogScorpio").split( " " ) );
+	private static final List<String> POTIONS = Arrays.asList( (
+			"Experience Frost Haste Healing Invisibility Levitation LiquidFlame MindVision ParalyticGas "
+			+ "Purity Strength ToxicGas Cleansing CorrosiveGas DivineInspiration DragonsBreath EarthenArmor "
+			+ "MagicalSight Mastery Shielding ShroudingFog SnapFreeze Stamina StormClouds").split( " " ) );
+	private static final List<String> SCROLLS = Arrays.asList( (
+			"Identify Lullaby MagicMapping MirrorImage Rage Recharging RemoveCurse Retribution "
+			+ "Teleportation Terror Transmutation Upgrade AntiMagic Challenge Divination Dread Enchantment "
+			+ "Foresight Metamorphosis MysticalEnergy Passage PrismaticImage PsionicBlast SirensSong").split( " " ) );
+	//known items for a fight: thrown at an enemy who is far enough away, read, or used to get away
+	private static final List<String> HURL = Arrays.asList( "PotionOfLiquidFlame", "PotionOfToxicGas", "PotionOfParalyticGas",
+			"PotionOfFrost", "PotionOfCorrosiveGas", "PotionOfSnapFreeze" );
+	private static final List<String> CAST = Arrays.asList( "ScrollOfTerror", "ScrollOfDread", "ScrollOfMirrorImage",
+			"ScrollOfPrismaticImage", "ScrollOfRetribution", "ScrollOfPsionicBlast" );
+	private static final List<String> FLEE = Arrays.asList( "ScrollOfTeleportation", "PotionOfInvisibility",
+			"PotionOfHaste", "PotionOfStamina" );
 	private static final int CLASSES = 6;
 	private static final int ENEMIES = 3;
-	static final int FEATURES = 30 + 5 * ENEMIES + 8 + OPTIONS.length + 2 * CLASSES;
+	static final int FEATURES = 30 + 5 * ENEMIES + 8 + OPTIONS.length + 2 * CLASSES
+			+ 2 * (TYPES.size() + 1) + POTIONS.size() + SCROLLS.size() + 2;
 
 	//identified potions and scrolls which are worth using at any time
 	private static final Set<String> GOOD = new HashSet<>( Arrays.asList( "PotionOfStrength", "PotionOfExperience",
@@ -366,8 +398,31 @@ class BotBrain {
 				moves.put( "shoot", "aim " + i.id + " " + action + " " + target.pos );
 				break;
 			}
+			//gas and fire spread: not beside one of the heroes
+			if (s.distance( s.me.pos, target.pos ) >= 3 && s.distance( s.partner.pos, target.pos ) >= 3){
+				BotSight.ItemInfo use = first( s, HURL );
+				if (use != null) moves.put( "hurl", "aim " + use.id + " THROW " + target.pos );
+			}
+		}
+		boolean seen = false;
+		for (BotSight.EnemyInfo e : enemies) seen |= e.seen;
+		if (seen){
+			BotSight.ItemInfo cast = first( s, CAST ), flee = first( s, FLEE );
+			if (cast != null) moves.put( "cast", "item " + cast.id + " READ" );
+			if (flee != null) moves.put( "flee", "item " + flee.id + (flee.kind.equals( "scroll" ) ? " READ" : " DRINK") );
 		}
 		return moves;
+	}
+
+	private static BotSight.ItemInfo first( BotSight s, List<String> names ){
+		for (BotSight.ItemInfo i : s.items) if (names.contains( i.name )) return i;
+		return null;
+	}
+
+	private static double carried( BotSight s, String name ){
+		int n = 0;
+		for (BotSight.ItemInfo i : s.items) if (name.equals( i.name.equals( "?" ) ? i.kind : i.name )) n += i.n;
+		return Math.min( n, 3 ) / 3.0;
 	}
 
 	private static boolean wornCursed( BotSight s, String kind ){
@@ -701,10 +756,25 @@ class BotBrain {
 			put( f, way == null ? 0 : 1 );
 			put( f, way == null ? 1 : Math.min( way[STEPS], 40 ) / 40.0 );
 		}
-		for (String name : OPTIONS) put( f, moves.containsKey( name ) ? 1 : 0 );
+		for (int i = 0; i < OLD_OPTIONS; i++) put( f, moves.containsKey( OPTIONS[i] ) ? 1 : 0 );
 		for (BotSight.HeroInfo h : new BotSight.HeroInfo[]{ me, partner }){
 			for (int c = 0; c < CLASSES; c++) put( f, h.cls == c ? 1 : 0 );
 		}
+		for (int i = OLD_OPTIONS; i < OPTIONS.length; i++) put( f, moves.containsKey( OPTIONS[i] ) ? 1 : 0 );
+		//who the nearest enemy is, and everyone in sight (the last place is for all others)
+		double[] nearest = new double[TYPES.size() + 1], crowd = new double[TYPES.size() + 1];
+		for (BotSight.EnemyInfo x : enemies){
+			int n = TYPES.indexOf( x.type );
+			if (n < 0) n = TYPES.size();
+			crowd[n] += 1 / 3.0;
+			if (x == e) nearest[n] = 1;
+		}
+		for (double v : nearest) put( f, v );
+		for (double v : crowd) put( f, v );
+		for (String name : POTIONS) put( f, carried( s, "PotionOf" + name ) );
+		for (String name : SCROLLS) put( f, carried( s, "ScrollOf" + name ) );
+		put( f, carried( s, "potion" ) );
+		put( f, carried( s, "scroll" ) );
 		return f;
 	}
 

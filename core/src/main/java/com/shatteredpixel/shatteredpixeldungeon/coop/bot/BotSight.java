@@ -77,7 +77,7 @@ class BotSight {
 	static class EnemyInfo {
 		int pos, hp, ht;
 		boolean immune, seen, line, boss;
-		String name;
+		String name, type;
 	}
 
 	static class ItemInfo {
@@ -135,6 +135,7 @@ class BotSight {
 					|| (!Dungeon.level.heroFOV[m.pos] && !(m instanceof Pylon))) continue;
 			EnemyInfo e = new EnemyInfo();
 			e.name = m.name();
+			e.type = m.getClass().getSimpleName();
 			e.pos = m.pos;
 			e.hp = m.HP;
 			e.ht = m.HT;
