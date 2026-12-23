@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.windows;
 
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
@@ -67,7 +68,7 @@ public class WndGame extends Window {
 		curBtn.icon(Icons.get(Icons.PREFS));
 
 		//online: the graph of response times in the bottom left
-		if (Net.isOnline()) {
+		if (Net.isOnline() && !NetHost.bot) {
 			CheckBox graph = new CheckBox( Messages.get(this, "net_graph") ) {
 				@Override
 				protected void onClick() {

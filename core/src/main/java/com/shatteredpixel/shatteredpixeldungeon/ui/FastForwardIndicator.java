@@ -30,6 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.noosa.Image;
@@ -89,7 +90,7 @@ public class FastForwardIndicator extends Tag {
 
 	@Override
 	public void update() {
-		visible = Party.isCoop() && Party.viewer() != null && Party.viewer().isAlive();
+		visible = !NetHost.bot && Party.isCoop() && Party.viewer() != null && Party.viewer().isAlive();
 		boolean on = SPDSettings.coopFastForward();
 		if (on != shownOn || arrow1.alpha() == 1f && !on){
 			shownOn = on;

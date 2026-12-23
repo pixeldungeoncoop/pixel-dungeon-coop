@@ -25,6 +25,7 @@ package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetChat;
 import com.shatteredpixel.shatteredpixeldungeon.effects.PingMark;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -75,7 +76,8 @@ public class ChatButton extends StyledButton {
 
 	@Override
 	public void update() {
-		visible = Net.isOnline();
+		//(the bot talks, but doesn't understand anything)
+		visible = Net.isOnline() && !NetHost.bot;
 		super.update();
 	}
 }

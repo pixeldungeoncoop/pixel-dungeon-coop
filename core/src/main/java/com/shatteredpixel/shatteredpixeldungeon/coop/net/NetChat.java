@@ -26,6 +26,7 @@ package com.shatteredpixel.shatteredpixeldungeon.coop.net;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.bot.BotPartner;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.PingMark;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -54,6 +55,7 @@ public class NetChat {
 		b.put("cell", cell);
 		NetSession.send(b);
 		pinged(cell, Net.localHeroIndex);
+		if (Net.isHost() && NetHost.bot) BotPartner.pinged(cell);
 	}
 
 	//player is the index of the hero of whoever wrote the message

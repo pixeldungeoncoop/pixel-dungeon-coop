@@ -95,8 +95,9 @@ public class Net {
 	//called every frame on the render thread
 	public static void update(){
 		//the display stays on while an online game is running (8.3)
-		if (screenKeptOn != isOnline()){
-			screenKeptOn = isOnline();
+		boolean online = isOnline() && !NetHost.bot;
+		if (screenKeptOn != online){
+			screenKeptOn = online;
 			Game.platform.setKeepScreenOn(screenKeptOn);
 			//and the game keeps running in the background, e.g. while an answer is sent through a messenger
 			Game.platform.setOnlineSession(screenKeptOn, Messages.get(Net.class, "service_title"),

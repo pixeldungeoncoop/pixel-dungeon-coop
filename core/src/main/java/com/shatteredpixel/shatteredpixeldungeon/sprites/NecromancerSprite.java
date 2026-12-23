@@ -73,8 +73,10 @@ public class NecromancerSprite extends MobSprite {
 	@Override
 	public void update() {
 		super.update();
-		if (summoningBones != null && ((Necromancer) ch).summoningPos != -1){
-			summoningBones.visible = Dungeon.level.heroFOV[((Necromancer) ch).summoningPos];
+		//read once, the game's own thread can end the summoning at any time
+		int cell = summoningBones != null ? ((Necromancer) ch).summoningPos : -1;
+		if (cell != -1){
+			summoningBones.visible = Dungeon.level.heroFOV[cell];
 		}
 	}
 

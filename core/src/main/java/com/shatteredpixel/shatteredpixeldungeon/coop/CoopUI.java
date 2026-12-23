@@ -124,9 +124,7 @@ public class CoopUI {
 			lastReady = hero;
 			Game.runOnRenderThread(() -> {
 				for (Hero h : Party.heroes){
-					if (h != hero && h.sprite != null && !h.sprite.isMoving && h.sprite.looping()){
-						h.sprite.idle();
-					}
+					if (h != hero && h.sprite != null) h.sprite.stopWalking();
 				}
 				if (changed) GameScene.showTurnBanner( hero );
 			});
@@ -139,9 +137,7 @@ public class CoopUI {
 			Game.runOnRenderThread(() -> {
 				//partners who are not walking anymore return to their idle animation
 				for (Hero h : Party.heroes){
-					if (h != hero && h.sprite != null && !h.sprite.isMoving && h.sprite.looping()){
-						h.sprite.idle();
-					}
+					if (h != hero && h.sprite != null) h.sprite.stopWalking();
 				}
 				if (previous != hero) GameScene.onHeroSwitch( hero );
 			});

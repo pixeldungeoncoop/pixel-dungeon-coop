@@ -38,7 +38,7 @@ settings(){
 	local f=$DATA/$1/.ceddie/spd-koop/settings.xml
 	mkdir -p "$(dirname "$f")"
 	#a fresh start, not "host again" / "join again" after an instance was stopped while online
-	[ -f "$f" ] && { sed -i '/coop_host_slot\|coop_rejoin/d' "$f"; return; }
+	[ -f "$f" ] && { sed -i '/coop_host_slot\|coop_host_bot\|coop_rejoin/d' "$f"; return; }
 	printf '%s\n' '<?xml version="1.0" encoding="UTF-8" standalone="no"?>' \
 		'<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">' '<properties>' \
 		'<entry key="window_maximized">false</entry>' '<entry key="window_width">760</entry>' \

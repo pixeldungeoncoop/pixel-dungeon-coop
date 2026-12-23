@@ -1,0 +1,308 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Shattered Pixel Dungeon
+ * Copyright (C) 2014-2026 Evan Debenham
+ *
+ * SPD Koop
+ * Copyright (C) 2026 ceddie
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.*;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
+import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
+import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SentryRoom;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.watabou.utils.PathFinder;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+
+/**
+ * What a hero knows when it is their turn. The bot decides with this alone, so it doesn't cheat: the seen part
+ * of the map, enemies in sight, items as far as they are identified. The same as Env.observe() of the simulator
+ * the bot is trained with, the two have to be changed together.
+ */
+class BotSight {
+
+	static class HeroInfo {
+		int pos, hp, ht, lvl, hunger, shield, str, cls, food, room;
+		boolean downed;
+	}
+
+	static class EnemyInfo {
+		int pos, hp, ht;
+		boolean immune, seen, line, boss;
+		String name;
+	}
+
+	static class ItemInfo {
+		int id, n, tier, str, value;
+		String name, kind;
+		boolean known, worn, cursed;
+	}
+
+	static class ShopInfo {
+		int pos, tier, price;
+		String name, kind;
+	}
+
+	final float turns;
+	final int depth, strength, stairs, exit, width, purse, keeper;
+	final boolean locked;
+	final HeroInfo me, partner;
+	final int index;
+	//per cell: ? unknown, . walkable, # blocked
+	final char[] map;
+	final ArrayList<EnemyInfo> enemies = new ArrayList<>();
+	final ArrayList<Integer> heaps = new ArrayList<>();
+	//shopkeepers and the like
+	final ArrayList<Integer> npcs = new ArrayList<>();
+	final ArrayList<ShopInfo> shop = new ArrayList<>();
+	final ArrayList<ItemInfo> items = new ArrayList<>();
+
+	BotSight( Hero hero ){
+		depth = Dungeon.depth;
+		locked = Dungeon.level.locked;
+		purse = Dungeon.gold;
+		turns = Statistics.duration + Actor.now();
+		strength = BalanceParam.MOB_STRENGTH.get();
+		stairs = BalanceParam.STAIRS_DISTANCE.get();
+		width = Dungeon.level.width();
+		index = Party.indexOf( hero );
+		me = info( hero );
+		partner = info( Party.partnerOf( hero ) );
+
+		LevelTransition down = Dungeon.level.getTransition( LevelTransition.Type.REGULAR_EXIT );
+		int cell = down != null ? down.cell() : -1;
+		exit = cell >= 0 && (Dungeon.level.visited[cell] || Dungeon.level.mapped[cell]) && exitUsable( cell ) ? cell : -1;
+
+		map = new char[Dungeon.level.length()];
+		boolean[] danger = danger( hero );
+		for (int i = 0; i < map.length; i++){
+			if (!Dungeon.level.visited[i] && !Dungeon.level.mapped[i]) map[i] = '?';
+			else map[i] = Dungeon.level.passable[i] && !danger[i] ? '.' : '#';
+		}
+
+		for (Mob m : Dungeon.level.mobs){
+			if (m instanceof NPC && Dungeon.level.heroFOV[m.pos]) npcs.add( m.pos );
+			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive()
+					//the game shows the way to a pylon which protects the boss
+					|| (!Dungeon.level.heroFOV[m.pos] && !(m instanceof Pylon))) continue;
+			EnemyInfo e = new EnemyInfo();
+			e.name = m.name();
+			e.pos = m.pos;
+			e.hp = m.HP;
+			e.ht = m.HT;
+			e.boss = Char.hasProp( m, Char.Property.BOSS );
+			e.immune = m.isInvulnerable( Hero.class );
+			//the partner may see enemies this hero can't: they can only be approached
+			e.seen = hero.fieldOfView != null && hero.fieldOfView[m.pos];
+			e.line = new Ballistica( hero.pos, m.pos, Ballistica.PROJECTILE ).collisionPos == m.pos;
+			enemies.add( e );
+		}
+
+		for (Heap heap : Dungeon.level.heaps.valueList()){
+			if (heap.seen && canOpen( heap )) heaps.add( heap.pos );
+			if (heap.seen && heap.type == Heap.Type.FOR_SALE && heap.size() == 1){
+				Item i = heap.peek();
+				ShopInfo s = new ShopInfo();
+				s.pos = heap.pos;
+				s.name = i.getClass().getSimpleName();
+				s.kind = kind( i );
+				s.tier = i instanceof Armor ? ((Armor) i).tier : 0;
+				s.price = Shopkeeper.sellPrice( i );
+				shop.add( s );
+			}
+		}
+		//locked doors count as something to fetch as long as there is a key for them
+		if (Notes.keyCount( new IronKey( Dungeon.depth ) ) > 0){
+			for (int i = 0; i < map.length; i++){
+				if (Dungeon.level.map[i] == Terrain.LOCKED_DOOR && Dungeon.level.visited[i]) heaps.add( i );
+			}
+		}
+		Shopkeeper k = keeper();
+		keeper = k == null ? -1 : k.pos;
+
+		for (Item i : hero.belongings){
+			ItemInfo info = new ItemInfo();
+			info.id = i.itemId();
+			//a hero can't tell what an unknown potion or scroll is
+			boolean hidden = (i instanceof Potion || i instanceof Scroll) && !i.isIdentified();
+			info.name = hidden ? "?" : i.getClass().getSimpleName();
+			info.kind = kind( i );
+			info.n = amount( i );
+			info.known = i.isIdentified();
+			info.worn = i.isEquipped( hero );
+			info.cursed = i.cursed && i.cursedKnown;
+			info.tier = i instanceof Armor ? ((Armor) i).tier : i instanceof MeleeWeapon ? ((MeleeWeapon) i).tier : 0;
+			info.str = i instanceof Armor ? ((Armor) i).STRReq() : i instanceof MeleeWeapon ? ((MeleeWeapon) i).STRReq() : 0;
+			info.value = Shopkeeper.canSell( i ) ? i.value() : 0;
+			items.add( info );
+		}
+	}
+
+	private static HeroInfo info( Hero h ){
+		HeroInfo i = new HeroInfo();
+		i.pos = h.pos;
+		i.hp = h.HP;
+		i.ht = h.HT;
+		i.lvl = h.lvl;
+		Hunger hunger = h.buff( Hunger.class );
+		i.hunger = hunger != null ? hunger.hunger() : 0;
+		i.shield = h.shielding();
+		i.str = h.STR();
+		i.cls = h.heroClass.ordinal();
+		i.downed = h.isDowned();
+		for (Item item : h.belongings) if (edible( item )) i.food += item.quantity();
+		i.room = h.belongings.backpack.capacity() - h.belongings.backpack.items.size();
+		return i;
+	}
+
+	int distance( int a, int b ){
+		return Math.max( Math.abs( a % width - b % width ), Math.abs( a / width - b / width ) );
+	}
+
+	int known(){
+		int n = 0;
+		for (char c : map) if (c != '?') n++;
+		return n;
+	}
+
+	//the way down is only known as one if it can be used: no boss alive, and the key found
+	private static boolean exitUsable( int cell ){
+		if (Dungeon.level.locked) return false;
+		switch (Dungeon.level.map[cell]){
+			case Terrain.EXIT: case Terrain.UNLOCKED_EXIT: return true;
+			case Terrain.LOCKED_EXIT: return Notes.keyCount( new WornKey( Dungeon.depth ) ) > 0;
+			default: return Dungeon.level.passable[cell];
+		}
+	}
+
+	private static boolean canOpen( Heap heap ){
+		switch (heap.type){
+			case FOR_SALE: return false;
+			case LOCKED_CHEST: return Notes.keyCount( new GoldenKey( Dungeon.depth ) ) > 0;
+			case CRYSTAL_CHEST: return Notes.keyCount( new CrystalKey( Dungeon.depth ) ) > 0;
+			default: return true;
+		}
+	}
+
+	static Shopkeeper keeper(){
+		for (Mob m : Dungeon.level.mobs){
+			if (m instanceof Shopkeeper && Dungeon.level.visited[m.pos]) return (Shopkeeper) m;
+		}
+		return null;
+	}
+
+	//a raw blandfruit has to be cooked first
+	private static boolean edible( Item i ){
+		return i instanceof Food && !(i instanceof Blandfruit && ((Blandfruit) i).potionAttrib == null);
+	}
+
+	private static String kind( Item i ){
+		if (i instanceof Potion) return "potion";
+		if (i instanceof Scroll) return "scroll";
+		if (i instanceof Armor) return "armor";
+		if (i instanceof SpiritBow) return "bow";
+		if (i instanceof MissileWeapon) return "missile";
+		if (i instanceof MeleeWeapon) return "weapon";
+		if (i instanceof Wand) return "wand";
+		if (i instanceof Waterskin) return "waterskin";
+		if (edible( i )) return "food";
+		return "";
+	}
+
+	//what can be used of an item: charges (as far as the hero knows them), drops of dew, or the quantity
+	private static int amount( Item i ){
+		if (i instanceof Waterskin) return ((Waterskin) i).volume();
+		if (i instanceof Wand) return ((Wand) i).curChargeKnown ? ((Wand) i).curCharges : 1;
+		return i.quantity();
+	}
+
+	private static final Class<?>[] HARMFUL = {
+			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class,
+			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class };
+
+	//cells a player can see to be dangerous and walks around: the field of fire of a sentry, gas and fire.
+	//Nothing is closed for a hero who is already in it, or when the partner may have to be revived in there
+	private static boolean[] danger( Hero me ){
+		boolean[] danger = new boolean[Dungeon.level.length()];
+		for (Hero h : Party.heroes) if (h.isDowned()) return danger;
+		for (Mob m : Dungeon.level.mobs){
+			if (!(m instanceof SentryRoom.Sentry) || !Dungeon.level.visited[m.pos]) continue;
+			boolean[] field = new boolean[danger.length];
+			ArrayDeque<Integer> todo = new ArrayDeque<>();
+			todo.add( m.pos );
+			while (!todo.isEmpty()){
+				int from = todo.poll();
+				for (int n : PathFinder.NEIGHBOURS8){
+					int c = from + n;
+					if (c < 0 || c >= field.length || field[c]) continue;
+					int t = Dungeon.level.map[c];
+					if (t != Terrain.EMPTY_SP && t != Terrain.STATUE_SP) continue;
+					field[c] = true;
+					todo.add( c );
+				}
+			}
+			close( danger, field, me );
+		}
+		for (Class<?> type : HARMFUL){
+			Blob blob = Dungeon.level.blobs.get( type );
+			if (blob == null || blob.volume == 0 || blob.cur == null) continue;
+			boolean[] field = new boolean[danger.length];
+			for (int i = 0; i < field.length; i++) field[i] = blob.cur[i] > 0 && Dungeon.level.heroFOV[i];
+			close( danger, field, me );
+		}
+		return danger;
+	}
+
+	private static void close( boolean[] danger, boolean[] field, Hero me ){
+		if (field[me.pos]) return;
+		for (int i = 0; i < field.length; i++) danger[i] |= field[i];
+	}
+}

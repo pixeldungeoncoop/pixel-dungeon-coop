@@ -39,6 +39,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopOverlay;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.coop.bot.BotPartner;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
@@ -222,7 +223,19 @@ public class NetHost {
 		});
 	}
 
-	public static void start( int port ){
+	//player 2 is the bot of this device (BotPartner): the game runs as for an online game, but without a network
+	public static boolean bot = false;
+
+	public static void startBot(){
+		if (Net.isOnline()) Net.stopAll();
+		reset();
+		bot = true;
+		BotPartner.reset();
+		PlayerPrompts.install();
+		PlayerPrompts.setRemote(BotPartner.PROMPT);
+	}
+
+	private static void reset(){
 		Net.mode = Net.Mode.HOST;
 		Net.localHeroIndex = 0;
 		clientClass = -1;
@@ -234,6 +247,11 @@ public class NetHost {
 		synchronized (NetHost.class) {
 			prompts.clear();
 		}
+	}
+
+	public static void start( int port ){
+		reset();
+		bot = false;
 		PlayerPrompts.install();
 		PlayerPrompts.setRemote(REMOTE);
 		NetEvents.install();
@@ -258,6 +276,7 @@ public class NetHost {
 		NetSession.send(NetSession.message("bye"));
 		NetSession.close();
 		Net.mode = Net.Mode.NONE;
+		bot = false;
 		PlayerPrompts.setRemote(null);
 		clientWelcomed = false;
 		listening = false;
@@ -696,9 +715,14 @@ public class NetHost {
 		if (!gameStarted || SPDSettings.coopHostSlot() != GamesInProgress.curSlot){
 			//remembered, so that the game can be hosted again after a crash
 			SPDSettings.coopHostSlot(GamesInProgress.curSlot);
+			SPDSettings.coopHostBot(bot);
 		}
 		gameStarted = true;
 		autosave();
+		if (bot){
+			BotPartner.update();
+			return;
+		}
 		if (!clientWelcomed){
 			//nobody is connected but the game waits for player 2 (e.g. hosted again after a crash):
 			//after a while the host gets the choice to wait or to continue on this device

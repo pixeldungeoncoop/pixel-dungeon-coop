@@ -1,0 +1,752 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Shattered Pixel Dungeon
+ * Copyright (C) 2014-2026 Evan Debenham
+ *
+ * SPD Koop
+ * Copyright (C) 2026 ceddie
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The bot's decisions: finds the ways, does the chores which need no decision, and lets the trained net choose
+ * between what is left. A port of agent.py of the simulator the net is trained with; the numbers and options the
+ * net gets have to stay exactly the same there and here.
+ *
+ * With a person as the partner (companion) some things are different from the training: the person leads. The bot
+ * stays near them, doesn't take the stairs or spend the shared gold by itself, and shares the upgrades it finds.
+ *
+ * Moves are short texts: "cell N", "rest", "sleep", "search", "item ID ACTION", "aim ID ACTION CELL", "wear ID",
+ * "give ID", "sell ID", "buy CELL".
+ */
+class BotBrain {
+
+	static final String[] OPTIONS = { "attack", "shoot", "loot", "exit", "explore", "partner", "retreat", "rest",
+			"search", "drink", "quaff", "read", "equip", "eat" };
+	private static final int CLASSES = 6;
+	private static final int ENEMIES = 3;
+	static final int FEATURES = 30 + 5 * ENEMIES + 8 + OPTIONS.length + 2 * CLASSES;
+
+	//identified potions and scrolls which are worth using at any time
+	private static final Set<String> GOOD = new HashSet<>( Arrays.asList( "PotionOfStrength", "PotionOfExperience",
+			"ScrollOfUpgrade", "ScrollOfRemoveCurse", "ScrollOfIdentify", "ScrollOfMagicMapping", "ScrollOfRecharging" ) );
+	//worth buying
+	private static final Set<String> WANTED = new HashSet<>( GOOD );
+	static { WANTED.addAll( Arrays.asList( "PotionOfHealing", "Ankh", "Food", "Pasty", "SmallRation" ) ); }
+	//the game gives out two of each for the two heroes
+	private static final Set<String> SHARED = new HashSet<>( Arrays.asList( "PotionOfStrength", "ScrollOfUpgrade" ) );
+
+	//how far from their partner the companion still looks for things, and when it comes back to them
+	private static final int LEASH = 12, FOLLOW = 15;
+
+	/** the options and the numbers for the net */
+	static class Choice {
+		float[] features;
+		//option -> move
+		Map<String, String> moves;
+	}
+
+	private final boolean companion;
+
+	//what the bot remembers about the floor: goals which led nowhere, and when it was entered
+	private int depth = 0;
+	private boolean locked = false;
+	private float cleared, arrived;
+	private final Set<Integer> givenUp = new HashSet<>();
+	private final Set<Integer> dropped = new HashSet<>();
+	private final Map<String, Integer> tried = new HashMap<>();
+	private final Map<Integer, Integer> searched = new HashMap<>();
+	//moves without any effect -> time until which they aren't made again
+	private final Map<String, Float> futile = new HashMap<>();
+
+	//the last move and the situation it was made in
+	private String lastName, lastMove;
+	private int lastPos;
+	private String lastSituation;
+
+	//shared items: how many of each kind the bot has used and given away
+	private final Map<String, Integer> used = new HashMap<>(), given = new HashMap<>();
+
+	//the cell the partner has pointed at, -1 if none
+	volatile int called = -1;
+	//where it was called to it stays until then
+	private float stay = -1;
+	//true if the bot has nothing left to do here but to follow
+	boolean idle;
+
+	BotBrain( boolean companion ){
+		this.companion = companion;
+	}
+
+	/** the name of what the bot does next, and the move */
+	String[] think( BotSight s, BotNet net ){
+		remember( s );
+		String[] todo = chore( s );
+		if (todo == null){
+			Choice choice = options( s );
+			String name = net != null ? best( net.rate( view( s ), choice.features ), choice.moves ) : rule( s, choice.moves );
+			todo = new String[]{ name, choice.moves.get( name ) };
+		}
+		lastName = todo[0];
+		lastMove = todo[1];
+		lastPos = s.me.pos;
+		lastSituation = situation( s );
+		return todo;
+	}
+
+	private static String situation( BotSight s ){
+		int health = 0;
+		for (BotSight.EnemyInfo e : s.enemies) health += e.hp;
+		return s.turns + " " + s.me.pos + " " + health + " " + s.heaps.size();
+	}
+
+	private static int count( Map<String, Integer> map, String key ){
+		Integer n = map.get( key );
+		return n == null ? 0 : n;
+	}
+
+	private static int add( Map<String, Integer> map, String key ){
+		int n = count( map, key ) + 1;
+		map.put( key, n );
+		return n;
+	}
+
+	private static int target( String move ){
+		return Integer.parseInt( move.substring( move.lastIndexOf( ' ' ) + 1 ) );
+	}
+
+	//what came of the last move
+	void remember( BotSight s ){
+		if (lastMove != null){
+			boolean effect = !situation( s ).equals( lastSituation );
+			if (lastMove.equals( "search" )){
+				Integer n = searched.get( lastPos );
+				searched.put( lastPos, n == null ? 1 : n + 1 );
+			}
+			if (lastName.equals( "drop" )) dropped.add( lastPos );
+			if (lastName.equals( "loot" ) || lastName.equals( "explore" )){
+				int n = add( tried, lastPos + " " + lastMove );
+				if (n > 2 || n > 1 && s.me.pos == lastPos) givenUp.add( target( lastMove ) );
+				//looked around here, whatever is still unknown
+				if (lastName.equals( "explore" ) && s.me.pos == target( lastMove )) givenUp.add( s.me.pos );
+			}
+			//(e.g. a scroll against curses while nothing is cursed: tried again much later)
+			if (!effect) futile.put( lastMove, s.turns + (companion && lastName.equals( "upgrade" ) ? 200 : 10) );
+			else if (lastName.startsWith( "share " )) add( given, lastName.substring( 6 ) );
+			else if (lastName.startsWith( "use " )) add( used, lastName.substring( 4 ) );
+			lastMove = null;
+		}
+		//a boss floor is rebuilt when the fight starts and ends
+		if (s.depth != depth || s.locked != locked){
+			if (s.depth != depth) called = -1;
+			stay = -1;
+			depth = s.depth;
+			locked = s.locked;
+			cleared = arrived = s.turns;
+			givenUp.clear();
+			dropped.clear();
+			tried.clear();
+			searched.clear();
+			futile.clear();
+		}
+	}
+
+	private boolean possible( BotSight s, String move ){
+		Float until = futile.get( move );
+		return until == null || until <= s.turns;
+	}
+
+	//goal, the cell before it, steps
+	private static final int GOAL = 0, BEFORE = 1, STEPS = 2;
+
+	/** One search over the known map: the nearest goal of each name. "explore" is the nearest known cell next to an
+	 *  unknown one. What has been given up counts for loot and exploring. */
+	private Map<String, int[]> search( BotSight s, Map<String, List<Integer>> goals ){
+		int w = s.width, start = s.me.pos;
+		char[] m = s.map;
+		Map<Integer, List<String>> names = new HashMap<>();
+		Set<String> wanted = new HashSet<>( Collections.singleton( "explore" ) );
+		for (Map.Entry<String, List<Integer>> e : goals.entrySet()){
+			for (int cell : e.getValue()){
+				if (cell == start || e.getKey().equals( "loot" ) && givenUp.contains( cell )) continue;
+				List<String> here = names.get( cell );
+				if (here == null) names.put( cell, here = new ArrayList<>() );
+				here.add( e.getKey() );
+				wanted.add( e.getKey() );
+			}
+		}
+		int[] around = { -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 };
+		int[] before = new int[m.length], steps = new int[m.length];
+		Arrays.fill( before, -1 );
+		before[start] = start;
+		//walking into somebody means talking to them, that is up to the person
+		if (companion) for (int cell : s.npcs) if (!names.containsKey( cell )) before[cell] = cell;
+		Map<String, int[]> found = new HashMap<>();
+		ArrayDeque<Integer> queue = new ArrayDeque<>();
+		queue.add( start );
+		while (!queue.isEmpty() && found.size() < wanted.size()){
+			int cell = queue.poll();
+			List<String> here = names.get( cell );
+			if (here != null) for (String name : here){
+				if (!found.containsKey( name )) found.put( name, new int[]{ cell, before[cell], steps[cell] } );
+			}
+			//e.g. a locked door or exit: a goal, but no way through
+			if (m[cell] != '.' && cell != start) continue;
+			if (!found.containsKey( "explore" ) && cell != start && !givenUp.contains( cell )
+					&& (unknown( m, cell - 1 ) || unknown( m, cell + 1 ) || unknown( m, cell - w ) || unknown( m, cell + w ))){
+				found.put( "explore", new int[]{ cell, before[cell], steps[cell] } );
+			}
+			for (int d : around){
+				int n = cell + d;
+				if (n < 0 || n >= m.length || before[n] != -1 || m[n] != '.' && !names.containsKey( n )) continue;
+				before[n] = cell;
+				steps[n] = steps[cell] + 1;
+				queue.add( n );
+			}
+		}
+		return found;
+	}
+
+	private static boolean unknown( char[] m, int cell ){
+		return cell >= 0 && cell < m.length && m[cell] == '?';
+	}
+
+	private int[] way( BotSight s, int cell ){
+		return search( s, Collections.singletonMap( "partner", Collections.singletonList( cell ) ) ).get( "partner" );
+	}
+
+	/** where to look for hidden doors next: the nearest dead end, else the nearest cell, away from earlier searches */
+	private int searchPlace( BotSight s ){
+		int start = s.me.pos, w = s.width;
+		List<Integer> done = new ArrayList<>();
+		boolean near = false;
+		for (Map.Entry<Integer, Integer> e : searched.entrySet()){
+			if (e.getValue() < 2) continue;
+			done.add( e.getKey() );
+			near |= s.distance( e.getKey(), start ) < 4;
+		}
+		if (!near) return start;
+		boolean[] seen = new boolean[s.map.length];
+		ArrayDeque<Integer> queue = new ArrayDeque<>();
+		seen[start] = true;
+		queue.add( start );
+		int fallback = -1;
+		while (!queue.isEmpty()){
+			int cell = queue.poll();
+			boolean fresh = true;
+			for (int c : done) fresh &= s.distance( cell, c ) >= 4;
+			if (fresh){
+				int open = 0;
+				for (int d : new int[]{ -w, -1, 1, w }) if (walkable( s, cell + d )) open++;
+				if (open <= 1) return cell;
+				if (fallback == -1) fallback = cell;
+			}
+			for (int d : new int[]{ -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 }){
+				int n = cell + d;
+				if (!walkable( s, n ) || seen[n]) continue;
+				seen[n] = true;
+				queue.add( n );
+			}
+		}
+		return fallback;
+	}
+
+	private static boolean walkable( BotSight s, int cell ){
+		return cell >= 0 && cell < s.map.length && s.map[cell] == '.';
+	}
+
+	/** the known map around the hero, one layer per kind of thing */
+	static float[] view( BotSight s ){
+		int size = BotNet.VIEW, half = size / 2, w = s.width, h = s.map.length / w;
+		int top = s.me.pos / w - half, left = s.me.pos % w - half;
+		float[] out = new float[BotNet.CHANNELS * size * size];
+		for (int y = 0; y < size; y++){
+			for (int x = 0; x < size; x++){
+				int row = top + y, col = left + x;
+				char c = row < 0 || row >= h || col < 0 || col >= w ? '#' : s.map[row * w + col];
+				out[((c == '.' ? 0 : c == '#' ? 1 : 2) * size + y) * size + x] = 1;
+			}
+		}
+		for (BotSight.EnemyInfo e : s.enemies) mark( out, 3, e.pos, top, left, w );
+		mark( out, 4, s.partner.pos, top, left, w );
+		for (int heap : s.heaps) mark( out, 5, heap, top, left, w );
+		mark( out, 6, s.exit, top, left, w );
+		return out;
+	}
+
+	private static void mark( float[] out, int layer, int cell, int top, int left, int w ){
+		if (cell < 0) return;
+		int row = cell / w - top, col = cell % w - left, size = BotNet.VIEW;
+		if (row >= 0 && row < size && col >= 0 && col < size) out[(layer * size + row) * size + col] = 1;
+	}
+
+	private static BotSight.ItemInfo item( BotSight s, String kind ){
+		for (BotSight.ItemInfo i : s.items) if (i.kind.equals( kind )) return i;
+		return null;
+	}
+
+	private static BotSight.ItemInfo named( BotSight s, String name ){
+		for (BotSight.ItemInfo i : s.items) if (i.name.equals( name )) return i;
+		return null;
+	}
+
+	/** the moves with items: name of the option -> move */
+	private Map<String, String> itemMoves( BotSight s, List<BotSight.EnemyInfo> enemies ){
+		Map<String, String> moves = new LinkedHashMap<>();
+		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
+		BotSight.ItemInfo healing = named( s, "PotionOfHealing" ), skin = null;
+		for (BotSight.ItemInfo i : s.items) if (skin == null && i.kind.equals( "waterskin" ) && i.n > 0) skin = i;
+		if (health < 1){
+			BotSight.ItemInfo use = healing != null && (health < 0.35 || skin == null) ? healing : skin;
+			if (use != null) moves.put( "drink", "item " + use.id + " DRINK" );
+		}
+		for (String[] kind : new String[][]{ { "quaff", "potion", "DRINK" }, { "read", "scroll", "READ" } }){
+			for (BotSight.ItemInfo i : s.items){
+				if (!i.kind.equals( kind[1] ) || i.known && !GOOD.contains( i.name )) continue;
+				if (companion && !forMe( i.name )) continue;
+				moves.put( kind[0], "item " + i.id + " " + kind[2] );
+				break;
+			}
+		}
+		BotSight.ItemInfo food = item( s, "food" );
+		if (food != null && s.me.hunger >= 300) moves.put( "eat", "item " + food.id + " EAT" );
+
+		//better armor or a better weapon the hero is strong enough for
+		if (enemies.isEmpty()) for (String kind : new String[]{ "armor", "weapon" }){
+			//(something cursed can't be taken off)
+			if (wornCursed( s, kind )) continue;
+			int worn = wornTier( s, kind );
+			BotSight.ItemInfo better = null;
+			for (BotSight.ItemInfo i : s.items){
+				if (i.kind.equals( kind ) && !i.worn && !i.cursed && i.tier > worn && i.str <= s.me.str + 1
+						&& (better == null || i.tier > better.tier)) better = i;
+			}
+			if (better != null){
+				moves.put( "equip", "item " + better.id + " EQUIP" );
+				break;
+			}
+		}
+
+		BotSight.EnemyInfo target = null;
+		for (BotSight.EnemyInfo e : enemies) if (target == null && e.line && e.seen && !e.immune) target = e;
+		if (target != null){
+			boolean near = s.distance( s.me.pos, target.pos ) <= 1;
+			for (BotSight.ItemInfo i : s.items){
+				String action;
+				if ((i.kind.equals( "wand" ) || i.name.equals( "MagesStaff" )) && i.n > 0) action = "ZAP";
+				else if (i.kind.equals( "missile" ) && !near) action = "THROW";
+				else if (i.kind.equals( "bow" ) && !near) action = "SHOOT";
+				else continue;
+				moves.put( "shoot", "aim " + i.id + " " + action + " " + target.pos );
+				break;
+			}
+		}
+		return moves;
+	}
+
+	private static boolean wornCursed( BotSight s, String kind ){
+		for (BotSight.ItemInfo i : s.items) if (i.kind.equals( kind ) && i.worn && i.cursed) return true;
+		return false;
+	}
+
+	private static int wornTier( BotSight s, String kind ){
+		for (BotSight.ItemInfo i : s.items) if (i.kind.equals( kind ) && i.worn) return i.tier;
+		return 0;
+	}
+
+	//of the items which are there twice, every second one is for the partner
+	private boolean forMe( String name ){
+		return !SHARED.contains( name ) || count( used, name ) <= count( given, name );
+	}
+
+	private static void todo( List<String[]> list, String name, String move ){
+		if (move != null) list.add( new String[]{ name, move } );
+	}
+
+	/** what needs no decision by the net: name and move, or null */
+	String[] chore( BotSight s ){
+		Map<String, String> moves = itemMoves( s, s.enemies );
+		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
+		int apart = s.distance( s.me.pos, s.partner.pos );
+		List<String[]> todo = new ArrayList<>();
+		if (health < 0.35 && (!s.enemies.isEmpty() || health < 0.2)) todo( todo, "drink", moves.get( "drink" ) );
+		if (s.enemies.isEmpty()){
+			if (companion && s.partner.downed){
+				int[] way = way( s, s.partner.pos );
+				if (way != null) todo( todo, "help", "cell " + way[GOAL] );
+			}
+			for (BotSight.ItemInfo i : s.items){
+				if (i.name.equals( "TengusMask" ) || i.name.equals( "KingsCrown" )){
+					todo( todo, "wear", "wear " + i.id );
+				} else if (GOOD.contains( i.name ) && (i.kind.equals( "potion" ) || i.kind.equals( "scroll" ))){
+					if (!companion || forMe( i.name )){
+						todo( todo, companion && SHARED.contains( i.name ) ? "use " + i.name : "upgrade",
+								"item " + i.id + (i.kind.equals( "scroll" ) ? " READ" : " DRINK") );
+					} else if (s.partner.room > 0 && !s.partner.downed){
+						if (apart <= 1) todo( todo, "share " + i.name, "give " + i.id );
+						else if (count( tried, "give" ) < 40){
+							int[] way = way( s, s.partner.pos );
+							if (way != null) todo( todo, "bring", "cell " + way[BEFORE] );
+						}
+					}
+				}
+			}
+			todo( todo, "equip", moves.get( "equip" ) );
+			todo( todo, "eat", moves.get( "eat" ) );
+			sellOrDrop( s, todo );
+			food( s, todo, apart );
+			//finding out what something is: only while both are well, and potions not beside a person
+			if (health > 0.8 && s.partner.hp > 0.6 * s.partner.ht){
+				todo( todo, "read", moves.get( "read" ) );
+				if (!companion || apart >= 3) todo( todo, "quaff", moves.get( "quaff" ) );
+			}
+			if (companion) follow( s, todo, apart );
+		}
+		for (String[] t : todo){
+			if (!possible( s, t[1] )) continue;
+			//(counted here, not where it is planned: something else may come first)
+			if (t[0].equals( "bring" )) add( tried, "give" );
+			return t;
+		}
+		return null;
+	}
+
+	//a full backpack takes neither better gear nor food from the partner: the worst spare gear goes
+	//(or is sold, if there is a shop on this floor)
+	private void sellOrDrop( BotSight s, List<String[]> todo ){
+		BotSight.ItemInfo goods = null, worst = null;
+		for (BotSight.ItemInfo i : s.items){
+			if (!i.kind.equals( "armor" ) && !i.kind.equals( "weapon" ) || i.worn || i.name.equals( "MagesStaff" )) continue;
+			if (i.tier > wornTier( s, i.kind ) && i.str <= s.me.str + 3) continue;
+			if (goods == null && i.value > 0) goods = i;
+			if (worst == null || i.tier < worst.tier) worst = i;
+		}
+		if (goods != null && s.keeper >= 0){
+			if (s.distance( s.me.pos, s.keeper ) <= 1){
+				todo( todo, "sell", "sell " + goods.id );
+			} else if (count( tried, "sell" ) < 20){
+				int[] way = way( s, s.keeper );
+				if (way != null){
+					add( tried, "sell" );
+					todo( todo, "sell", "cell " + way[BEFORE] );
+				}
+			}
+		}
+		if (worst != null && s.me.room <= 1 && dropped.size() < 10) todo( todo, "drop", "item " + worst.id + " DROP" );
+	}
+
+	//each hero has a backpack of their own: a hungry partner without food gets some
+	private void food( BotSight s, List<String[]> todo, int apart ){
+		BotSight.ItemInfo food = item( s, "food" );
+		boolean gives = food != null && s.partner.hunger >= 300 && s.partner.food == 0 && s.partner.room > 0
+				&& (s.me.food > 1 || s.me.hunger < 300);
+		//(a person decides for themselves when to give some)
+		boolean fetches = !companion && s.me.hunger >= 300 && s.me.food == 0 && s.partner.food > 0;
+		if (!gives && !fetches || s.partner.downed) return;
+		if (apart <= 1){
+			if (gives) todo( todo, "give", "give " + food.id );
+		} else if (count( tried, "give" ) < 40){
+			int[] way = way( s, s.partner.pos );
+			if (way != null){
+				add( tried, "give" );
+				todo( todo, "give", "cell " + way[BEFORE] );
+			}
+		}
+	}
+
+	//the person leads: the bot comes where they point, to the stairs when they wait there, and not too far away
+	private void follow( BotSight s, List<String[]> todo, int apart ){
+		if (called >= 0){
+			int[] way = way( s, called );
+			if (way == null || way[STEPS] <= 1){
+				called = -1;
+				stay = s.turns + 10;
+			}
+			else todo( todo, "called", "cell " + (called == s.partner.pos || called == s.exit ? way[BEFORE] : way[GOAL]) );
+		}
+		if (s.partner.downed) return;
+		boolean leaving = s.exit >= 0 && s.distance( s.partner.pos, s.exit ) <= 1 && apart > s.stairs;
+		if (!leaving && s.turns < stay){
+			todo( todo, "wait", "rest" );
+			return;
+		}
+		if (!leaving && apart <= 2) return;
+		int[] way = way( s, s.partner.pos );
+		if (way != null && (leaving || way[STEPS] >= FOLLOW)) todo( todo, "follow", "cell " + way[BEFORE] );
+	}
+
+	/** the numbers which describe the situation, and the possible options with the game's move for each */
+	Choice options( BotSight s ){
+		final BotSight.HeroInfo me = s.me, partner = s.partner;
+		final int pos = me.pos, w = s.width;
+		List<BotSight.EnemyInfo> enemies = new ArrayList<>( s.enemies );
+		Collections.sort( enemies, (a, b) -> s.distance( pos, a.pos ) - s.distance( pos, b.pos ) );
+		int apart = s.distance( pos, partner.pos );
+		Map<String, String> moves = itemMoves( s, enemies );
+		if (companion && apart < 3) moves.remove( "quaff" );
+
+		//the gold belongs to both: a person decides what it is spent on
+		Set<Integer> shop = new HashSet<>();
+		if (enemies.isEmpty() && !companion) for (BotSight.ShopInfo i : s.shop){
+			if (i.price <= s.purse && i.pos != partner.pos && (WANTED.contains( i.name )
+					|| i.kind.equals( "armor" ) && i.tier > wornTier( s, "armor" ))) shop.add( i.pos );
+		}
+		Map<String, List<Integer>> goals = new LinkedHashMap<>();
+		List<Integer> loot = new ArrayList<>(), attack = new ArrayList<>();
+		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c )) loot.add( c );
+		loot.addAll( shop );
+		for (BotSight.EnemyInfo e : enemies) if (!e.immune) attack.add( e.pos );
+		goals.put( "loot", loot );
+		goals.put( "attack", attack );
+		goals.put( "partner", Collections.singletonList( partner.pos ) );
+		//the stairs only work with the partner close by and standing: until then there is nothing to do on the
+		//last step. If the partner stands on them, they are the one to go down.
+		boolean together = apart <= s.stairs && !partner.downed;
+		if (s.exit >= 0 && s.exit != partner.pos && (together || s.distance( pos, s.exit ) > 1)){
+			goals.put( "exit", Collections.singletonList( s.exit ) );
+		}
+		Map<String, int[]> found = search( s, goals );
+		if (!givenUp.isEmpty() && s.turns >= cleared + 30 && !found.containsKey( "loot" ) && !found.containsKey( "attack" )
+				&& !found.containsKey( "exit" ) && !found.containsKey( "explore" )){
+			//nothing left to do: maybe something has changed where nothing was found before
+			givenUp.clear();
+			tried.clear();
+			cleared = s.turns;
+			found = search( s, goals );
+		}
+		if (companion){
+			for (String name : new String[]{ "loot", "explore" }){
+				if (found.containsKey( name ) && s.distance( found.get( name )[GOAL], partner.pos ) > LEASH) found.remove( name );
+			}
+		}
+		idle = !found.containsKey( "loot" ) && !found.containsKey( "explore" ) && enemies.isEmpty();
+
+		//going down early means meeting the next boss too weak: first the floor is explored and the heroes recover,
+		//unless they are starving or have been here for long
+		int hunger = Math.max( me.hunger, partner.hunger ), meals = me.food + partner.food;
+		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + 1500){
+			boolean hurt = me.hp < 0.8 * me.ht || partner.hp < 0.8 * partner.ht;
+			if (found.containsKey( "loot" ) || found.containsKey( "explore" ) || hurt && enemies.isEmpty()){
+				found.remove( "exit" );
+				goals.remove( "exit" );
+			}
+		}
+		for (String name : new String[]{ "attack", "loot", "exit", "explore" }){
+			if (found.containsKey( name )) moves.put( name, "cell " + found.get( name )[GOAL] );
+		}
+		if (found.containsKey( "loot" ) && shop.contains( found.get( "loot" )[GOAL] )) moves.put( "loot", "buy " + found.get( "loot" )[GOAL] );
+		if (shop.contains( pos ) && !givenUp.contains( pos )) moves.put( "loot", "buy " + pos );
+		if (found.containsKey( "attack" )){
+			int goal = found.get( "attack" )[GOAL], before = found.get( "attack" )[BEFORE];
+			for (BotSight.EnemyInfo e : enemies){
+				if (e.pos != goal || e.seen) continue;
+				if (before == pos) moves.remove( "attack" );
+				else moves.put( "attack", "cell " + before );
+			}
+		}
+		if (goals.containsKey( "exit" ) && s.exit == pos) moves.put( "exit", "cell " + pos );
+		if (companion && moves.containsKey( "exit" )){
+			//only up to the stairs: the person decides when to go down
+			if (found.containsKey( "exit" ) && found.get( "exit" )[STEPS] > 1
+					&& s.distance( s.exit, partner.pos ) <= LEASH) moves.put( "exit", "cell " + found.get( "exit" )[BEFORE] );
+			else moves.remove( "exit" );
+		}
+		if (!partner.downed && apart <= 1) found.remove( "partner" );
+		if (found.containsKey( "partner" )){
+			//walking onto a standing partner would swap the places
+			moves.put( "partner", "cell " + found.get( "partner" )[partner.downed ? GOAL : BEFORE] );
+		}
+		if (!enemies.isEmpty()){
+			int best = -1, bestDist = -1;
+			for (int d : new int[]{ -w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1 }){
+				int c = pos + d;
+				if (!walkable( s, c ) || c == partner.pos) continue;
+				int near = Integer.MAX_VALUE;
+				for (BotSight.EnemyInfo e : enemies) near = Math.min( near, s.distance( c, e.pos ) );
+				if (near > 0 && near > bestDist){
+					best = c;
+					bestDist = near;
+				}
+			}
+			if (best != -1) moves.put( "retreat", "cell " + best );
+			moves.put( "rest", "rest" );
+		} else {
+			//healthy heroes only wait for their partner
+			//(nobody recovers on a locked boss floor: sleeping until healed would never end there)
+			if (me.hp < me.ht && me.hunger < 450 && !s.locked) moves.put( "rest", "sleep" );
+			else if (partner.hp < partner.ht || apart > s.stairs) moves.put( "rest", "rest" );
+			int place = searchPlace( s );
+			if (place != -1) moves.put( "search", place == pos ? "search" : "cell " + place );
+		}
+		for (String name : moves.keySet().toArray( new String[0] )){
+			if (!possible( s, moves.get( name ) )) moves.remove( name );
+		}
+		//hungry without food: new food is only found by going on, not by waiting or looking for hidden doors
+		if (hunger >= 300 && meals == 0 && enemies.isEmpty() && !partner.downed
+				&& (moves.containsKey( "loot" ) || moves.containsKey( "explore" ) || moves.containsKey( "exit" ))){
+			moves.remove( "rest" );
+			moves.remove( "search" );
+		}
+		if (companion){
+			//a long sleep would leave the person alone, and hidden doors are theirs to look for
+			if (moves.containsKey( "rest" )) moves.put( "rest", "rest" );
+			moves.remove( "search" );
+			//done here: stay close and wait for them
+			if (idle && !moves.containsKey( "exit" )){
+				if (apart <= 3) moves.remove( "partner" );
+				if (apart <= 3 || !moves.containsKey( "partner" )) moves.put( "rest", "rest" );
+			}
+		}
+		if (moves.isEmpty()) moves.put( "rest", "rest" );
+
+		Choice choice = new Choice();
+		choice.moves = moves;
+		choice.features = features( s, enemies, found, moves, apart );
+		return choice;
+	}
+
+	private int at;
+
+	private void put( float[] f, double value ){
+		f[at++] = (float) value;
+	}
+
+	private float[] features( BotSight s, List<BotSight.EnemyInfo> enemies, Map<String, int[]> found, Map<String, String> moves, int apart ){
+		BotSight.HeroInfo me = s.me, partner = s.partner;
+		BotSight.EnemyInfo e = enemies.isEmpty() ? null : enemies.get( 0 );
+		int beside = 0, health = 0, dew = 0, food = 0, searches = 0;
+		for (BotSight.EnemyInfo x : enemies){
+			if (s.distance( me.pos, x.pos ) <= 1) beside++;
+			health += x.hp;
+		}
+		for (BotSight.ItemInfo i : s.items){
+			if (i.kind.equals( "waterskin" )) dew += i.n;
+			if (i.kind.equals( "food" )) food += i.n;
+		}
+		for (int n : searched.values()) searches += n;
+		float[] f = new float[FEATURES];
+		at = 0;
+		put( f, s.index );
+		put( f, me.hp / (double) Math.max( 1, me.ht ) );
+		put( f, me.ht / 100.0 );
+		put( f, me.lvl / 10.0 );
+		put( f, me.hunger / 450.0 );
+		put( f, me.shield / 20.0 );
+		put( f, partner.hp / (double) Math.max( 1, partner.ht ) );
+		put( f, partner.downed ? 1 : 0 );
+		put( f, Math.min( apart, 20 ) / 20.0 );
+		put( f, s.depth / 10.0 );
+		put( f, enemies.size() / 5.0 );
+		put( f, e == null ? 1 : Math.min( s.distance( me.pos, e.pos ), 10 ) / 10.0 );
+		put( f, e == null ? 0 : e.hp / (double) Math.max( 1, e.ht ) );
+		put( f, e == null ? 0 : e.ht / 100.0 );
+		put( f, beside / 4.0 );
+		put( f, health / 100.0 );
+		put( f, named( s, "PotionOfHealing" ) != null ? 1 : 0 );
+		put( f, dew / 20.0 );
+		put( f, food / 5.0 );
+		//the last one worn counts, as in the training (e.g. a second weapon)
+		int armor = 0, weapon = 0;
+		for (BotSight.ItemInfo i : s.items){
+			if (i.worn && i.kind.equals( "armor" )) armor = i.tier;
+			if (i.worn && i.kind.equals( "weapon" )) weapon = i.tier;
+		}
+		put( f, armor / 5.0 );
+		put( f, weapon / 5.0 );
+		put( f, (me.str - 10) / 10.0 );
+		put( f, s.exit >= 0 ? 1 : 0 );
+		put( f, Math.min( searches, 20 ) / 20.0 );
+		put( f, s.locked ? 1 : 0 );
+		put( f, s.depth % 5 / 5.0 );
+		put( f, s.strength / 100.0 );
+		put( f, Math.min( s.purse, 1000 ) / 1000.0 );
+		put( f, me.hp / 100.0 );
+		put( f, partner.hp / 100.0 );
+		for (int i = 0; i < ENEMIES; i++){
+			BotSight.EnemyInfo x = i < enemies.size() ? enemies.get( i ) : null;
+			put( f, x == null ? 0 : 1 );
+			put( f, x == null ? 0 : Math.min( s.distance( me.pos, x.pos ), 10 ) / 10.0 );
+			put( f, x == null ? 0 : x.hp / 100.0 );
+			put( f, x != null && x.seen && !x.immune ? 1 : 0 );
+			put( f, x != null && x.line ? 1 : 0 );
+		}
+		for (String name : new String[]{ "loot", "exit", "explore", "partner" }){
+			int[] way = found.get( name );
+			put( f, way == null ? 0 : 1 );
+			put( f, way == null ? 1 : Math.min( way[STEPS], 40 ) / 40.0 );
+		}
+		for (String name : OPTIONS) put( f, moves.containsKey( name ) ? 1 : 0 );
+		for (BotSight.HeroInfo h : new BotSight.HeroInfo[]{ me, partner }){
+			for (int c = 0; c < CLASSES; c++) put( f, h.cls == c ? 1 : 0 );
+		}
+		return f;
+	}
+
+	//the net was trained to choose by chance, the better the more often: always taking the best one gets stuck
+	private static String best( float[] ratings, Map<String, String> moves ){
+		float max = Float.NEGATIVE_INFINITY;
+		for (int i = 0; i < OPTIONS.length; i++) if (moves.containsKey( OPTIONS[i] )) max = Math.max( max, ratings[i] );
+		double sum = 0;
+		double[] chance = new double[OPTIONS.length];
+		for (int i = 0; i < OPTIONS.length; i++){
+			if (moves.containsKey( OPTIONS[i] )) sum += chance[i] = Math.exp( ratings[i] - max );
+		}
+		//not the game's own random numbers, they belong to the dungeon
+		double r = Math.random() * sum;
+		String last = null;
+		for (int i = 0; i < OPTIONS.length; i++){
+			if (chance[i] == 0) continue;
+			last = OPTIONS[i];
+			r -= chance[i];
+			if (r <= 0) break;
+		}
+		return last;
+	}
+
+	/** fixed rules instead of the net */
+	private static String rule( BotSight s, Map<String, String> can ){
+		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
+		List<String> order = new ArrayList<>( Arrays.asList( "shoot", "attack", "equip", "eat", "loot", "read", "quaff",
+				"explore", "exit", "partner", "search", "rest" ) );
+		if (health < 0.4) order.add( 0, "drink" );
+		if (s.enemies.isEmpty()){
+			if (health < 0.6) order.add( 0, "rest" );
+			if (s.partner.downed) order.add( 0, "partner" );
+		} else {
+			boolean immune = true;
+			for (BotSight.EnemyInfo e : s.enemies) if (e.seen) immune &= e.immune;
+			//e.g. the fists of the last boss: they can only be hurt away from it
+			if (immune) order.add( order.indexOf( "explore" ), "retreat" );
+		}
+		//everything is explored, but the partner isn't at the stairs yet: wait instead of searching for doors
+		if (s.exit >= 0 && s.distance( s.me.pos, s.exit ) <= 1) order.remove( "search" );
+		for (String name : order) if (can.containsKey( name )) return name;
+		return can.keySet().iterator().next();
+	}
+}

@@ -166,7 +166,7 @@ public class TitleScene extends PixelScene {
 		HeroSelectScene.coopMode = false;
 		//leaving an online game ends the connection
 		if (Net.isOnline() && (Net.isClient() ? NetClient.state != NetClient.State.LOBBY && NetClient.state != NetClient.State.WAITING
-				: NetHost.gameStarted)){
+				: NetHost.gameStarted || NetHost.bot)){
 			Net.stopAll();
 		}
 
@@ -365,12 +365,13 @@ public class TitleScene extends PixelScene {
 		//an online game ended without leaving it (crash, the system closed the app): back into it
 		if (!Net.isOnline()){
 			final int hostSlot = SPDSettings.coopHostSlot();
+			final boolean withBot = SPDSettings.coopHostBot();
 			final CoopInvite lastInvite = CoopInvite.decode(SPDSettings.coopLastInvite());
 			GamesInProgress.Info hosted = hostSlot >= 0 ? GamesInProgress.check(hostSlot) : null;
 			if (hosted != null && hosted.coopClass != null){
-				addToFront(new WndOptions(Messages.get(TitleScene.class, "host_again_title"),
-						Messages.get(TitleScene.class, "host_again"),
-						Messages.get(TitleScene.class, "host_again_yes"),
+				addToFront(new WndOptions(Messages.get(TitleScene.class, withBot ? "bot_again_title" : "host_again_title"),
+						Messages.get(TitleScene.class, withBot ? "bot_again" : "host_again"),
+						Messages.get(TitleScene.class, withBot ? "bot_again_yes" : "host_again_yes"),
 						Messages.get(TitleScene.class, "again_no")){
 					@Override
 					protected void onSelect( int index ) {
@@ -379,7 +380,8 @@ public class TitleScene extends PixelScene {
 							return;
 						}
 						//the partner connects again by itself as soon as the host is back
-						NetHost.start(Net.DEFAULT_PORT);
+						if (withBot) NetHost.startBot();
+						else NetHost.start(Net.DEFAULT_PORT);
 						GamesInProgress.curSlot = hostSlot;
 						Party.reset();
 						Dungeon.daily = Dungeon.dailyReplay = false;

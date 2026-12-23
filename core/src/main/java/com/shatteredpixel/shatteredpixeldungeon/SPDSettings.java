@@ -288,6 +288,7 @@ public class SPDSettings extends GameSettings {
 
 	public static final String KEY_COOP_REJOIN    = "coop_rejoin";
 	public static final String KEY_COOP_HOST_SLOT = "coop_host_slot";
+	public static final String KEY_COOP_HOST_BOT = "coop_host_bot";
 
 	//true while this device takes part in an online game as player 2, so that it can join again after a crash
 	public static void coopRejoin( boolean value ){
@@ -301,6 +302,15 @@ public class SPDSettings extends GameSettings {
 	//the save slot of the online game this device hosts, -1 if none. Used to host it again after a crash.
 	public static void coopHostSlot( int value ){
 		put( KEY_COOP_HOST_SLOT, value );
+	}
+
+	//true if player 2 of that game was the bot
+	public static void coopHostBot( boolean value ){
+		put( KEY_COOP_HOST_BOT, value );
+	}
+
+	public static boolean coopHostBot(){
+		return getBoolean( KEY_COOP_HOST_BOT, false );
 	}
 
 	public static int coopHostSlot(){

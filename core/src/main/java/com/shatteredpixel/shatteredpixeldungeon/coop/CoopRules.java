@@ -36,6 +36,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.coop.bot.BotPartner;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetHost;
@@ -283,6 +284,9 @@ public class CoopRules {
 
 	//the player's choice whether long walks go on by themselves after the partner's turn
 	public static boolean fastForward( Hero hero ){
+		//the bot moves with every step of the player and must not cut off their walks. It decides again itself
+		//every turn as soon as it may be needed
+		if (Net.isHost() && NetHost.bot) return !Party.isRemote(hero) || !BotPartner.alert();
 		if (Net.isHost() && Party.isRemote(hero)) return NetHost.clientFastForward;
 		return SPDSettings.coopFastForward();
 	}

@@ -3,7 +3,7 @@
 Status: 2026-12-06 · Base: Shattered Pixel Dungeon v4.0.3 · Branch `coop`
 
 This document describes how co-op works in Pixel Dungeon COOP and why: the game rules for two heroes, the
-online architecture and every design decision (numbered E1–E84, see section 7). It started as the German
+online architecture and every design decision (numbered E1–E85, see section 7). It started as the German
 concept of 2026-10-21 for SPD v4.0.2 and was rewritten in English for v0.1.0, matching the current game.
 
 Related documents:
@@ -23,7 +23,7 @@ hot-seat were removed completely (E83).
 
 | Topic | Decision |
 |---|---|
-| Mode | online co-op only; no solo, no hot-seat (→ E1, E83) |
+| Mode | online co-op, or with the bot as player 2 (→ E85); no solo, no hot-seat (→ E1, E83) |
 | Players | exactly 2 (internally a list) (→ E2) |
 | Turn model | shared timeline: every hero keeps their own time/speed, the game waits for the hero whose turn it is (→ E3, E68) |
 | Floors | the party stays together, there is always exactly one active level (→ E4, E27, E28, E44, E45) |
@@ -422,6 +422,26 @@ with a checksum (no lockstep, → E61). Devices connect with an invite over UDP,
 relays, end-to-end encrypted (→ E48, E54). Intents refer to items by a stable `Item.id`, saved with the game.
 Everything about state sync, transport, connecting, encryption and robustness is in `docs/networking.md`.
 
+### 4.1 Playing with the bot
+
+"Play together with Bot" in the coop menu starts a game without a network: this device is the host, and
+`BotPartner` takes the place of the remote player (`NetHost.startBot()`, `NetHost.bot`). Its moves go through
+`CoopInput` like those of a person, and what the game asks its hero (target, item, window) is answered by
+`BotPartner.PROMPT` instead of being sent. (→ E85)
+
+- **Decisions:** `BotSight` collects what the hero knows (no hidden information), `BotBrain` finds the ways,
+  does the chores (equip, eat, use upgrades, sell spare gear) and offers up to 14 options. Fixed rules choose
+  one. A small neural net (`BotNet`) takes over as soon as its weights are in `assets/bot/partner.net`. It is
+  trained by self-play in a simulator outside of this repository; options and inputs have to stay the same on
+  both sides. The file isn't included yet: on 2026-12-23 the net played as well as the rules, not better.
+- **The person leads:** the bot explores and collects only near them, follows when they get too far away,
+  comes where they point (ping), waits at the stairs and never takes them, buys nothing with the shared gold,
+  hands over every second scroll of upgrade and potion of strength, brings food to a hungry partner and
+  helps them up.
+- **Chat:** a few messages (`BotChat`), each with a long pause. The bot doesn't understand what is written.
+- Long walks are never cut off by the bot's turns, as with fast forward on both sides.
+- Every coop save can be continued with the bot or with a person.
+
 ## 5. Implementation order
 
 Every milestone ended with a playable version that was tested. All are done; M0–M6 were built as
@@ -572,6 +592,7 @@ E34–E43 were proposals accepted together on 2026-10-21.
 | E82 | Pickaxe in co-op | one pickaxe for both | 3.11 |
 | E83 | Online only | keep hot-seat; keep solo | 1, 3.9, 4 |
 | E84 | First start | SPD's tutorial run | 8 |
+| E85 | Play together with Bot | the bot as a second device over the network; only fixed rules | 4.1 |
 
 ### 7.2 Accepted proposals
 
@@ -634,6 +655,7 @@ SPD's own classes are kept small and marked with "coop" comments. Texts: `messag
 | `CoopSaves`, `SaveTransfer` | copy of the last save for "Load last save", copying slots, export/import of all saves |
 | `BalanceLog` | balance log for evaluating games (`docs/balancing.md`) |
 | `DebugLog`, `CrashReport`, `HangWatch` | diagnostics (`docs/networking.md` 5) |
+| `bot.BotPartner`, `BotBrain`, `BotSight`, `BotNet`, `BotChat` | the bot as player 2 (4.1) |
 | `DebugApi`, `AutoPilot` | desktop tests only (`tools/coop-test/README.md`) |
 
 ## 10. Implementation notes

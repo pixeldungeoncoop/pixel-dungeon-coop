@@ -263,6 +263,12 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 		play(idle);
 	}
 	
+	//coop: back to the idle animation after a walk. In one step: the game's own thread may start an attack right
+	//now, and if its animation was replaced the game would wait for the end of it forever
+	public synchronized void stopWalking() {
+		if (!isMoving && looping()) idle();
+	}
+
 	public void move( int from, int to ) {
 		if (Net.isHost()) NetEvents.move( ch, from, to );
 		turnTo( from , to );

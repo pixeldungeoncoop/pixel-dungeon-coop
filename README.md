@@ -19,8 +19,10 @@ Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Dow
 - **Two heroes, one dungeon.** Both heroes share the floor, the gold and the alchemical energy; every hero keeps
   their own inventory. Enemies and rules are adjusted for two players.
 - **Knocked down, not dead.** A hero who falls is knocked down first and can be revived by the partner.
-- **Online co-op only.** Every player plays their hero on their own device over the internet. There is no solo
-  play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run). All six heroes are
+- **Play together with Bot.** Nobody around? A bot plays the second hero, without any connection. It
+  stays near you, fights at your side, helps you up and comes where you point.
+- **Co-op only.** With another person, every player plays their hero on their own device over the internet. There
+  is no solo play and no play of both heroes on one device; the first start goes straight to the main menu (no tutorial run). All six heroes are
   available from the first game on.
 - **Online without an account.** The host shares an invite (a small file or a line of text, e.g. through a
   messenger); whoever has the invite can join.

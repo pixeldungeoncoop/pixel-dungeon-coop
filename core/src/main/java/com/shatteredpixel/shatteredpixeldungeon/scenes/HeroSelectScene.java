@@ -111,6 +111,7 @@ public class HeroSelectScene extends PixelScene {
 		coopMode = true;
 		coopOnline = false;
 		coopClient = false;
+		coopBot = false;
 		coopStep = 0;
 		GamesInProgress.selectedClass = null;
 	}
@@ -135,6 +136,16 @@ public class HeroSelectScene extends PixelScene {
 			coopMode = coopClient = clientReady = false;
 			coopStep = 0;
 		}
+	}
+
+	//player 2 is the bot: the player chooses their own hero first, then the bot's
+	private static boolean coopBot = false;
+	private static HeroClass ownClass = null;
+
+	public static void startBotSetup(){
+		startCoopSetup();
+		coopBot = true;
+		ownClass = null;
 	}
 
 	private boolean clientLostShown = false;
@@ -226,7 +237,8 @@ public class HeroSelectScene extends PixelScene {
 
 		String titleText = Messages.get(this, "title");
 		if (coopMode){
-			titleText = Messages.get(this, coopStep == 0 ? "coop_title_p1" : "coop_title_p2");
+			titleText = Messages.get(this, coopBot && coopStep == 1 ? "coop_title_bot"
+					: coopStep == 0 ? "coop_title_p1" : "coop_title_p2");
 		}
 		title = PixelScene.renderTextBlock(titleText, 12);
 		title.hardlight(Window.TITLE_COLOR);
@@ -249,6 +261,18 @@ public class HeroSelectScene extends PixelScene {
 					setSize(reqWidth() + 8, 21);
 					enable(false);
 					return;
+				} else if (coopMode && coopBot && coopStep == 0){
+					ownClass = GamesInProgress.selectedClass;
+					GamesInProgress.selectedClass = null;
+					coopStep = 1;
+					ShatteredPixelDungeon.switchNoFade(HeroSelectScene.class);
+					return;
+				} else if (coopMode && coopBot){
+					GamesInProgress.coopClass = GamesInProgress.selectedClass;
+					GamesInProgress.selectedClass = ownClass;
+					coopMode = coopBot = false;
+					coopStep = 0;
+					NetHost.startBot();
 				} else if (coopMode && coopOnline){
 					if (NetHost.clientClass < 0 || !Net.isHost()) return;
 					GamesInProgress.coopClass = HeroClass.values()[NetHost.clientClass];
@@ -357,7 +381,7 @@ public class HeroSelectScene extends PixelScene {
 			float fadeLeftScale = 47 * (leftArea - background.x)/leftArea;
 			fadeLeft.scale = new PointF(3 + Math.max(0, fadeLeftScale), background.height());
 
-			title.setPos(insets.left + (leftArea - title.width())/2f, (h-uiHeight)/2f);
+			title.setPos(insets.left + Math.max(4, (leftArea - title.width())/2f), (h-uiHeight)/2f);
 			align(title);
 
 			int btnWidth = HeroBtn.MIN_WIDTH + 15;
@@ -727,6 +751,12 @@ public class HeroSelectScene extends PixelScene {
 			coopMode = coopClient = clientReady = false;
 			NetClient.leave();
 			ShatteredPixelDungeon.switchScene(TitleScene.class);
+			return;
+		}
+		if (coopMode && coopBot && coopStep == 1){
+			//back to the own hero
+			startBotSetup();
+			ShatteredPixelDungeon.switchNoFade(HeroSelectScene.class);
 			return;
 		}
 		if (btnExit.active){
