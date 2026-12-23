@@ -57,6 +57,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Sheep;
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
@@ -1097,7 +1098,8 @@ public class CursedWand {
 			//appears to crash the game (actually just closes it)
 			try {
 				Dungeon.saveAll();
-				if(Messages.lang() != Languages.ENGLISH){
+				//coop: nor when it would close the game of the other player
+				if(Messages.lang() != Languages.ENGLISH || Net.isOnline()){
 					//Don't bother doing this joke to none-english speakers, I doubt it would translate.
 					//we still consider the effect valid here though as it's cosmetic anyway
 					return false;
