@@ -51,7 +51,7 @@ launch(){
 	settings "$name"
 	(cd "$DATA" && XDG_DATA_HOME=$DATA/$name DISPLAY=$(display_of) setsid nohup java -Xmx450m \
 		-DSpecification-Title="Pixel Dungeon COOP" -DImplementation-Title=com.ceddie.pixeldungeoncoop \
-		-DSpecification-Version=0.2.2-spd4.0.3-INDEV -DImplementation-Version=935 \
+		-DSpecification-Version=0.2.3-spd4.0.3-INDEV -DImplementation-Version=936 \
 		-Dspd.coop.debugport=$port -Dspd.coop.speed=${SPEED:-5} "$@" -cp "$(cat "$DATA/classpath.txt")" \
 		com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher > "$DATA/$name.log" 2>&1 < /dev/null &)
 }
@@ -124,10 +124,13 @@ case "${1:-}" in
 		api host "click Neues Spiel" >/dev/null
 		wait_for host buttons HeroBtn
 		wait_for client buttons HeroBtn
-		api host "click HeroBtn#${2:-0}" >/dev/null
-		api client "click HeroBtn#${3:-1}" >/dev/null; sleep 1
-		api client "click Bereit" >/dev/null
-		wait_for host buttons "Beginnen"
+		#the phone view hides its buttons after a while, a tap on the picture brings them back
+		wake(){ DISPLAY=$(display_of) timeout 3 xdotool mousemove "$1" 400 click 1; sleep 0.3; }
+		wake 760; api host "click HeroBtn#${2:-0}" >/dev/null
+		wake 1490; api client "click HeroBtn#${3:-1}" >/dev/null; sleep 0.5
+		#the phone view shows the name of the hero on this button, always the first one
+		api client "click $(api client buttons | sed 's/ |.*//;q')" >/dev/null
+		wake 760; wait_for host buttons "Beginnen"
 		api host "click Beginnen" >/dev/null
 		wait_for client state "scene=GameScene"
 		echo "in game";;

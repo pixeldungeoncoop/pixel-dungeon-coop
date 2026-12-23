@@ -1,0 +1,5 @@
+- Wer wiederbelebt wurde, kann 25 Züge lang nicht erneut wiederbelebt werden
+- Der Bot spielt jetzt Krieger und Magier: Sein Magier verbessert den Zauberstab und nutzt auch andere Zauberstäbe
+- Der Bot kämpft besser gegen Goo, hilft dir im Kampf auf und verschwendet weniger Tränke
+- Absturz behoben, wenn ein Gegner im falschen Moment verschwand
+- Überlappende Knöpfe in der Heldenauswahl behoben

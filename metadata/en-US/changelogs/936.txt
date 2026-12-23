@@ -1,0 +1,5 @@
+- A hero who was revived can't be revived again for 25 turns
+- The Bot now plays the Warrior and the Mage: its mage improves the staff and uses all kinds of wands
+- The Bot fights Goo better, helps you up during a fight and wastes fewer potions
+- Fixed a crash when an enemy disappeared at the wrong moment
+- Fixed overlapping buttons in the hero selection
