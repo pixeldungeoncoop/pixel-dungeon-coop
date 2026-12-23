@@ -1014,7 +1014,8 @@ public class GameScene extends PixelScene {
 		float by = (netGraph.visible ? gy : log.textTop()) - ChatButton.HEIGHT - 2;
 		if (chatButton.left() != gx || chatButton.top() != by){
 			chatButton.setPos(gx, by);
-			pingButton.setPos(gx, by - ChatButton.HEIGHT - 2);
+			//with the bot there is no chat button, the ping button takes its place
+			pingButton.setPos(gx, NetHost.bot ? by : by - ChatButton.HEIGHT - 2);
 		}
 	}
 
