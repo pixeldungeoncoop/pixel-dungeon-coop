@@ -205,18 +205,26 @@ public enum BalanceParam {
 		MOB_COUNT.value = Math.max( MOB_COUNT.min, Math.min( MOB_COUNT.max, count ) );
 	}
 
-	//only the easy game can be saved by hand
+	//easy and normal have the same values, only an easy game can be saved by hand
+	private static final String SAVING = "coop_saving";
+	private static boolean saving = false;
+
 	public static boolean savingAllowed(){
-		return currentPreset() == Difficulty.EASY;
+		return saving;
 	}
 
-	//players only choose between easy and normal, older own values or "hard" count as normal
+	//what players choose for the next new game
+	public static void offer( boolean easy ){
+		choosePreset( Difficulty.MEDIUM );
+		SPDSettings.put( SAVING, easy );
+	}
+
+	//players only choose between easy and normal. Easy values chosen in an older version stay "easy",
+	//other old values count as normal
 	public static Difficulty offeredChoice(){
 		Difficulty chosen = chosenPreset();
-		if (chosen != Difficulty.EASY && chosen != Difficulty.MEDIUM){
-			choosePreset( chosen = Difficulty.MEDIUM );
-		}
-		return chosen;
+		if (chosen != Difficulty.MEDIUM) offer( chosen == Difficulty.EASY );
+		return SPDSettings.getBoolean( SAVING, false ) ? Difficulty.EASY : Difficulty.MEDIUM;
 	}
 
 	//the difficulty the chosen values are exactly, or null for own values
@@ -251,10 +259,12 @@ public enum BalanceParam {
 
 	public static void useChosen(){
 		for (BalanceParam p : values()) p.value = p.chosen();
+		saving = SPDSettings.getBoolean( SAVING, false );
 	}
 
 	public static void useMedium(){
 		for (BalanceParam p : values()) p.value = p.preset( Difficulty.MEDIUM );
+		saving = false;
 	}
 
 	//a range out of two values which can be set independently: "at most" never goes below "at least"
@@ -265,6 +275,7 @@ public enum BalanceParam {
 	public static void storeInBundle( Bundle bundle ){
 		for (BalanceParam p : values()) bundle.put( "coop_bal_" + p.key(), p.value );
 		bundle.put( REVIVE_RULE, 2 );
+		bundle.put( SAVING, saving );
 	}
 
 	//games from before this table know only some values, the others are the normal ones
@@ -277,5 +288,7 @@ public enum BalanceParam {
 		if (!bundle.contains( REVIVE_RULE )){
 			REVIVE_TURNS.value = REVIVE_TURNS.preset( Difficulty.MEDIUM );
 		}
+		//older easy games are known by their values, they keep these and can still be saved
+		saving = bundle.contains( SAVING ) ? bundle.getBoolean( SAVING ) : currentPreset() == Difficulty.EASY;
 	}
 }

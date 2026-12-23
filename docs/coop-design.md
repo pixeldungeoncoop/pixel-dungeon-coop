@@ -257,7 +257,7 @@ Input always went explicitly through `Party.acting()`.
 ### 3.8 Progression and balancing
 
 All values are in one place, the table `coop/BalanceParam.java`; `docs/balancing.md` lists them. At the
-start of a new co-op game the host chooses Easy (with saving) or Normal (without saving); values are not shown.
+start of a new co-op game the host chooses Easy (with saving) or Normal (without saving); both have the same values, which are not shown.
 The choice is fixed for the whole game and saved with it. (→ E52, E55, E81)
 
 | Setting | Medium (the original starting values) | Implementation |

@@ -29,7 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 
 /**
  * The difficulty of a new coop game: easy, in which the game can be saved, or normal without saving.
- * The balance values behind them (BalanceParam) are not shown to players.
+ * Both have the same balance values (BalanceParam), which are not shown to players.
  */
 public class WndCoopBalance extends WndOptions {
 
@@ -43,6 +43,6 @@ public class WndCoopBalance extends WndOptions {
 
 	@Override
 	protected void onSelect( int index ) {
-		BalanceParam.choosePreset( index == 0 ? BalanceParam.Difficulty.EASY : BalanceParam.Difficulty.MEDIUM );
+		BalanceParam.offer( index == 0 );
 	}
 }

@@ -70,14 +70,13 @@ import java.util.TreeMap;
  */
 public class NetHost {
 
-	//the difficulty player 2 was told last: a preset, -1 for own values, -2 nothing yet
+	//the difficulty player 2 was told last: easy or medium, -2 nothing yet
 	private static int sentDifficulty = -2;
 
 	//player 2 sees the difficulty the host has chosen for the new game
 	public static void sendDifficulty(){
 		if (!clientWelcomed || inGame()) return;
-		BalanceParam.Difficulty d = BalanceParam.chosenPreset();
-		int value = d == null ? -1 : d.ordinal();
+		int value = BalanceParam.offeredChoice().ordinal();
 		if (value == sentDifficulty) return;
 		sentDifficulty = value;
 		Bundle b = NetSession.message("diff");

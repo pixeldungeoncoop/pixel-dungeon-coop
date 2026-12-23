@@ -5,12 +5,12 @@ All balance values in one place. The source of truth is the table `coop/BalanceP
 file. The rules behind the values are in `docs/coop-design.md` (3.8, E52, E55, E56, E81).
 
 - **Setting:** button "Difficulty" on the host's hero selection (player 2 sees the choice). Two choices:
-  **Easy** (the Easy values, the game can be saved and the last save loaded after game over) and **Normal**
-  (the Medium values, no saving; the running game is still kept so it can be continued). The values themselves
-  are not shown to players; the Hard column is only used by debug tools and old saves.
+  **Easy** (the game can be saved and the last save loaded after game over) and **Normal** (no saving; the
+  running game is still kept so it can be continued). Both use the Medium values, which are not shown to
+  players; the Easy and Hard columns are only used by tools and old saves.
 - **Medium** equals the values before the presets were introduced, except the crab's meat chance (17 % instead
   of 16.7 %).
-- **Old saves:** missing values are "Medium"; saves without any sliders load with strength 200 %.
+- **Old saves:** easy games from before this rule keep the Easy values and can still be saved; missing values are "Medium"; saves without any sliders load with strength 200 %.
 - **Ranges:** if a "maximum" is below its "minimum", the minimum applies.
 - **Dependency:** every involved hero gets the full EXP of a kill, so `CoopBalance.scaleExp` divides the EXP per
   enemy by the number factor (E56).
@@ -25,7 +25,7 @@ game time `t`, depth `d` (`b` for side branches) and the kind, followed by `key=
 
 | Kind | Content |
 |---|---|
-| `config` | on start and load: difficulty (`easy`, `medium`, `hard`, `own`; `medium` is "Normal"), seed, game version, all values |
+| `config` | on start and load: difficulty (`easy`, `medium`, `hard`, `own`; the values; `medium` for all new games), `saving` (`true` is "Easy"), seed, game version, all values |
 | `floor_start` | floor, number of enemies, gold, upgrades used, per hero class, level, HP, strength, weapon, armor |
 | `floor_content` | enemies by type and max HP, items lying on the floor (also in shops) |
 | `inventory` | per hero everything carried and worn with quantity and level, gold, energy (on every floor start and at game over) |
