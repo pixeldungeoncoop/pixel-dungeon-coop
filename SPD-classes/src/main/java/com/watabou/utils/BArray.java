@@ -58,6 +58,14 @@ public class BArray {
 			result = new boolean[length];
 		}
 		
+		if (result == a) {
+			//only what is added: this is done for the whole map with every look around
+			for (int i=offset; i < offset+length; i++) {
+				if (b[i]) result[i] = true;
+			}
+			return result;
+		}
+
 		for (int i=offset; i < offset+length; i++) {
 			result[i] = a[i] || b[i];
 		}
