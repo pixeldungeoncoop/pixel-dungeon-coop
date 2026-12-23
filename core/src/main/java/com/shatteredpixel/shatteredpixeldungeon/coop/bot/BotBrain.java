@@ -126,6 +126,10 @@ class BotBrain {
 	private final Set<Integer> dropped = new HashSet<>();
 	private final Map<String, Integer> tried = new HashMap<>();
 	private final Map<Integer, Integer> searched = new HashMap<>();
+	//cells between two searches
+	private int gap = 4;
+	//when the bot changed places with the partner
+	float swapped = -100;
 	//moves without any effect -> time until which they aren't made again
 	private final Map<String, Float> futile = new HashMap<>();
 
@@ -167,7 +171,7 @@ class BotBrain {
 		if (todo[1].startsWith( "aim " ) && todo[1].contains( " THROW " )){
 			for (BotSight.ItemInfo i : s.items) if (i.kind.equals( "missile" ) && todo[1].startsWith( "aim " + i.id + " " )) thrown.add( i.name );
 		}
-		if (!todo[1].startsWith( "cell " )) return todo;
+		if (!todo[1].startsWith( "cell " ) || todo[0].equals( "leave" )) return todo;
 		int cell = target( todo[1] );
 		if (cell == s.partner.pos || !leaves( s, cell )) return todo;
 		for (BotSight.EnemyInfo e : s.enemies) if (e.pos == cell) return todo;
@@ -192,6 +196,7 @@ class BotBrain {
 			}
 		}
 		if (companion) todo = spare( s, todo );
+		if (!s.partner.downed && todo[1].equals( "cell " + s.partner.pos )) swapped = s.turns;
 		lastName = todo[0];
 		lastMove = todo[1];
 		lastPos = s.me.pos;
@@ -257,6 +262,8 @@ class BotBrain {
 			dropped.clear();
 			tried.clear();
 			searched.clear();
+			gap = 4;
+			swapped = -100;
 			futile.clear();
 		}
 	}
@@ -331,9 +338,9 @@ class BotBrain {
 		List<Integer> done = new ArrayList<>();
 		boolean near = false;
 		for (Map.Entry<Integer, Integer> e : searched.entrySet()){
-			if (e.getValue() < 2) continue;
+			//searching once finds everything within two cells
 			done.add( e.getKey() );
-			near |= s.distance( e.getKey(), start ) < 4;
+			near |= s.distance( e.getKey(), start ) < gap;
 		}
 		if (!near) return start;
 		boolean[] seen = new boolean[s.map.length];
@@ -344,7 +351,7 @@ class BotBrain {
 		while (!queue.isEmpty()){
 			int cell = queue.poll();
 			boolean fresh = true;
-			for (int c : done) fresh &= s.distance( cell, c ) >= 4;
+			for (int c : done) fresh &= s.distance( cell, c ) >= gap;
 			if (fresh){
 				int open = 0;
 				for (int d : new int[]{ -w, -1, 1, w }) if (walkable( s, cell + d )) open++;
@@ -553,6 +560,7 @@ class BotBrain {
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
 		int apart = s.distance( s.me.pos, s.partner.pos );
 		List<String[]> todo = new ArrayList<>();
+		if (s.leave >= 0) todo( todo, "leave", "cell " + s.leave );
 		//going berserk gives a shield, the bigger the fewer health is left, and has to be built up again for long
 		if (s.me.rage && health < 0.5){
 			for (BotSight.EnemyInfo e : s.enemies) if (e.seen && s.distance( s.me.pos, e.pos ) <= 2){
@@ -658,6 +666,46 @@ class BotBrain {
 		if (way != null && (leaving || way[STEPS] >= FOLLOW)) todo( todo, "follow", "cell " + way[BEFORE] );
 	}
 
+	private static int rank( BotSight.EnemyInfo e ){
+		return e.hp + (e.type.equals( "NecroSkeleton" ) ? 100000 : 0);
+	}
+
+	//the first cell of the way: the game doesn't know which cells the bot walks around
+	private static String firstStep( BotSight s, String move, int blocked ){
+		if (!move.startsWith( "cell " )) return move;
+		int goal = target( move ), start = s.me.pos, w = s.width;
+		if (goal == start) return move;
+		int[] before = new int[s.map.length];
+		Arrays.fill( before, -1 );
+		if (blocked >= 0) before[blocked] = blocked;
+		before[start] = start;
+		ArrayDeque<Integer> queue = new ArrayDeque<>();
+		queue.add( start );
+		while (!queue.isEmpty()){
+			int cell = queue.poll();
+			if (cell == goal && goal != blocked){
+				while (before[cell] != start) cell = before[cell];
+				return "cell " + cell;
+			}
+			if (s.map[cell] != '.' && cell != start) continue;
+			for (int d : new int[]{ -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 }){
+				int n = cell + d;
+				if (n < 0 || n >= before.length || before[n] != -1 || s.map[n] != '.' && n != goal) continue;
+				before[n] = cell;
+				queue.add( n );
+			}
+		}
+		return blocked >= 0 ? null : move;
+	}
+
+	//whether the partner stands right beside the bot in a corridor or a door: the game finds no way past them
+	private static boolean inTheWay( BotSight s ){
+		int cell = s.partner.pos, w = s.width, open = 0;
+		if (s.partner.downed || s.distance( s.me.pos, cell ) > 1) return false;
+		for (int d : new int[]{ -w, -1, 1, w }) if (walkable( s, cell + d )) open++;
+		return open <= 2;
+	}
+
 	/** the numbers which describe the situation, and the possible options with the game's move for each */
 	Choice options( BotSight s ){
 		final BotSight.HeroInfo me = s.me, partner = s.partner;
@@ -678,9 +726,17 @@ class BotBrain {
 		List<Integer> loot = new ArrayList<>(), attack = new ArrayList<>();
 		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c ) && (!companion || mine( s, c ))) loot.add( c );
 		loot.addAll( shop );
+		BotSight.EnemyInfo beside = null;
 		for (BotSight.EnemyInfo e : enemies) {
 			//not into the water to a piranha, unless it keeps the bot from a partner who needs help
 			if (!e.immune && (partner.downed || !e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
+			//next to the bot the one who heals the others (a necromancer its skeleton), or else the weakest
+			if (!e.immune && s.distance( s.me.pos, e.pos ) <= 1 && (beside == null || rank( e ) < rank( beside )
+					|| rank( e ) == rank( beside ) && e.pos < beside.pos)) beside = e;
+		}
+		if (beside != null){
+			attack.clear();
+			attack.add( beside.pos );
 		}
 		goals.put( "loot", loot );
 		goals.put( "attack", attack );
@@ -716,6 +772,15 @@ class BotBrain {
 				found.remove( "exit" );
 				goals.remove( "exit" );
 			}
+		}
+		if (found.containsKey( "attack" ) && found.get( "attack" )[BEFORE] == partner.pos){
+			//the partner fights there already: another way, or none. Else the two change places again and again
+			char there = s.map[partner.pos];
+			s.map[partner.pos] = '#';
+			int[] other = search( s, Collections.singletonMap( "attack", attack ) ).get( "attack" );
+			s.map[partner.pos] = there;
+			if (other == null) found.remove( "attack" );
+			else found.put( "attack", other );
 		}
 		for (String name : new String[]{ "attack", "loot", "exit", "explore" }){
 			if (found.containsKey( name )) moves.put( name, "cell " + found.get( name )[GOAL] );
@@ -760,9 +825,28 @@ class BotBrain {
 			//healthy heroes only wait for their partner
 			//(nobody recovers on a locked boss floor: sleeping until healed would never end there)
 			if (me.hp < me.ht && me.hunger < 450 && !s.locked) moves.put( "rest", "sleep" );
-			else if (partner.hp < partner.ht || apart > s.stairs) moves.put( "rest", "rest" );
+			else if (partner.hp < partner.ht && !s.locked || apart > s.stairs) moves.put( "rest", "rest" );
 			int place = searchPlace( s );
+			if (place == -1){
+				//everywhere already: once more, and closer together
+				searched.clear();
+				gap = 2;
+				place = searchPlace( s );
+			}
 			if (place != -1) moves.put( "search", place == pos ? "search" : "cell " + place );
+		}
+		if (inTheWay( s )) for (String name : new String[]{ "loot", "exit", "explore", "search" }){
+			if (!moves.containsKey( name ) || firstStep( s, moves.get( name ), partner.pos ) != null) continue;
+			//the heroes change places, but not back at once: one of them waits longer. A person isn't pushed around
+			if (!companion && s.turns >= swapped + (s.index > 0 ? 10 : 30)) moves.put( name, "cell " + partner.pos );
+			else moves.remove( name );
+		}
+		if (s.closed) for (String name : new String[]{ "attack", "exit", "partner" }){
+			if (!moves.containsKey( name )) continue;
+			String step = firstStep( s, moves.get( name ), -1 );
+			//the partner goes first
+			if (!partner.downed && step.equals( "cell " + partner.pos )) moves.remove( name );
+			else moves.put( name, step );
 		}
 		for (String name : moves.keySet().toArray( new String[0] )){
 			if (!possible( s, moves.get( name ) )) moves.remove( name );
@@ -935,13 +1019,22 @@ class BotBrain {
 				"explore", "exit", "partner", "search", "rest" ) );
 		if (health < 0.4) order.add( 0, "drink" );
 		if (s.enemies.isEmpty()){
-			if (health < 0.6) order.add( 0, "rest" );
+			//(else nobody recovers)
+			if (health < 0.6 && s.me.hunger < 450 && !s.locked) order.add( 0, "rest" );
+			if (!s.partner.downed && s.distance( s.me.pos, s.partner.pos ) <= 8){
+				//looking for hidden doors goes faster in two places
+				order.remove( "partner" );
+				order.add( order.indexOf( "search" ) + 1, "partner" );
+			}
 			if (s.partner.downed) order.add( 0, "partner" );
 		} else {
-			boolean immune = true;
-			for (BotSight.EnemyInfo e : s.enemies) if (e.seen) immune &= e.immune;
+			boolean immune = false, open = false;
+			for (BotSight.EnemyInfo e : s.enemies) if (e.seen){
+				immune |= e.immune;
+				open |= !e.immune;
+			}
 			//e.g. the fists of the last boss: they can only be hurt away from it
-			if (immune) order.add( order.indexOf( "explore" ), "retreat" );
+			if (immune && !open) order.add( order.indexOf( "explore" ), "retreat" );
 		}
 		//everything is explored, but the partner isn't at the stairs yet: wait instead of searching for doors
 		if (s.exit >= 0 && s.distance( s.me.pos, s.exit ) <= 1) order.remove( "search" );

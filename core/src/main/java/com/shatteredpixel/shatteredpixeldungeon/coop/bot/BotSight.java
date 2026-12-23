@@ -38,6 +38,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
@@ -75,6 +76,8 @@ import com.watabou.utils.PathFinder;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * What a hero knows when it is their turn. The bot decides with this alone, so it doesn't cheat: the seen part
@@ -122,6 +125,10 @@ class BotSight {
 	final boolean locked;
 	final HeroInfo me, partner;
 	final int index;
+	//the cell to go to if the hero stands in gas, fire or the like, else -1
+	final int leave;
+	//whether there are cells the bot walks around, which the game would walk through
+	final boolean closed;
 	//per cell: ? unknown, . walkable, # blocked
 	final char[] map;
 	//what is special about a cell, see ground()
@@ -154,6 +161,8 @@ class BotSight {
 
 		map = new char[Dungeon.level.length()];
 		boolean[] danger = danger( hero );
+		leave = leave( hero );
+		closed = closed( danger );
 		for (int i = 0; i < map.length; i++){
 			if (!Dungeon.level.visited[i] && !Dungeon.level.mapped[i]) map[i] = '?';
 			else map[i] = Dungeon.level.passable[i] && !danger[i] ? '.' : '#';
@@ -328,10 +337,11 @@ class BotSight {
 		return i.quantity();
 	}
 
-	private static final Class<?>[] GASES = {
-			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class };
-	private static final Class<?>[] FIRES = {
-			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class, GooWarn.class };
+	private static final List<Class<? extends Blob>> GASES = Arrays.asList(
+			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class );
+	private static final List<Class<? extends Blob>> FIRES = Arrays.asList(
+			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class, GooWarn.class,
+			Tengu.FireAbility.FireBlob.class, Tengu.ShockerAbility.ShockerBlob.class );
 
 	//per cell: ? unknown, f fire and other harm in sight, g gas in sight, t known trap, w water, h tall grass, d door.
 	//Hidden traps and doors look like any other cell
@@ -353,8 +363,8 @@ class BotSight {
 		return ground;
 	}
 
-	private static void spread( char[] ground, Class<?>[] types, char sign ){
-		for (Class<?> type : types){
+	private static void spread( char[] ground, List<Class<? extends Blob>> types, char sign ){
+		for (Class<? extends Blob> type : types){
 			Blob blob = Dungeon.level.blobs.get( type );
 			if (blob == null || blob.volume == 0 || blob.cur == null) continue;
 			for (int i = 0; i < ground.length; i++) if (blob.cur[i] > 0 && Dungeon.level.heroFOV[i]) ground[i] = sign;
@@ -368,62 +378,146 @@ class BotSight {
 		return states;
 	}
 
-	private static final Class<?>[] HARMFUL = {
-			ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class,
-			Fire.class, Inferno.class, Freezing.class, Blizzard.class, Electricity.class };
+	//cells a player can see to be dangerous: the pool of a piranha, the field of fire of a sentry, gas, fire, and
+	//what the bosses announce
+	private static class Field {
+		final boolean[] cells = new boolean[Dungeon.level.length()];
+		//it passes by itself: better to wait, even if the partner lies in there
+		boolean passes;
+	}
 
-	//cells a player can see to be dangerous and walks around: the field of fire of a sentry, gas and fire.
-	//Nothing is closed for a hero who is already in it, or when the partner may have to be revived in there
-	private static boolean[] danger( Hero me ){
-		boolean[] danger = new boolean[Dungeon.level.length()];
-		for (Hero h : Party.heroes) if (h.isDowned()) return danger;
+	//where gas was seen last, and when: behind a closed door it is still there
+	private static com.shatteredpixel.shatteredpixeldungeon.levels.Level smelled;
+	private static final java.util.HashMap<Integer, Float> smell = new java.util.HashMap<>();
+	private static final int FORGET = 200;
+
+	private static ArrayList<Field> fields( Hero me ){
+		ArrayList<Field> fields = new ArrayList<>();
 		for (Mob m : Dungeon.level.mobs){
-			if (m instanceof Piranha && Dungeon.level.visited[m.pos]){
-				//its pool: it can't leave the water
-				boolean[] field = new boolean[danger.length];
-				ArrayDeque<Integer> todo = new ArrayDeque<>();
-				todo.add( m.pos );
-				while (!todo.isEmpty()){
-					int from = todo.poll();
-					for (int n : PathFinder.NEIGHBOURS8){
-						int c = from + n;
-						if (c < 0 || c >= field.length || field[c] || !Dungeon.level.water[c]) continue;
-						field[c] = true;
-						todo.add( c );
-					}
+			if (!Dungeon.level.visited[m.pos]) continue;
+			//a piranha can't leave the water
+			if (m instanceof Piranha) fields.add( flood( m.pos, true ) );
+			if (m instanceof SentryRoom.Sentry) fields.add( flood( m.pos, false ) );
+			for (Tengu.BombAbility bomb : m.buffs( Tengu.BombAbility.class )){
+				if (bomb.bombPos < 0) continue;
+				Field f = new Field();
+				f.passes = true;
+				int w = Dungeon.level.width();
+				for (int i = 0; i < f.cells.length; i++){
+					f.cells[i] = Math.max( Math.abs( i % w - bomb.bombPos % w ), Math.abs( i / w - bomb.bombPos / w ) ) <= 2;
 				}
-				close( danger, field, me );
-				continue;
+				fields.add( f );
 			}
-			if (!(m instanceof SentryRoom.Sentry) || !Dungeon.level.visited[m.pos]) continue;
-			boolean[] field = new boolean[danger.length];
-			ArrayDeque<Integer> todo = new ArrayDeque<>();
-			todo.add( m.pos );
-			while (!todo.isEmpty()){
-				int from = todo.poll();
-				for (int n : PathFinder.NEIGHBOURS8){
-					int c = from + n;
-					if (c < 0 || c >= field.length || field[c]) continue;
-					int t = Dungeon.level.map[c];
-					if (t != Terrain.EMPTY_SP && t != Terrain.STATUE_SP) continue;
-					field[c] = true;
-					todo.add( c );
-				}
-			}
-			close( danger, field, me );
 		}
-		for (Class<?> type : HARMFUL){
-			Blob blob = Dungeon.level.blobs.get( type );
-			if (blob == null || blob.volume == 0 || blob.cur == null) continue;
-			boolean[] field = new boolean[danger.length];
-			for (int i = 0; i < field.length; i++) field[i] = blob.cur[i] > 0 && Dungeon.level.heroFOV[i];
-			close( danger, field, me );
+		for (Class<? extends Blob> type : FIRES) if (!me.isImmune( type )){
+			Field f = new Field();
+			f.passes = true;
+			if (spread( f.cells, type )) fields.add( f );
+		}
+		if (smelled != Dungeon.level) smell.clear();
+		smelled = Dungeon.level;
+		float now = Statistics.duration + Actor.now();
+		for (Class<? extends Blob> type : GASES) if (type != ToxicGas.class && !me.isImmune( type )){
+			Field f = new Field();
+			f.passes = true;
+			if (spread( f.cells, type )) fields.add( f );
+		}
+		Field toxic = new Field();
+		spread( toxic.cells, ToxicGas.class );
+		for (int i = 0; i < toxic.cells.length; i++){
+			if (toxic.cells[i]) smell.put( i, now );
+			else if (Dungeon.level.heroFOV[i]) smell.remove( i );
+			else {
+				Float last = smell.get( i );
+				toxic.cells[i] = last != null && now - last < FORGET;
+			}
+		}
+		if (!smell.isEmpty() && !me.isImmune( ToxicGas.class )) fields.add( toxic );
+		return fields;
+	}
+
+	private static boolean spread( boolean[] cells, Class<? extends Blob> type ){
+		Blob blob = Dungeon.level.blobs.get( type );
+		if (blob == null || blob.volume == 0 || blob.cur == null) return false;
+		for (int i = 0; i < cells.length; i++) cells[i] = blob.cur[i] > 0 && Dungeon.level.heroFOV[i];
+		return true;
+	}
+
+	//the water around a piranha, or the special floor around a sentry
+	private static Field flood( int start, boolean water ){
+		Field f = new Field();
+		ArrayDeque<Integer> todo = new ArrayDeque<>();
+		todo.add( start );
+		while (!todo.isEmpty()){
+			int from = todo.poll();
+			for (int n : PathFinder.NEIGHBOURS8){
+				int c = from + n;
+				if (c < 0 || c >= f.cells.length || f.cells[c]) continue;
+				int t = Dungeon.level.map[c];
+				if (water ? !Dungeon.level.water[c] : t != Terrain.EMPTY_SP && t != Terrain.STATUE_SP) continue;
+				f.cells[c] = true;
+				todo.add( c );
+			}
+		}
+		return f;
+	}
+
+	static boolean closed( boolean[] danger ){
+		for (int i = 0; i < danger.length; i++) if (danger[i] && Dungeon.level.passable[i]) return true;
+		return false;
+	}
+
+	//cells the bot walks around. To get the partner out of gas or water it goes in as long as it is healthy itself.
+	//A field the hero stands in isn't closed, see leave()
+	static boolean[] danger( Hero me ){
+		boolean[] danger = new boolean[Dungeon.level.length()];
+		boolean rescue = Party.partnerOf( me ).isDowned() && me.HP >= 0.7f * me.HT;
+		for (Field f : fields( me )){
+			if (f.cells[me.pos] || rescue && !f.passes) continue;
+			for (int i = 0; i < danger.length; i++) danger[i] |= f.cells[i];
 		}
 		return danger;
 	}
 
-	private static void close( boolean[] danger, boolean[] field, Hero me ){
-		if (field[me.pos]) return;
-		for (int i = 0; i < field.length; i++) danger[i] |= field[i];
+	//the way out for a hero who stands in one of these fields: the nearest known cell outside, better not right
+	//beside it. -1 if there is nothing to leave, or as long as the hero can help the partner in there
+	static int leave( Hero me ){
+		ArrayList<Field> fields = fields( me );
+		boolean inside = false, passes = false;
+		for (Field f : fields) if (f.cells[me.pos]){
+			inside = true;
+			passes |= f.passes;
+		}
+		if (!inside || !passes && Party.partnerOf( me ).isDowned() && me.HP >= 0.4f * me.HT) return -1;
+		boolean[] danger = new boolean[Dungeon.level.length()];
+		for (Field f : fields) for (int i = 0; i < danger.length; i++) danger[i] |= f.cells[i];
+		int[] steps = new int[danger.length];
+		ArrayDeque<Integer> todo = new ArrayDeque<>();
+		todo.add( me.pos );
+		steps[me.pos] = 1;
+		int best = -1, least = Integer.MAX_VALUE;
+		while (!todo.isEmpty()){
+			int from = todo.poll();
+			if (steps[from] >= least) break;
+			if (!danger[from]){
+				int price = steps[from];
+				for (int n : PathFinder.NEIGHBOURS8) if (danger[from + n]){
+					price += 2;
+					break;
+				}
+				if (price < least){
+					least = price;
+					best = from;
+				}
+			}
+			for (int n : PathFinder.NEIGHBOURS8){
+				int c = from + n;
+				if (c < 0 || c >= danger.length || steps[c] > 0 || !Dungeon.level.passable[c]
+						|| !Dungeon.level.visited[c] && !Dungeon.level.mapped[c] || Actor.findChar( c ) != null) continue;
+				steps[c] = steps[from] + 1;
+				todo.add( c );
+			}
+		}
+		return best;
 	}
 }
