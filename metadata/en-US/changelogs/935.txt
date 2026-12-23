@@ -1,0 +1,5 @@
+- Easy is now as hard as Normal, the only difference is that it can be saved
+- A hero revived by their partner is no longer exhausted
+- The Bot avoids gas, fire, traps, statues and piranhas, wastes less food and gets stuck less often
+- The Bot's warrior becomes a berserker and uses his rage
+- Fixed a rare endless loading screen

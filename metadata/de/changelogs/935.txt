@@ -1,0 +1,5 @@
+- Leicht ist jetzt so schwer wie Normal, nur Speichern ist dort möglich
+- Wer vom Partner wiederbelebt wird, ist nicht mehr erschöpft
+- Der Bot meidet Gas, Feuer, Fallen, Statuen und Piranhas, spart Essen und bleibt seltener stecken
+- Der Krieger des Bots wird zum Berserker und nutzt die Wut
+- Seltenen endlosen Ladebildschirm behoben

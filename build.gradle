@@ -17,11 +17,11 @@ allprojects {
         appPackageName = rootProject.hasProperty('legacyPackage') ? 'com.cedric.spdkoop' : 'com.ceddie.pixeldungeoncoop'
 
         //must grow with every release (F-Droid and Android only install higher version codes)
-        appVersionCode = 934
+        appVersionCode = 935
         //"<coop version>-spd<Shattered Pixel Dungeon version it is based on>".
-        //The menus show this as "COOP v0.2.1 based on SPD v4.0.3" (coop/CoopVersion.java).
+        //The menus show this as "COOP v0.2.2 based on SPD v4.0.3" (coop/CoopVersion.java).
         //A plain string on purpose: F-Droid's update check reads it from this file and can't evaluate expressions.
-        appVersionName = '0.2.1-spd4.0.3'
+        appVersionName = '0.2.2-spd4.0.3'
 
         appJavaCompatibility = JavaVersion.VERSION_11
 

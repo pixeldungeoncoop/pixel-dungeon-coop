@@ -51,7 +51,7 @@ launch(){
 	settings "$name"
 	(cd "$DATA" && XDG_DATA_HOME=$DATA/$name DISPLAY=$(display_of) setsid nohup java -Xmx450m \
 		-DSpecification-Title="Pixel Dungeon COOP" -DImplementation-Title=com.ceddie.pixeldungeoncoop \
-		-DSpecification-Version=0.2.1-spd4.0.3-INDEV -DImplementation-Version=934 \
+		-DSpecification-Version=0.2.2-spd4.0.3-INDEV -DImplementation-Version=935 \
 		-Dspd.coop.debugport=$port -Dspd.coop.speed=${SPEED:-5} "$@" -cp "$(cat "$DATA/classpath.txt")" \
 		com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher > "$DATA/$name.log" 2>&1 < /dev/null &)
 }
