@@ -78,6 +78,8 @@ class BotBrain {
 			"PotionOfFrost", "PotionOfCorrosiveGas", "PotionOfSnapFreeze" );
 	private static final List<String> CAST = Arrays.asList( "ScrollOfTerror", "ScrollOfDread", "ScrollOfMirrorImage",
 			"ScrollOfPrismaticImage", "ScrollOfRetribution", "ScrollOfPsionicBlast" );
+	//wands which don't hurt an enemy they are pointed at
+	private static final List<String> NO_WEAPON = Arrays.asList( "WandOfWarding", "WandOfRegrowth" );
 	private static final List<String> FLEE = Arrays.asList( "ScrollOfTeleportation", "PotionOfInvisibility",
 			"PotionOfHaste", "PotionOfStamina" );
 	private static final int CLASSES = 6;
@@ -384,6 +386,12 @@ class BotBrain {
 				break;
 			}
 		}
+		if (enemies.isEmpty() && !moves.containsKey( "equip" )) for (BotSight.ItemInfo i : s.items){
+			if (!i.worn && !i.cursed && slotFree( s, i )){
+				moves.put( "equip", "item " + i.id + " EQUIP" );
+				break;
+			}
+		}
 
 		BotSight.EnemyInfo target = null;
 		for (BotSight.EnemyInfo e : enemies) if (target == null && e.line && e.seen && !e.immune) target = e;
@@ -391,7 +399,7 @@ class BotBrain {
 			boolean near = s.distance( s.me.pos, target.pos ) <= 1;
 			for (BotSight.ItemInfo i : s.items){
 				String action;
-				if ((i.kind.equals( "wand" ) || i.name.equals( "MagesStaff" )) && i.n > 0) action = "ZAP";
+				if ((i.kind.equals( "wand" ) || i.name.equals( "MagesStaff" )) && i.n > 0 && !i.cursed && !NO_WEAPON.contains( i.name )) action = "ZAP";
 				else if (i.kind.equals( "missile" ) && !near) action = "THROW";
 				else if (i.kind.equals( "bow" ) && !near) action = "SHOOT";
 				else continue;
@@ -423,6 +431,19 @@ class BotBrain {
 		int n = 0;
 		for (BotSight.ItemInfo i : s.items) if (name.equals( i.name.equals( "?" ) ? i.kind : i.name )) n += i.n;
 		return Math.min( n, 3 ) / 3.0;
+	}
+
+	//rings and artifacts: a slot for each kind and one for either
+	private static boolean slotFree( BotSight s, BotSight.ItemInfo item ){
+		if (!item.kind.equals( "ring" ) && !item.kind.equals( "artifact" )) return false;
+		int same = 0, other = 0;
+		for (BotSight.ItemInfo i : s.items){
+			if (!i.worn) continue;
+			if (i.name.equals( item.name )) return false;
+			if (i.kind.equals( item.kind )) same++;
+			else if (i.kind.equals( "ring" ) || i.kind.equals( "artifact" )) other++;
+		}
+		return same == 0 || same == 1 && other <= 1;
 	}
 
 	private static boolean wornCursed( BotSight s, String kind ){
@@ -576,7 +597,10 @@ class BotBrain {
 		List<Integer> loot = new ArrayList<>(), attack = new ArrayList<>();
 		for (int c : s.heaps) if (c != partner.pos && !dropped.contains( c )) loot.add( c );
 		loot.addAll( shop );
-		for (BotSight.EnemyInfo e : enemies) if (!e.immune) attack.add( e.pos );
+		for (BotSight.EnemyInfo e : enemies) {
+			//not into the water to a piranha
+			if (!e.immune && (!e.type.equals( "Piranha" ) || s.distance( s.me.pos, e.pos ) <= 1)) attack.add( e.pos );
+		}
 		goals.put( "loot", loot );
 		goals.put( "attack", attack );
 		goals.put( "partner", Collections.singletonList( partner.pos ) );

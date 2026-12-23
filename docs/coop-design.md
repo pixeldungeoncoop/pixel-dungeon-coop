@@ -3,7 +3,7 @@
 Status: 2026-12-06 · Base: Shattered Pixel Dungeon v4.0.3 · Branch `coop`
 
 This document describes how co-op works in Pixel Dungeon COOP and why: the game rules for two heroes, the
-online architecture and every design decision (numbered E1–E85, see section 7). It started as the German
+online architecture and every design decision (numbered E1–E86, see section 7). It started as the German
 concept of 2026-10-21 for SPD v4.0.2 and was rewritten in English for v0.1.0, matching the current game.
 
 Related documents:
@@ -593,6 +593,7 @@ E34–E43 were proposals accepted together on 2026-10-21.
 | E83 | Online only | keep hot-seat; keep solo | 1, 3.9, 4 |
 | E84 | First start | SPD's tutorial run | 8 |
 | E85 | Play together with Bot | the bot as a second device over the network; only fixed rules | 4.1 |
+| E86 | Long press on the wait button | rest until healed at once; now asks for the number of turns, resting is a button there | 8 |
 
 ### 7.2 Accepted proposals
 

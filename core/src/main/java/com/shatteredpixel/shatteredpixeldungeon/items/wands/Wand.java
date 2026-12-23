@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.wands;
 
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
@@ -160,8 +161,17 @@ public abstract class Wand extends Item {
 			return true;
 		} else {
 			GLog.w(Messages.get(this, "fizzles"));
+			fizzled = Statistics.duration + Actor.now();
 			return false;
 		}
+	}
+
+	//coop: when it was tried without a charge. Whoever saw that doesn't try again right away, even if the
+	//number of charges isn't known yet (for the bot)
+	private float fizzled = -1000;
+
+	public boolean seemsEmpty(){
+		return curChargeKnown ? curCharges <= 0 : Statistics.duration + Actor.now() - fizzled < 20;
 	}
 
 	@Override

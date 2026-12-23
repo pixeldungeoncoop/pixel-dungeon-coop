@@ -247,6 +247,8 @@ public class Hero extends Char {
 	private Char attackTarget;
 	
 	public boolean resting = false;
+	//coop: turns left if the player chose how long to wait, 0 to rest until something ends it
+	private int restTurns = 0;
 	
 	public Belongings belongings;
 
@@ -986,6 +988,7 @@ public class Hero extends Char {
 		boolean actResult;
 		if (curAction == null) {
 			
+			if (restTurns > 0 && --restTurns == 0) resting = false;
 			if (resting) {
 				spendConstant( TIME_TO_REST );
 				next();
@@ -1807,6 +1810,18 @@ public class Hero extends Char {
 			}
 		}
 		resting = fullRest;
+		restTurns = 0;
+	}
+
+	//coop: waits this many turns, unless something interrupts it like any rest
+	public void waitTurns( int turns ){
+		rest( turns > 1 );
+		restTurns = turns > 1 ? turns : 0;
+	}
+
+	//there is nothing left to heal: ends a rest, but not a wait for a chosen number of turns
+	public void rested(){
+		if (restTurns == 0) resting = false;
 	}
 	
 	@Override

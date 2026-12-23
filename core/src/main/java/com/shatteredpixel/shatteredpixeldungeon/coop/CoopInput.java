@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndWait;
 import com.watabou.utils.Bundle;
 
 /**
@@ -49,6 +50,7 @@ public class CoopInput {
 	public static final String ITEM     = "item";
 	public static final String ACTION   = "action";
 	public static final String FULL     = "full";
+	public static final String TURNS    = "turns";
 	public static final String TALENT   = "talent";
 	public static final String SLOT     = "slot";
 
@@ -169,6 +171,13 @@ public class CoopInput {
 		submit( b );
 	}
 
+	//waits for a number of turns the player chose (WndWait)
+	public static void waitTurns( int turns ){
+		Bundle b = intent( T_REST );
+		b.put( TURNS, turns );
+		submit( b );
+	}
+
 	public static void search(){
 		submit( intent( T_SEARCH ) );
 	}
@@ -254,7 +263,9 @@ public class CoopInput {
 				CoopAlchemy.energize( hero, intent.getInt( ITEM ), intent.getInt( "quantity" ) );
 				break;
 			case T_REST:
-				hero.rest( intent.getBoolean( FULL ) );
+				int turns = intent.getInt( TURNS );
+				if (turns > 0)  hero.waitTurns( Math.min( turns, WndWait.MAX ) );
+				else            hero.rest( intent.getBoolean( FULL ) );
 				break;
 			case T_SEARCH:
 				hero.search( true );

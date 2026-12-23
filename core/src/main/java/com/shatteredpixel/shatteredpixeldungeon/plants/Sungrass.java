@@ -104,7 +104,7 @@ public class Sungrass extends Plant {
 					if (target.HP >= target.HT) {
 						target.HP = target.HT;
 						if (target instanceof Hero) {
-							((Hero) target).resting = false;
+							((Hero) target).rested();
 						}
 					}
 				}
@@ -113,7 +113,7 @@ public class Sungrass extends Plant {
 			if (level <= 0) {
 				detach();
 				if (target instanceof Hero){
-					((Hero)target).resting = false;
+					((Hero) target).rested();
 				}
 			}
 			spend( STEP );

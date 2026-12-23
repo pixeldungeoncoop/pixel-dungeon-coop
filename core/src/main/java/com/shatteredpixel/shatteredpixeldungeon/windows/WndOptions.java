@@ -126,6 +126,11 @@ public class WndOptions extends Window {
 
 	//testing (coop autopilot): chooses an option like a click
 	public void choose( int index ){
+		//(what can't be tapped can't be chosen by a bot either)
+		if (!enabled( index )){
+			hide();
+			return;
+		}
 		hide();
 		onSelect( index );
 	}

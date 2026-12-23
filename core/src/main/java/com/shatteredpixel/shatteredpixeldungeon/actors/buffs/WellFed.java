@@ -46,7 +46,7 @@ public class WellFed extends Buff {
 		if (left < 0){
 			detach();
 			if (target instanceof Hero) {
-				((Hero) target).resting = false;
+				((Hero) target).rested();
 			}
 			return true;
 		} else if (left % 18 == 0 && target.HP < target.HT){
@@ -54,7 +54,7 @@ public class WellFed extends Buff {
 			target.sprite.showStatusWithIcon(CharSprite.POSITIVE, "1", FloatingText.HEALING);
 
 			if (target.HP == target.HT && target instanceof Hero) {
-				((Hero) target).resting = false;
+				((Hero) target).rested();
 			}
 		}
 

@@ -653,7 +653,9 @@ public class HeroSelectScene extends PixelScene {
 			btnDifficulty.setPos(Camera.main.width - insets.right - btnDifficulty.width() - 4,
 					Camera.main.height - insets.bottom - btnDifficulty.height() - 4);
 		} else {
-			btnDifficulty.setPos(insets.left + 4, insets.top + 4);
+			//below the exit button where there is no room beside it
+			boolean narrow = insets.left + 4 + btnDifficulty.width() > btnExit.left();
+			btnDifficulty.setPos(insets.left + 4, narrow ? btnExit.bottom() + 2 : insets.top + 4);
 		}
 		align(btnDifficulty);
 	}

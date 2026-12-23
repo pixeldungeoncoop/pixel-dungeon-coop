@@ -46,6 +46,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndQuickBag;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndWait;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndUseItem;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
@@ -225,7 +226,7 @@ public class Toolbar extends Component {
 			protected boolean onLongClick() {
 				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
 					examining = false;
-					CoopInput.rest(true);
+					GameScene.show(new WndWait());
 				}
 				return true;
 			}

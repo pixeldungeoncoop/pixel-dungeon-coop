@@ -91,7 +91,7 @@ public class ElixirOfAquaticRejuvenation extends Elixir {
 				if (target.HP >= target.HT) {
 					target.HP = target.HT;
 					if (target instanceof Hero) {
-						((Hero) target).resting = false;
+						((Hero) target).rested();
 					}
 				}
 			}
@@ -99,7 +99,7 @@ public class ElixirOfAquaticRejuvenation extends Elixir {
 			if (left <= 0){
 				detach();
 				if (target instanceof Hero) {
-					((Hero) target).resting = false;
+					((Hero) target).rested();
 				}
 			} else {
 				spend(TICK);

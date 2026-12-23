@@ -54,7 +54,7 @@ public class Healing extends Buff {
 			target.HP = Math.min(target.HT, target.HP + healingThisTick());
 
 			if (target.HP == target.HT && target instanceof Hero) {
-				((Hero) target).resting = false;
+				((Hero) target).rested();
 			}
 		}
 
@@ -63,7 +63,7 @@ public class Healing extends Buff {
 		
 		if (healingLeft <= 0){
 			if (target instanceof Hero) {
-				((Hero) target).resting = false;
+				((Hero) target).rested();
 			}
 			detach();
 		}

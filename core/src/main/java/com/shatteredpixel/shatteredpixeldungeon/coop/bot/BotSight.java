@@ -23,6 +23,7 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop.bot;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -36,6 +37,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
@@ -253,6 +257,8 @@ class BotSight {
 		if (i instanceof MissileWeapon) return "missile";
 		if (i instanceof MeleeWeapon) return "weapon";
 		if (i instanceof Wand) return "wand";
+		if (i instanceof Ring) return "ring";
+		if (i instanceof Artifact) return "artifact";
 		if (i instanceof Waterskin) return "waterskin";
 		if (edible( i )) return "food";
 		return "";
@@ -261,7 +267,8 @@ class BotSight {
 	//what can be used of an item: charges (as far as the hero knows them), drops of dew, or the quantity
 	private static int amount( Item i ){
 		if (i instanceof Waterskin) return ((Waterskin) i).volume();
-		if (i instanceof Wand) return ((Wand) i).curChargeKnown ? ((Wand) i).curCharges : 1;
+		if (i instanceof MagesStaff) return ((MagesStaff) i).seemsEmpty() ? 0 : 1;
+		if (i instanceof Wand) return ((Wand) i).seemsEmpty() ? 0 : ((Wand) i).curChargeKnown ? ((Wand) i).curCharges : 1;
 		return i.quantity();
 	}
 
@@ -275,6 +282,23 @@ class BotSight {
 		boolean[] danger = new boolean[Dungeon.level.length()];
 		for (Hero h : Party.heroes) if (h.isDowned()) return danger;
 		for (Mob m : Dungeon.level.mobs){
+			if (m instanceof Piranha && Dungeon.level.visited[m.pos]){
+				//its pool: it can't leave the water
+				boolean[] field = new boolean[danger.length];
+				ArrayDeque<Integer> todo = new ArrayDeque<>();
+				todo.add( m.pos );
+				while (!todo.isEmpty()){
+					int from = todo.poll();
+					for (int n : PathFinder.NEIGHBOURS8){
+						int c = from + n;
+						if (c < 0 || c >= field.length || field[c] || !Dungeon.level.water[c]) continue;
+						field[c] = true;
+						todo.add( c );
+					}
+				}
+				close( danger, field, me );
+				continue;
+			}
 			if (!(m instanceof SentryRoom.Sentry) || !Dungeon.level.visited[m.pos]) continue;
 			boolean[] field = new boolean[danger.length];
 			ArrayDeque<Integer> todo = new ArrayDeque<>();

@@ -95,7 +95,7 @@ public class Regeneration extends Buff {
 					partialRegen -= (int)partialRegen;
 					if (target.HP >= regencap()) {
 						target.HP = regencap();
-						((Hero) target).resting = false;
+						((Hero) target).rested();
 					}
 				}
 

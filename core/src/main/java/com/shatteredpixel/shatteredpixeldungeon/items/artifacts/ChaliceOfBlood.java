@@ -207,7 +207,7 @@ public class ChaliceOfBlood extends Artifact {
 			target.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString((int)heal), FloatingText.HEALING);
 
 			if (target.HP == target.HT && target instanceof Hero) {
-				((Hero) target).resting = false;
+				((Hero) target).rested();
 			}
 		}
 	}

@@ -297,6 +297,11 @@ public class MagesStaff extends MeleeWeapon {
 		}
 	}
 
+	//coop: for the bot
+	public boolean seemsEmpty(){
+		return wand == null || wand.seemsEmpty();
+	}
+
 	public Class<?extends Wand> wandClass(){
 		return wand != null ? wand.getClass() : null;
 	}
