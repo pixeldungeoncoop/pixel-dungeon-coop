@@ -1,0 +1,7 @@
+- Auf Basis von Shattered Pixel Dungeon 4.0.4
+- Sind beide Helden bereit, wählen beide Spieler gleichzeitig
+- Eigener Autosave für jedes Spiel, 20 Speicherplätze mit optionalem Titel
+- Gegenstände und Verbesserungen: 1,5-mal so viele wie im Original (bisher 2-mal)
+- Der Bot bleibt bei dir, folgt deinen Markierungen und meldet, wenn er rastet
+- Behoben: Eine Einladung, die das Spiel startet, verbindet sofort
+- Behoben: Pfeile der Jägerin bei Spieler 2

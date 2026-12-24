@@ -51,7 +51,7 @@ launch(){
 	settings "$name"
 	(cd "$DATA" && XDG_DATA_HOME=$DATA/$name DISPLAY=$(display_of) setsid nohup java -Xmx450m \
 		-DSpecification-Title="Pixel Dungeon COOP" -DImplementation-Title=com.ceddie.pixeldungeoncoop \
-		-DSpecification-Version=0.2.3-spd4.0.4-INDEV -DImplementation-Version=936 \
+		-DSpecification-Version=0.2.4-spd4.0.4-INDEV -DImplementation-Version=937 \
 		-Dspd.coop.debugport=$port -Dspd.coop.speed=${SPEED:-5} "$@" -cp "$(cat "$DATA/classpath.txt")" \
 		com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher > "$DATA/$name.log" 2>&1 < /dev/null &)
 }
@@ -113,7 +113,8 @@ case "${1:-}" in
 		for w in host client; do
 			if api $w state | grep -q "scene=WelcomeScene"; then
 				#the first start goes straight to the title screen (no tutorial run)
-				api $w "click Betritt" >/dev/null; sleep 2
+				#(after an update it says "Weiter")
+				api $w "click $(api $w buttons | grep -q Weiter && echo Weiter || echo Betritt)" >/dev/null; sleep 2
 			fi
 		done
 		api host "click Betritt" "click hosten" >/dev/null; sleep 2

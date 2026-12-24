@@ -1,0 +1,7 @@
+- Based on Shattered Pixel Dungeon 4.0.4
+- When both heroes are ready, both players can choose their action at once
+- An autosave for every game, 20 save slots with optional titles
+- Items and upgrades: 1.5 times as many as in the original (was 2)
+- The Bot stays with you, follows your markers and tells you when it rests
+- Fixed: an invitation that starts the game now connects at once
+- Fixed: arrows of player 2's Huntress
