@@ -68,7 +68,7 @@ are first estimates and untested.
 |---|---|---|---|
 | `UPGRADE_MULT` | Upgrades, strength | 100–400 % | 150 |
 | `ITEM_MULT` | Items per floor | 100–400 % | 150 |
-| `FOOD_MULT` | Food | 100–400 % | 150 |
+| `FOOD_MULT` | Food | 100–400 % | 200 |
 
 ### Downed and revive
 

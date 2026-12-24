@@ -41,7 +41,7 @@ public enum BalanceParam {
 	//Items
 	UPGRADE_MULT( Group.ITEMS, 100, 400, 150, Unit.PERCENT ),
 	ITEM_MULT( Group.ITEMS, 100, 400, 150, Unit.PERCENT ),
-	FOOD_MULT( Group.ITEMS, 100, 400, 150, Unit.PERCENT ),
+	FOOD_MULT( Group.ITEMS, 100, 400, 200, Unit.PERCENT ),
 
 	//Downed and revive
 	REVIVE_TURNS( Group.REVIVE, 1, 8, 1, Unit.PLAIN ),

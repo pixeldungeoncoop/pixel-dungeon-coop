@@ -270,11 +270,11 @@ The choice is fixed for the whole game and saved with it. (→ E52, E55, E81)
 | Boss HP | per boss | own scaling per boss; bosses with absolute phase limits get relative ones (see 3.11) (→ E35) |
 | EXP | 100 % for every hero involved | in `Mob.die()`: `earnExp` for every involved hero instead of just `Dungeon.hero` (rules below) (→ E17) |
 | Items | ×1.5 per floor | in `RegularLevel.createItems()` (→ E12); unique items excepted (→ E46) |
-| Food | ×1.5 (in turns two and one) | hunger affects two heroes, and fights last longer (→ E12) |
+| Food | ×2 | hunger affects two heroes, and fights last longer (→ E12) |
 
 **Why ×1.5:** two heroes share what they find, so each one is a little weaker than solo. Two heroes deal twice the
 damage and share the monsters' damage between them; with ×1.5 monster HP co-op would be clearly easier
-than solo. Items, food and upgrades were ×2 until 0.2.3. (→ E12, E35)
+than solo. Items and upgrades were ×2 until 0.2.3, food still is. (→ E12, E35)
 
 Class specifics (huntress and plants, cleric effects, talents like *Soul Siphon* in `Mob.java`) refer to
 the **hero who triggered the effect**, so there are no double effects with the same class. (→ E14)
@@ -512,7 +512,7 @@ E34–E43 were proposals accepted together on 2026-10-21.
 | E9 | Inventory and gold | everything separate; one shared inventory | 1, 3.7 |
 | E10 | Energy | energy per hero | 1, 3.7 |
 | E11 | Upgrades | unchanged. **History:** ×2 until 0.2.3, now ×1.5 | 1, 3.8 |
-| E12 | Items and food | keep them scarce. **History:** first "a bit more loot" (+25 % items, +50 % food), then ×2, since 0.2.4 ×1.5 | 3.8 |
+| E12 | Items and food | keep them scarce. **History:** first "a bit more loot" (+25 % items, +50 % food), then ×2; since 0.2.4 items ×1.5, food stays ×2 | 3.8 |
 | E13 | Difficulty | more monsters; no change. **History:** replaced by E52/E81 | 3.8 |
 | E14 | Classes | force different classes | 1, 3.8 |
 | E15 | Quests | one reward per hero. **History:** first one per hero, changed with E46 on 2026-10-21 | 3.7 |
