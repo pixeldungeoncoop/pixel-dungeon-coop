@@ -112,6 +112,9 @@ public class Ring extends KindofMisc {
 		if (!isKnown()) image = ItemSpriteSheet.RING_HOLDER;
 		anonymous = true;
 	}
+	public boolean isAnonymouse(){
+		return anonymous;
+	}
 	
 	public void reset() {
 		super.reset();

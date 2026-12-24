@@ -66,12 +66,12 @@ public class RingOfSharpshooting extends Ring {
 	public String statsInfo() {
 		if (isIdentified()){
 			String info = Messages.get(this, "stats",
-					levelDamageBonus(soloBonus()),
+					levelDamageBonus(soloBuffedBonus()),
 					Messages.decimalFormat("#.##", 100f * (durabilityMultiplier(soloBuffedBonus()) - 1f)));
 
 			if (isEquipped(holder()) && soloBuffedBonus() != combinedBuffedBonus(holder())){
 				info += "\n\n" + Messages.get(this, "combined_stats",
-						levelDamageBonus(getBonus(holder(), RingOfMight.Might.class)),
+						levelDamageBonus(combinedBuffedBonus(holder())),
 						Messages.decimalFormat("#.##", 100f * (durabilityMultiplier(combinedBuffedBonus(holder())) - 1f)));
 			}
 			return info;

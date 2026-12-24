@@ -52,6 +52,8 @@ public class Flare extends Visual {
 	private ShortBuffer indices;
 	
 	private int nRays;
+
+	private Visual target;
 	
 	//for an online client, which builds the same flare
 	public final int rays;
@@ -131,6 +133,7 @@ public class Flare extends Visual {
 		} else {
 			point(visual.center());
 		}
+		target = visual;
 		visual.parent.addToBack( this );
 		
 		lifespan = this.duration = duration;
@@ -161,6 +164,10 @@ public class Flare extends Visual {
 				p =  p < 0.25f ? p * 4 : (1 - p) * 1.333f;
 				scale.set( p );
 				alpha( p );
+
+				if (target != null){
+					point(target.center());
+				}
 				
 			} else {
 				killAndErase();

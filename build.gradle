@@ -4,7 +4,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.3.3'
+        classpath 'com.android.tools.build:gradle:9.4.1'
     }
 }
 
@@ -16,12 +16,15 @@ allprojects {
         //of an installed old debug build that can export its saves for the renamed app
         appPackageName = rootProject.hasProperty('legacyPackage') ? 'com.cedric.spdkoop' : 'com.ceddie.pixeldungeoncoop'
 
+        //crash reports of this fork go here, not to the developer of Shattered Pixel Dungeon
+        appBugReports = 'https://github.com/pixeldungeoncoop/pixel-dungeon-coop/issues'
+
         //must grow with every release (F-Droid and Android only install higher version codes)
         appVersionCode = 936
         //"<coop version>-spd<Shattered Pixel Dungeon version it is based on>".
-        //The menus show this as "COOP v0.2.3 based on SPD v4.0.3" (coop/CoopVersion.java).
+        //The menus show this as "COOP v0.2.3 based on SPD v4.0.4" (coop/CoopVersion.java).
         //A plain string on purpose: F-Droid's update check reads it from this file and can't evaluate expressions.
-        appVersionName = '0.2.3-spd4.0.3'
+        appVersionName = '0.2.3-spd4.0.4'
 
         appJavaCompatibility = JavaVersion.VERSION_11
 

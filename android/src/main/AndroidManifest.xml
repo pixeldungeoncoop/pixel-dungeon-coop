@@ -76,9 +76,7 @@
 				android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
 				android:value="Keeps the network connection of an online multiplayer game alive while the player switches to a messenger to exchange the invite." />
 		</service>
-		<activity
-			android:name=".AndroidMissingNativesHandler">
-		</activity>
+		<activity android:name=".AndroidCrashHandler" />
 	</application>
 
 </manifest>

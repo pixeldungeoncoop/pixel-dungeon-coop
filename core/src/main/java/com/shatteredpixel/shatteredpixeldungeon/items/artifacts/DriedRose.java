@@ -74,6 +74,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndInfoItem;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndQuest;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndUseItem;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
@@ -210,6 +211,10 @@ public class DriedRose extends Artifact {
 				findGhost();
 			}
 			if (ghost != null && ghost != Stasis.getStasisAlly()){
+				//pan to ghost if it isn't on screen
+				if (hero == Party.viewer() && !ghost.sprite.isVisible()){
+					Camera.main.panFollow(ghost.sprite, 5f);
+				}
 				GameScene.selectCell(ghostDirector);
 			}
 			
@@ -474,6 +479,11 @@ public class DriedRose extends Artifact {
 		
 		@Override
 		public void onSelect(Integer cell) {
+			//pan back to the hero if we panned to the ghost
+			if (curUser == Party.viewer() && Camera.main.followTarget() == ghost.sprite) {
+				Camera.main.panFollow(curUser.sprite, 5f);
+			}
+
 			if (cell == null) return;
 			
 			Sample.INSTANCE.play( Assets.Sounds.GHOST );

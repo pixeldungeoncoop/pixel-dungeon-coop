@@ -1,6 +1,6 @@
 # Pixel Dungeon COOP – Design
 
-Status: 2026-12-06 · Base: Shattered Pixel Dungeon v4.0.3 · Branch `coop`
+Status: 2026-12-06 · Base: Shattered Pixel Dungeon v4.0.4 · Branch `coop`
 
 This document describes how co-op works in Pixel Dungeon COOP and why: the game rules for two heroes, the
 online architecture and every design decision (numbered E1–E86, see section 7). It started as the German
@@ -476,7 +476,7 @@ Goo → DM-300 → dwarf king → Yog-Dzewa → Tengu.
   the change (E23, E37) needs its own tests.
 - **Updates of the original:** SPD is actively developed. The more code changes, the harder it is to merge
   new versions. Countermeasure: new logic goes into own classes (`coop/`), and the base version is recorded
-  (currently v4.0.3).
+  (currently v4.0.4).
 - **Public services:** online play without direct connection depends on public MQTT brokers and STUN
   servers that can change or disappear. Countermeasure: several brokers, user-configurable list, brokers by
   name only (no hardcoded IP addresses), DNS over HTTPS as fallback.

@@ -131,6 +131,7 @@ public class HornOfPlenty extends Artifact {
 		}
 
 		Buff.affect(hero, Hunger.class).satisfy(satietyPerCharge * chargesToUse);
+		Talent.onFoodEaten(hero, satietyPerCharge * chargesToUse, this);
 
 		Statistics.foodEaten++;
 
@@ -153,8 +154,6 @@ public class HornOfPlenty extends Artifact {
 		} else {
 			hero.spend(Food.TIME_TO_EAT);
 		}
-
-		Talent.onFoodEaten(hero, satietyPerCharge * chargesToUse, this);
 
 		Badges.validateFoodEaten();
 

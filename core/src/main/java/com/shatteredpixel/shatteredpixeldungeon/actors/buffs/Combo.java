@@ -292,7 +292,7 @@ public class Combo extends Buff implements ActionIndicator.Action {
 			parryUsed = true;
 			comboTime = Math.max(comboTime, 5f);
 			Invisibility.dispel();
-			Buff.affect(target, ParryTracker.class, Actor.TICK);
+			Buff.affect(target, ParryTracker.class);
 			((Hero)target).spendAndNext(Actor.TICK);
 			hero().busy();
 		} else {
@@ -301,9 +301,7 @@ public class Combo extends Buff implements ActionIndicator.Action {
 		}
 	}
 
-	public static class ParryTracker extends FlavourBuff{
-		{ actPriority = HERO_PRIO+1;}
-
+	public static class ParryTracker extends TargetActTriggerBuff {
 		public boolean parried;
 
 		@Override

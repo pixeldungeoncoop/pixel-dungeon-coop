@@ -224,15 +224,8 @@ public enum Rankings {
 			Statistics.progressScore = Math.min(Statistics.progressScore, 50_000);
 
 			if (Statistics.heldItemValue == 0) {
-				EscapeCrystal crystal = Party.first().belongings.getItem(EscapeCrystal.class);
-				if (crystal != null && crystal.storedItems != null){
-					Belongings stored = new Belongings(Party.first());
-					stored.restoreFromBundle(crystal.storedItems.getBundle(EscapeCrystal.BELONGINGS));
-
-					for (Item i : stored) {
-
-					}
-				}
+				//note that if we died in the vault, we expect that pre-vault invent has been
+				// temporarily restored, vault invent. does not count for score.
 				for (Hero hero : Party.heroes.isEmpty() ? java.util.Collections.singletonList(Party.first()) : Party.heroes) {
 					for (Item i : hero.belongings) {
 						Statistics.heldItemValue += i.value();

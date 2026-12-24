@@ -8,7 +8,7 @@ Two heroes explore the same randomly generated dungeon together online, each pla
 > This is an unofficial fork. It is not made, supported or endorsed by the Shattered Pixel Dungeon developer.
 > Please report problems with this version here, **not** to Shattered Pixel Dungeon.
 
-Current version: **0.1.0**, based on Shattered Pixel Dungeon 4.0.3. Android is the main target; the desktop
+Current version: **0.1.0**, based on Shattered Pixel Dungeon 4.0.4. Android is the main target; the desktop
 version (Windows, macOS, Linux) works too and is used for testing.
 
 Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Download: the APK is attached to every
