@@ -60,7 +60,7 @@ case "${1:-}" in
 	build)
 		gradle :core:jar :SPD-classes:jar :services:jar :services:updates:debugUpdates:jar \
 			:services:news:debugNews:jar :desktop:classes || exit 1
-		[ -s "$DATA/classpath.txt" ] || classpath
+		classpath		# the names of the files change with every version
 		echo "built";;
 	classpath)
 		classpath; echo "$DATA/classpath.txt";;
