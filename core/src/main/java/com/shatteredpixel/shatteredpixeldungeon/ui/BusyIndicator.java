@@ -38,6 +38,6 @@ public class BusyIndicator extends Image {
 	@Override
 	public void update() {
 		super.update();
-		visible = !Party.allDowned() && !Party.local().ready;
+		visible = !Party.allDowned() && !Party.canAct();
 	}
 }

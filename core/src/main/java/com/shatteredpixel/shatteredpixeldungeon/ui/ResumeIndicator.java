@@ -71,18 +71,18 @@ public class ResumeIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (Party.local().ready) brightnessWithColor(1.5f);
+		if (Party.canAct()) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (Party.local().ready) brightnessWithColor(1f);
+		if (Party.canAct()) brightnessWithColor(1f);
 	}
 
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (Party.local().ready) {
+		if (Party.canAct()) {
 			CoopInput.resume();
 		}
 	}

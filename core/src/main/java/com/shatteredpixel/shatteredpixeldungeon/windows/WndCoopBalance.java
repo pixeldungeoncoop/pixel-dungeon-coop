@@ -43,6 +43,6 @@ public class WndCoopBalance extends WndOptions {
 
 	@Override
 	protected void onSelect( int index ) {
-		BalanceParam.offer( index == 0 );
+		BalanceParam.offer( BalanceParam.Difficulty.values()[index] );
 	}
 }

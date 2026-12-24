@@ -123,7 +123,7 @@ public class Toolbar extends Component {
 					return;
 				}
 
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 
 					String[] slotNames = new String[6];
 					Image[] slotIcons = new Image[6];
@@ -202,7 +202,7 @@ public class Toolbar extends Component {
 		add(btnWait = new Tool(24, 0, 20, 26) {
 			@Override
 			protected void onClick() {
-				if (Party.inRun() &&  Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() &&  Party.canAct() && !GameScene.cancel()) {
 					examining = false;
 					CoopInput.rest(false);
 				}
@@ -224,7 +224,7 @@ public class Toolbar extends Component {
 			}
 
 			protected boolean onLongClick() {
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 					examining = false;
 					GameScene.show(new WndWait());
 				}
@@ -237,7 +237,7 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 					examining = false;
 					CoopInput.rest(true);
 				}
@@ -254,14 +254,14 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 					examining = false;
 					CoopInput.waitOrPickup();
 				}
 			}
 
 			protected boolean onLongClick() {
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 					examining = false;
 					CoopInput.rest(true);
 				}
@@ -279,7 +279,7 @@ public class Toolbar extends Component {
 			@Override
 			protected void onClick() {
 				//online: examining is possible at any time, only searching needs the own turn
-				boolean ready = Party.local().ready;
+				boolean ready = Party.canAct();
 				if (Party.inRun() && (ready || Net.isOnline())) {
 					//outside the own turn the hero's planned way stays, only a selection is cancelled
 					if (!examining && !(ready ? GameScene.cancel() : GameScene.cancelCellSelector())) {
@@ -306,7 +306,7 @@ public class Toolbar extends Component {
 			
 			@Override
 			protected boolean onLongClick() {
-				CoopInput.search();
+				if (Party.inRun() && Party.canAct()) CoopInput.search();
 				return true;
 			}
 		});
@@ -319,7 +319,7 @@ public class Toolbar extends Component {
 
 			@Override
 			protected void onClick() {
-				if (Party.inRun() && (Party.local().ready || Party.allDowned() || Net.isOnline())) {
+				if (Party.inRun() && (Party.canAct() || Party.allDowned() || Net.isOnline())) {
 					if (SPDSettings.interfaceSize() == 2) {
 						GameScene.toggleInvPane();
 					} else {
@@ -390,7 +390,7 @@ public class Toolbar extends Component {
 		add(new Button(){
 			@Override
 			protected void onClick() {
-				if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+				if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 					ArrayList<Bag> bags = Party.local().belongings.getBags();
 					String[] names = new String[bags.size()];
 					Image[] images = new Image[bags.size()];
@@ -484,7 +484,7 @@ public class Toolbar extends Component {
 				add(new Button(){
 					@Override
 					protected void onClick() {
-						if (Party.inRun() && Party.local().ready && !GameScene.cancel()) {
+						if (Party.inRun() && Party.canAct() && !GameScene.cancel()) {
 							ArrayList<Bag> bags = Party.local().belongings.getBags();
 							if (index <= bags.size()){
 								GameScene.show(new WndBag(bags.get(index-1)));
@@ -686,8 +686,8 @@ public class Toolbar extends Component {
 	public void update() {
 		super.update();
 		
-		if (lastEnabled != (Party.local().ready && Party.local().isAlive())) {
-			lastEnabled = (Party.local().ready && Party.local().isAlive());
+		if (lastEnabled != (Party.canAct() && Party.local().isAlive())) {
+			lastEnabled = (Party.canAct() && Party.local().isAlive());
 			
 			for (Gizmo tool : members.toArray(new Gizmo[0])) {
 				if (tool instanceof Tool) {

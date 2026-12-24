@@ -61,6 +61,7 @@ public class Party {
 		inputHero = null;
 		transitionLeader = null;
 		CoopState.reset();
+		EarlyChoice.reset();
 	}
 
 	public static void add( Hero hero ){
@@ -131,6 +132,12 @@ public class Party {
 	//online: true if this hero is controlled by the player on the other device
 	public static boolean isRemote( Hero hero ){
 		return Net.isHost() && hero != null && indexOf(hero) != Net.localHeroIndex;
+	}
+
+	//true if the player on this device can choose an action: it is their turn, or both heroes have it at the same time
+	public static boolean canAct(){
+		Hero hero = local();
+		return hero != null && (hero.ready || EarlyChoice.open( hero ));
 	}
 
 	public static Hero partnerOf( Hero hero ){

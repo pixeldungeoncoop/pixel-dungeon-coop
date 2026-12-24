@@ -107,7 +107,7 @@ class BotBrain {
 	static { WANTED.addAll( Arrays.asList( "PotionOfHealing", "Ankh", "Food", "Pasty", "SmallRation" ) ); }
 
 	//how far from their partner the companion still looks for things, and when it comes back to them
-	private static final int LEASH = 12, FOLLOW = 15;
+	private static final int LEASH = 6, FOLLOW = 8, CLOSE = 3;
 	//whether it is on its way back: it doesn't turn round for something else until it is close
 	private boolean following = false;
 
@@ -159,6 +159,10 @@ class BotBrain {
 
 	//the cell the partner has pointed at, -1 if none
 	volatile int called = -1;
+	//the enemy the partner has pointed at (its id), -1 if none
+	volatile int prey = -1;
+	//true if the bot waits here because it wants to recover
+	boolean recovers;
 	//where it was called to it stays until then
 	private float stay = -1;
 	//true if the bot has nothing left to do here but to follow
@@ -199,6 +203,8 @@ class BotBrain {
 			}
 		}
 		if (companion) todo = spare( s, todo );
+		recovers = todo[0].equals( "rest" ) && s.enemies.isEmpty() && !s.partner.downed && !s.locked
+				&& s.me.hunger < 450 && s.me.hp < healthy( s ) * s.me.ht;
 		if (!s.partner.downed && todo[1].equals( "cell " + s.partner.pos )) swapped = s.turns;
 		lastName = todo[0];
 		lastMove = todo[1];
@@ -256,7 +262,7 @@ class BotBrain {
 		}
 		//a boss floor is rebuilt when the fight starts and ends
 		if (s.depth != depth || s.locked != locked){
-			if (s.depth != depth) called = -1;
+			if (s.depth != depth) called = prey = -1;
 			stay = -1;
 			depth = s.depth;
 			locked = s.locked;
@@ -372,7 +378,7 @@ class BotBrain {
 	}
 
 	//steps to the end of a corridor, to search there
-	private static final int DETOUR = 6;
+	private static final int DETOUR = 3;
 
 	/** the nearest end of a corridor within a few steps where nobody has looked for a hidden door yet: a search only
 	 * finds what is right beside the hero, but that for certain. The end is left to a partner who is closer, a person
@@ -388,7 +394,7 @@ class BotBrain {
 			int cell = queue.poll();
 			if (cell > w && cell < s.map.length - w - 1 && s.ground[cell] != 'd' && (s.exit < 0 || s.distance( cell, s.exit ) > 1)){
 				int beside = 0, open = 0;
-				boolean fits = companion ? s.distance( s.partner.pos, cell ) <= DETOUR
+				boolean fits = companion ? s.distance( s.partner.pos, cell ) <= LEASH
 						: s.distance( s.partner.pos, cell ) >= s.distance( start, cell );
 				for (int i = 0; i < 8; i++){
 					fits &= s.map[cell + around[i]] != '?';
@@ -653,6 +659,13 @@ class BotBrain {
 			}
 		}
 		if (health < 0.35 && (!s.enemies.isEmpty() || health < 0.2)) todo( todo, "drink", moves.get( "drink" ) );
+		if (companion && !s.enemies.isEmpty()){
+			hunt( s, todo, moves );
+			//they point somewhere else during a fight, or leave while the enemies are still far away
+			boolean near = false;
+			for (BotSight.EnemyInfo e : s.enemies) near |= s.distance( s.me.pos, e.pos ) <= 3;
+			if (called >= 0 || !near && apart > LEASH) follow( s, todo, apart );
+		}
 		if (companion) for (BotSight.EnemyInfo e : s.enemies) if (e.fought && s.distance( s.me.pos, e.pos ) > 1) ashore( s, todo, e.pos );
 		if (s.enemies.isEmpty()){
 			if (companion && s.partner.downed){
@@ -747,6 +760,23 @@ class BotBrain {
 		if (best != null) todo( todo, "help", "cell " + best[GOAL] );
 	}
 
+	//the enemy the person points at comes first
+	private void hunt( BotSight s, List<String[]> todo, Map<String, String> moves ){
+		if (prey == -1) return;
+		BotSight.EnemyInfo e = null;
+		for (BotSight.EnemyInfo x : s.enemies) if (x.id == prey) e = x;
+		//dead or out of sight
+		if (e == null){
+			prey = -1;
+			return;
+		}
+		if (e.immune) return;
+		String shot = moves.get( "shoot" );
+		if (shot != null && e.seen && e.line) todo( todo, "prey", shot.substring( 0, shot.lastIndexOf( ' ' ) + 1 ) + e.pos );
+		int[] way = search( s, Collections.singletonMap( "attack", Collections.singletonList( e.pos ) ) ).get( "attack" );
+		if (way != null && way[BEFORE] != s.partner.pos) todo( todo, "prey", "cell " + (e.seen ? way[GOAL] : way[BEFORE]) );
+	}
+
 	//the person leads: the bot comes where they point, to the stairs when they wait there, and not too far away
 	private void follow( BotSight s, List<String[]> todo, int apart ){
 		if (called >= 0){
@@ -771,7 +801,7 @@ class BotBrain {
 			return;
 		}
 		int[] way = way( s, s.partner.pos );
-		following = way != null && (leaving || way[STEPS] >= (following ? 5 : FOLLOW));
+		following = way != null && (leaving || way[STEPS] >= (following ? CLOSE + 1 : FOLLOW));
 		if (following) todo( todo, "follow", "cell " + way[BEFORE] );
 	}
 
@@ -886,6 +916,10 @@ class BotBrain {
 			//next to the bot the one who heals the others (a necromancer its skeleton), or else the weakest
 			if (!e.immune && s.distance( s.me.pos, e.pos ) <= 1 && (beside == null || rank( e ) < rank( beside )
 					|| rank( e ) == rank( beside ) && e.pos < beside.pos)) beside = e;
+		}
+		//the person leads: no fights far away from them, but whoever comes close to the bot is fought
+		if (companion && !partner.downed) for (BotSight.EnemyInfo e : enemies){
+			if (s.distance( partner.pos, e.pos ) > LEASH + 2 && s.distance( pos, e.pos ) > 2) attack.remove( Integer.valueOf( e.pos ) );
 		}
 		if (beside != null){
 			attack.clear();

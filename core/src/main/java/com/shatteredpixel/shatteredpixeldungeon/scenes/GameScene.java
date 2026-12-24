@@ -46,6 +46,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.net.PlayerPrompts;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
+import com.shatteredpixel.shatteredpixeldungeon.coop.EarlyChoice;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TurnBanner;
 import com.shatteredpixel.shatteredpixeldungeon.ui.PartnerPane;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -1089,14 +1090,17 @@ public class GameScene extends PixelScene {
 
 		//online: a hint while the other player is choosing their action (4.6)
 		if (partnerTurnHint != null){
-			boolean show = Net.partnerTurn();
-			if (show != partnerTurnHint.visible){
-				//the bot chooses at once, this would only flicker
-				partnerTurnHint.visible = show && !NetHost.bot;
-			}
+			//(the bot chooses at once, this would only flicker)
+			boolean show = Net.partnerTurn() && !NetHost.bot;
+			Hero me = Party.viewer(), other = me == null ? null : Party.partnerOf( me );
+			//both have their turn at the same time: each player sees whether the other one has chosen
+			boolean chosen = me != null && EarlyChoice.chosen( me );
+			boolean mine = me != null && me.isAlive() && !me.isDowned() && !chosen
+					&& (!Net.partnerTurn() && me.ready || EarlyChoice.open( me ));
+			boolean ahead = mine && EarlyChoice.chosen( other );
+			partnerHint( ahead ? "partner_has_chosen" : chosen ? "partner_turn_chosen" : "partner_turn", other );
+			partnerTurnHint.visible = ahead || show && !mine;
 			//stays as long as this player has to choose, gently pulsing
-			Hero me = Party.viewer();
-			boolean mine = !show && me != null && me.ready && me.isAlive() && !me.isDowned();
 			ownTurnHint.visible = mine;
 			if (mine) ownTurnHint.alpha(0.75f + 0.25f * (float) Math.sin(Game.timeTotal * 4));
 		}
@@ -1143,6 +1147,18 @@ public class GameScene extends PixelScene {
 			}
 			toDestroy.clear();
 		}
+	}
+
+	private String shownHint = "partner_turn";
+
+	private void partnerHint( String key, Hero partner ){
+		if (key.equals( shownHint )) return;
+		shownHint = key;
+		partnerTurnHint.text( Messages.get( CoopUI.class, key, CoopUI.name( partner ) ) );
+		//below the hint for the own turn, or in its place
+		float y = key.equals( "partner_has_chosen" ) ? ownTurnHint.bottom() + 2 : ownTurnHint.top();
+		partnerTurnHint.setPos( (uiCamera.width - partnerTurnHint.width()) / 2f, y );
+		align( partnerTurnHint );
 	}
 
 	private static Point lastOffset = null;
@@ -1908,10 +1924,20 @@ public class GameScene extends PixelScene {
 		return scene != null ? scene.effects : null;
 	}
 
+	private static boolean toldEarly = false;
+
 	public static void showTurnBanner( Hero hero ){
 		if (scene == null) return;
 		NetChat.onTurn( hero );
 		if (NetHost.bot && hero != Party.viewer()) return;
+		//both have their turn at the same time: said once, not again when the game asks this hero
+		if (hero != Party.viewer()){
+			toldEarly = EarlyChoice.open( Party.viewer() );
+			if (toldEarly) hero = Party.viewer();
+		} else if (toldEarly){
+			toldEarly = false;
+			return;
+		}
 		//viewer, not local: on the host local() is the partner's hero while their turn is handled
 		String text = hero == Party.viewer() && Net.isOnline()
 				? Messages.get(CoopUI.class, "your_turn")
@@ -2121,6 +2147,7 @@ public class GameScene extends PixelScene {
 	}
 	
 	public static void selectCell( CellSelector.Listener listener ) {
+		if (listener != defaultCellListener && EarlyChoice.answer( listener )) return;
 		if (listener != defaultCellListener && PlayerPrompts.isRemoteTarget()) {
 			PlayerPrompts.remote().selectCell(PlayerPrompts.target(), listener);
 			return;
@@ -2214,6 +2241,8 @@ public class GameScene extends PixelScene {
 
 	public static boolean cancel() {
 		cellSelector.resetKeyHold();
+		//coop: the way this player has already chosen is only replaced by another choice
+		if (Party.inRun() && !Party.local().ready && EarlyChoice.open( Party.local() )) return cancelCellSelector();
 		if (Party.inRun() && (Party.local().curAction != null || Party.local().resting)) {
 			
 			Party.local().curAction = null;

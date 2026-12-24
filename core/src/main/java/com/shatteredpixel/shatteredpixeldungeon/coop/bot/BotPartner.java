@@ -179,7 +179,7 @@ public class BotPartner {
 				Net.debug( "bot rolled " + (brain.won ? "mine: " : "yours: ") + thing );
 				chat.say( brain.won ? "mine" : "yours", thing );
 			}
-			chat.look( sight, move[0], brain.idle );
+			chat.look( sight, move[0], brain.idle, brain.recovers );
 			Net.debug( "bot at " + h.pos + ": " + move[0] + " -> " + move[1] + sight.dangers() );
 			play( h, move[1] );
 		} );
@@ -198,18 +198,40 @@ public class BotPartner {
 	/** actor thread: enemies in sight, the player is knocked down or calls. A long walk of the bot then stops */
 	public static boolean alert(){
 		BotBrain b = brain;
-		if (b != null && b.called != -1 || Party.anyDowned()) return true;
+		if (b != null && (b.called != -1 || b.prey != -1) || Party.anyDowned()) return true;
 		for (Mob m : Dungeon.level.mobs.toArray( new Mob[0] )){
 			if (m.alignment == Char.Alignment.ENEMY && m.isAlive() && Dungeon.level.heroFOV[m.pos]) return true;
 		}
 		return false;
 	}
 
-	/** the player on this device has pointed at a cell: the bot comes there */
+	/** actor thread: an enemy who is after the heroes is in the bot's sight. The player's long walk then stops now and
+	 * then, else the bot would fight on for many turns before they can do something */
+	public static boolean fights(){
+		Hero h = hero;
+		if (h == null || h.isDowned() || h.fieldOfView == null || h.fieldOfView.length != Dungeon.level.length()) return false;
+		for (Mob m : Dungeon.level.mobs.toArray( new Mob[0] )){
+			if (m.alignment == Char.Alignment.ENEMY && m.isAlive() && m.state == m.HUNTING && h.fieldOfView[m.pos]) return true;
+		}
+		return false;
+	}
+
+	/** the player on this device has pointed at a cell, a hint what to do: attack the enemy there, fetch or open what
+	 * lies there, come there, or stay where the bot is */
 	public static void pinged( int cell ){
 		if (brain == null || hero == null || hero.isDowned()) return;
+		Char ch = Actor.findChar( cell );
+		if (ch instanceof Mob && ch.alignment == Char.Alignment.ENEMY && Dungeon.level.heroFOV[cell]){
+			brain.called = -1;
+			brain.prey = ch.id();
+			chat.answer( "attack", ch.name() );
+			return;
+		}
+		brain.prey = -1;
 		brain.called = cell;
-		chat.say( "coming" );
+		if (cell == hero.pos) chat.answer( "stay" );
+		else if (Dungeon.level.heaps.get( cell ) != null && Dungeon.level.heaps.get( cell ).seen) chat.answer( "fetch" );
+		else chat.answer( "coming" );
 	}
 
 	private static void play( Hero h, String move ){

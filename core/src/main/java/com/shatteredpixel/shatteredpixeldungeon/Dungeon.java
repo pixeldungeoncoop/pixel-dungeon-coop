@@ -221,6 +221,10 @@ public class Dungeon {
 	public static String customSeedText = "";
 	public static long seed;
 	public static long lastPlayed;
+	//coop: tells runs apart, so that each one has its own autosave. 0 in games from before this came
+	public static long run;
+	//coop: what the player called this game when saving it (WndSaveSlot), may be empty
+	public static String title = "";
 
 	//we initialize the seed separately so that things like interlevelscene can access it early
 	public static void initSeed(){
@@ -242,6 +246,8 @@ public class Dungeon {
 	public static void init() {
 
 		initialVersion = version = Game.versionCode;
+		run = System.currentTimeMillis();
+		title = "";
 		challenges = SPDSettings.challenges();
 		mobsToChampion = 1;
 		CoopBalance.startGame();
@@ -647,6 +653,8 @@ public class Dungeon {
 	public  static final String VERSION		= "version";
 	private static final String SEED		= "seed";
 	private static final String CUSTOM_SEED	= "custom_seed";
+	private static final String RUN	= "coop_run";
+	private static final String TITLE	= "coop_title";
 	private static final String DAILY	    = "daily";
 	private static final String DAILY_REPLAY= "daily_replay";
 	private static final String LAST_PLAYED = "last_played";
@@ -691,6 +699,8 @@ public class Dungeon {
 			bundle.put( VERSION, version = Game.versionCode );
 			bundle.put( SEED, seed );
 			bundle.put( CUSTOM_SEED, customSeedText );
+			bundle.put( RUN, run );
+			bundle.put( TITLE, title );
 			bundle.put( DAILY, daily );
 			bundle.put( DAILY_REPLAY, dailyReplay );
 			bundle.put( LAST_PLAYED, lastPlayed = Game.realTime);
@@ -824,6 +834,8 @@ public class Dungeon {
 
 		seed = bundle.contains( SEED ) ? bundle.getLong( SEED ) : DungeonSeed.randomSeed();
 		customSeedText = bundle.getString( CUSTOM_SEED );
+		run = bundle.contains( RUN ) ? bundle.getLong( RUN ) : 0;
+		title = bundle.contains( TITLE ) ? bundle.getString( TITLE ) : "";
 		daily = bundle.getBoolean( DAILY );
 		dailyReplay = bundle.getBoolean( DAILY_REPLAY );
 
@@ -924,7 +936,7 @@ public class Dungeon {
 				}
 			}
 		}
-		if (!bundle.contains( PARTNERS )) BalanceParam.useMedium();
+		if (!bundle.contains( PARTNERS )) BalanceParam.useNormal();
 		BalanceLog.config( "load" );
 		//quickslot placeholders used to be stored globally
 		if (bundle.contains( "placements" )){
@@ -980,6 +992,8 @@ public class Dungeon {
 		info.challenges = bundle.getInt( CHALLENGES );
 		info.seed = bundle.getLong( SEED );
 		info.customSeed = bundle.getString( CUSTOM_SEED );
+		info.run = bundle.contains( RUN ) ? bundle.getLong( RUN ) : 0;
+		info.title = bundle.contains( TITLE ) ? bundle.getString( TITLE ) : "";
 		info.daily = bundle.getBoolean( DAILY );
 		info.dailyReplay = bundle.getBoolean( DAILY_REPLAY );
 		info.lastPlayed = bundle.getLong( LAST_PLAYED );

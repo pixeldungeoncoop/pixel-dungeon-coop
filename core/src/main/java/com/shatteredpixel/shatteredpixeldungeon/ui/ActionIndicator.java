@@ -127,7 +127,7 @@ public class ActionIndicator extends Tag {
 				needsRefresh = false;
 			}
 
-			if (!Party.local().ready) {
+			if (!Party.canAct()) {
 				if (primaryVis != null) primaryVis.alpha(0.5f);
 				if (secondVis != null) secondVis.alpha(0.5f);
 			} else {
@@ -140,18 +140,18 @@ public class ActionIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (action != null && Party.local().ready) brightnessWithColor(1.5f);
+		if (action != null && Party.canAct()) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (action != null && Party.local().ready) brightnessWithColor(1f);
+		if (action != null && Party.canAct()) brightnessWithColor(1f);
 	}
 
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (action != null && Party.local().ready) {
+		if (action != null && Party.canAct()) {
 			CoopInput.action(action);
 		}
 	}

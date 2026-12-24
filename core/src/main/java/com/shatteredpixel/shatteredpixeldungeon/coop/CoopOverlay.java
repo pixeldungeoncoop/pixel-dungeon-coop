@@ -92,13 +92,14 @@ public class CoopOverlay extends Group {
 		return new int[]{PLAN_NONE, -1};
 	}
 
-	//plans of all heroes, flattened as kind, cell, kind, cell...
+	//plans of all heroes, flattened as kind, cell, kind, cell... and then 1 for each hero who has already chosen
 	public static int[] plans(){
-		int[] result = new int[Party.size() * 2];
+		int[] result = new int[Party.size() * 3];
 		for (int i = 0; i < Party.size(); i++){
 			int[] p = planOf(Party.get(i));
 			result[2*i] = p[0];
 			result[2*i+1] = p[1];
+			result[2*Party.size() + i] = EarlyChoice.chosen(Party.get(i)) ? 1 : 0;
 		}
 		return result;
 	}

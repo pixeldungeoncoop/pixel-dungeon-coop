@@ -87,7 +87,7 @@ public class QuickSlotButton extends Button {
 		slot = new ItemSlot() {
 			@Override
 			protected void onClick() {
-				if (!Party.local().isAlive() || !Party.local().ready){
+				if (!Party.local().isAlive() || !Party.canAct()){
 					return;
 				}
 				if (targetingSlot == slotNum && lastTarget != null) {
@@ -221,7 +221,7 @@ public class QuickSlotButton extends Button {
 	
 	@Override
 	protected void onClick() {
-		if (Party.local().ready && !GameScene.cancel()) {
+		if (Party.canAct() && !GameScene.cancel()) {
 			GameScene.selectItem(itemSelector);
 		}
 	}

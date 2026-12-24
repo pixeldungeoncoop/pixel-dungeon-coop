@@ -282,11 +282,14 @@ public class CoopRules {
 				+ (hero.curAction == null ? "stop" : hero.curAction.getClass().getSimpleName()));
 	}
 
+	private static final int FIGHT_TURNS = 3;
+
 	//the player's choice whether long walks go on by themselves after the partner's turn
 	public static boolean fastForward( Hero hero ){
 		//the bot moves with every step of the player and must not cut off their walks. It decides again itself
-		//every turn as soon as it may be needed
-		if (Net.isHost() && NetHost.bot) return !Party.isRemote(hero) || !BotPartner.alert();
+		//every turn as soon as it may be needed. While it fights, the player's walk only lasts a few turns
+		if (Net.isHost() && NetHost.bot) return Party.isRemote(hero) ? !BotPartner.alert()
+				: hero.partnerTurnsSinceInput < FIGHT_TURNS || !BotPartner.fights();
 		if (Net.isHost() && Party.isRemote(hero)) return NetHost.clientFastForward;
 		return SPDSettings.coopFastForward();
 	}

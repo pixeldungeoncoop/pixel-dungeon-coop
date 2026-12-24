@@ -465,7 +465,7 @@ public class InventoryPane extends Component {
 		super.update();
 
 		//online the inventory stays open to look at during the partner's turn (CoopUI.inventoryViewOnly)
-		boolean enabled = Party.local().ready || Party.allDowned() || Net.isOnline();
+		boolean enabled = Party.canAct() || Party.allDowned() || Net.isOnline();
 		if (lastEnabled != enabled) {
 			lastEnabled = enabled;
 
@@ -577,7 +577,7 @@ public class InventoryPane extends Component {
 				return;
 			}
 
-			if (!Party.local().isAlive() || !Party.local().ready){
+			if (!Party.local().isAlive() || !Party.canAct()){
 				return;
 			}
 
@@ -607,7 +607,7 @@ public class InventoryPane extends Component {
 				return;
 			}
 
-			if (!Party.local().isAlive() || !Party.local().ready){
+			if (!Party.local().isAlive() || !Party.canAct()){
 				return;
 			}
 

@@ -86,12 +86,10 @@ public class WndCoopMenu extends WndOptions {
 	}
 
 	private static void newGame(){
-		WndSaveSlot.confirmNewGame( () -> {
-			//a lobby which is still open would send the bot's game to player 2
-			if (Net.isOnline()) Net.stopAll();
-			GamesInProgress.curSlot = GamesInProgress.AUTO_SLOT;
-			HeroSelectScene.startBotSetup();
-			ShatteredPixelDungeon.switchScene( HeroSelectScene.class );
-		} );
+		//a lobby which is still open would send the bot's game to player 2
+		if (Net.isOnline()) Net.stopAll();
+		GamesInProgress.curSlot = 0;
+		HeroSelectScene.startBotSetup();
+		ShatteredPixelDungeon.switchScene( HeroSelectScene.class );
 	}
 }

@@ -251,7 +251,7 @@ public class CoopUI {
 
 	//online the inventory can be looked at while the partner has their turn, items only show their info
 	public static boolean inventoryViewOnly(){
-		return Net.isOnline() && Party.inRun() && !Party.local().ready && !Party.allDowned();
+		return Net.isOnline() && Party.inRun() && !Party.canAct() && !Party.allDowned();
 	}
 
 }

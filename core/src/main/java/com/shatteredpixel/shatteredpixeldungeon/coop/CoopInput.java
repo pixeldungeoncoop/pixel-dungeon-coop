@@ -33,6 +33,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetClient;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndWait;
@@ -69,6 +70,9 @@ public class CoopInput {
 	public static final String T_ENERGIZE   = "energize";
 
 	public static final String BUFF = "buff";
+	//the target chosen together with an item, and whether the choice was made before the game asked (EarlyChoice)
+	public static final String TARGET = "target";
+	public static final String EARLY = "early";
 
 	//online: number of the intent and the turn it was made for (docs/networking.md, 2.5)
 	public static final String IID  = "iid";
@@ -82,7 +86,12 @@ public class CoopInput {
 
 	//either sends the intent to the host or applies it to the local hero
 	private static void submit( Bundle intent ){
-		if (Net.isClient()){
+		String type = intent.getString( TYPE );
+		if (takesTurn( type ) && !T_BREW.equals( type ) && !T_ENERGIZE.equals( type )
+				&& !Party.local().ready && EarlyChoice.open( Party.local() )){
+			if (Net.isClient()) NetClient.submitEarly( intent );
+			else EarlyChoice.choose( Party.local(), intent );
+		} else if (Net.isClient()){
 			//no further input until the host answers with a new state or rejects the intent
 			NetClient.submitIntent( intent, takesTurn( intent.getString(TYPE) ) );
 		} else {
@@ -108,11 +117,16 @@ public class CoopInput {
 	 */
 	public static void applyRemote( Hero hero, Bundle intent ){
 		String type = intent.getString( TYPE );
-		if (type == null) return;
-		if (takesTurn(type) && (!hero.ready || !hero.isAlive())) return;
-		if (T_ITEM.equals(type) && findItem( hero, intent.getInt( ITEM ) ) == null) return;
-		if ((T_CELL.equals(type) || T_PLAN.equals(type)) && (intent.getInt( CELL ) < 0 || intent.getInt( CELL ) >= Dungeon.level.length())) return;
+		if (type == null || takesTurn(type) && (!hero.ready || !hero.isAlive()) || !valid( hero, intent )) return;
 		apply( hero, intent );
+	}
+
+	public static boolean valid( Hero hero, Bundle intent ){
+		String type = intent.getString( TYPE );
+		if (intent.contains( TARGET ) && (intent.getInt( TARGET ) < 0 || intent.getInt( TARGET ) >= Dungeon.level.length())) return false;
+		if (T_ITEM.equals(type) && findItem( hero, intent.getInt( ITEM ) ) == null) return false;
+		if ((T_CELL.equals(type) || T_PLAN.equals(type)) && (intent.getInt( CELL ) < 0 || intent.getInt( CELL ) >= Dungeon.level.length())) return false;
+		return true;
 	}
 
 	//client only, see CoopAlchemy
@@ -159,9 +173,29 @@ public class CoopInput {
 	}
 
 	public static void item( Item item, String action ){
-		Bundle b = intent( T_ITEM );
+		final Bundle b = intent( T_ITEM );
 		b.put( ITEM, item.itemId() );
 		if (action != null) b.put( ACTION, action );
+		String does = action != null ? action : item.defaultAction();
+		if (!Party.local().ready && EarlyChoice.open( Party.local() ) && (Item.AC_THROW.equals( does )
+				|| item.usesTargeting && does != null && does.equals( item.defaultAction() ))){
+			//the item is only used when the game asks this hero, its target is chosen right away
+			class TargetListener extends CellSelector.Listener implements CellSelector.AnytimeListener {
+				@Override
+				public void onSelect( Integer cell ) {
+					if (cell == null || !Party.canAct()) return;
+					b.put( TARGET, (int) cell );
+					submit( b );
+				}
+
+				@Override
+				public String prompt() {
+					return Messages.get( CoopInput.class, "target" );
+				}
+			}
+			GameScene.selectCellLocal( new TargetListener() );
+			return;
+		}
 		submit( b );
 	}
 
@@ -228,6 +262,7 @@ public class CoopInput {
 		if (hero == null) return;
 		Net.debug("apply " + intent + " to hero " + Party.indexOf(hero) + " ready=" + hero.ready);
 		String type = intent.getString( TYPE );
+		if (takesTurn( type )) EarlyChoice.made( hero );
 		switch (type){
 			case T_CELL:
 				int cell = intent.getInt( CELL );
@@ -249,10 +284,15 @@ public class CoopInput {
 			case T_ITEM:
 				Item item = findItem( hero, intent.getInt( ITEM ) );
 				if (item != null){
-					if (intent.contains( ACTION )){
-						item.execute( hero, intent.getString( ACTION ) );
-					} else {
-						item.execute( hero );
+					EarlyChoice.target( intent.contains( TARGET ) ? intent.getInt( TARGET ) : -1 );
+					try {
+						if (intent.contains( ACTION )){
+							item.execute( hero, intent.getString( ACTION ) );
+						} else {
+							item.execute( hero );
+						}
+					} finally {
+						EarlyChoice.target( -1 );
 					}
 				}
 				break;
@@ -295,6 +335,7 @@ public class CoopInput {
 				hero.resting = false;
 				break;
 			case T_PLAN:
+				EarlyChoice.planned( hero, intent.getInt( CELL ) );
 				CoopRules.planAhead( hero, intent.getInt( CELL ) );
 				break;
 			case T_ACTION:

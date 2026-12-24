@@ -29,7 +29,7 @@ hot-seat were removed completely (E83).
 | Floors | the party stays together, there is always exactly one active level (→ E4, E27, E28, E44, E45) |
 | Death | "knocked down": the partner can revive; game over only when both are down (→ E5, E25, E36) |
 | Loot | own inventory per hero, gold and energy shared, items can be handed over (→ E9, E10, E32, E46) |
-| Upgrades | guaranteed scrolls of upgrade and potions of strength are doubled (→ E11) |
+| Upgrades | guaranteed scrolls of upgrade and potions of strength are 1.5 times as many (→ E11) |
 | EXP | every hero involved in a fight gets the full EXP (see 3.8) (→ E17–E21, E34, E56) |
 | Classes | free choice, the same class twice is allowed (→ E14) |
 | Difficulty | Easy (with saving) or Normal (without), chosen at the start of a new game |
@@ -248,7 +248,7 @@ Input always went explicitly through `Party.acting()`.
 - **Unique items stay unique:** artifacts (each at most once per game, `Generator.removeArtifact()`), the
   four bags (*Velvet Pouch*, *Scroll Holder*, *Potion Bandolier*, *Magical Holster*), the trinket catalyst,
   quest rewards, the amulet and the boss drops (*Goo Blobs*, *Metal Shards*, Goo's floor key). They are
-  neither doubled (E12) nor given per hero, so each bag only goes to one of the two heroes.
+  neither multiplied (E12) nor given per hero, so each bag only goes to one of the two heroes.
   **Exceptions:** Tengu's mask and the king's crown exist per hero because they are progression (see 3.11),
   the *Velvet Pouch* as starting equipment (E79) and the blacksmith's pickaxe (E82). (→ E46, E16)
 - Keys are already in the shared journal (`Notes`) and work for both.
@@ -262,20 +262,19 @@ All values are in one place, the table `coop/BalanceParam.java`; `docs/balancing
 start of a new co-op game the host chooses Easy (with saving) or Normal (without saving); both have the same values, which are not shown.
 The choice is fixed for the whole game and saved with it. (→ E52, E55, E81)
 
-| Setting | Medium (the original starting values) | Implementation |
+| Setting | Value | Implementation |
 |---|---|---|
-| Scrolls of upgrade / potions of strength | ×2 | `Dungeon.souNeeded()` / `posNeeded()` and the matching `LimitedDrops` (→ E11) |
+| Scrolls of upgrade / potions of strength | ×1.5 (in turns two and one) | `Dungeon.souNeeded()` / `posNeeded()` and the matching `LimitedDrops` (→ E11) |
 | Monster strength (HP) | adjustable, see `docs/balancing.md` | multiplier on `HT`/`HP`, **only when spawned in the level** (generation, respawn), not in the constructor, so clones stay correct (e.g. *Swarm*, which passes its HP on when splitting). Allies and summons of the heroes are never scaled (→ E13, E35, E52) |
 | Number of monsters | adjustable | EXP per kill is divided by the number factor, so each hero gets as much EXP per floor as solo (→ E52, E56) |
 | Boss HP | per boss | own scaling per boss; bosses with absolute phase limits get relative ones (see 3.11) (→ E35) |
 | EXP | 100 % for every hero involved | in `Mob.die()`: `earnExp` for every involved hero instead of just `Dungeon.hero` (rules below) (→ E17) |
-| Items | ×2 per floor | in `RegularLevel.createItems()`, so every hero is equipped as solo (→ E12); unique items excepted (→ E46) |
-| Food | ×2 | hunger affects two heroes, and fights last longer (→ E12) |
+| Items | ×1.5 per floor | in `RegularLevel.createItems()` (→ E12); unique items excepted (→ E46) |
+| Food | ×1.5 (in turns two and one) | hunger affects two heroes, and fights last longer (→ E12) |
 
-**Why ×2:** with doubled upgrades and full EXP every hero is as strong as solo. Two heroes deal twice the
+**Why ×1.5:** two heroes share what they find, so each one is a little weaker than solo. Two heroes deal twice the
 damage and share the monsters' damage between them; with ×1.5 monster HP co-op would be clearly easier
-than solo. Items and food are doubled too, so every hero is equipped as solo and the extra difficulty comes
-from the monsters alone. (→ E12, E35)
+than solo. Items, food and upgrades were ×2 until 0.2.3. (→ E12, E35)
 
 Class specifics (huntress and plants, cleric effects, talents like *Soul Siphon* in `Mob.java`) refer to
 the **hero who triggered the effect**, so there are no double effects with the same class. (→ E14)
@@ -344,7 +343,7 @@ Implementation:
 - `GamesInProgress` shows co-op saves with both classes. Only the host continues a co-op game ("Host online
   game" → "Continue a coop game"); the client gets the state from the host. Solo saves of older versions
   are kept but can't be continued. (→ E83)
-- An autosave slot (`game100`) plus six manual slots. The host saves every 30 s at a safe point (→ E64)
+- Every run has an autosave slot of its own (from `game100` on), plus 20 manual slots with an optional title. The host saves every 30 s at a safe point (→ E64)
   and on pause. In an easy game a copy of the last save can be loaded after game over.
 - All saves, rankings, badges and the journal can be exported to one file and imported on another device
   (Settings → data tab → "Transfer saves", see 10).
@@ -512,8 +511,8 @@ E34–E43 were proposals accepted together on 2026-10-21.
 |---|---|---|---|
 | E9 | Inventory and gold | everything separate; one shared inventory | 1, 3.7 |
 | E10 | Energy | energy per hero | 1, 3.7 |
-| E11 | Upgrades | ×1.5; unchanged | 1, 3.8 |
-| E12 | Items and food | ×1.5; keep them scarce. **History:** first "a bit more loot" (+25 % items, +50 % food), changed in the audit | 3.8 |
+| E11 | Upgrades | unchanged. **History:** ×2 until 0.2.3, now ×1.5 | 1, 3.8 |
+| E12 | Items and food | keep them scarce. **History:** first "a bit more loot" (+25 % items, +50 % food), then ×2, since 0.2.4 ×1.5 | 3.8 |
 | E13 | Difficulty | more monsters; no change. **History:** replaced by E52/E81 | 3.8 |
 | E14 | Classes | force different classes | 1, 3.8 |
 | E15 | Quests | one reward per hero. **History:** first one per hero, changed with E46 on 2026-10-21 | 3.7 |
@@ -689,7 +688,7 @@ Things that are not obvious from the rules above:
 - **Saving:** "Save game" in the game menu (host only, easy games only) saves the current slot or copies the game into another
   slot (`CoopSaves.copySlot`); the copy stays unchanged while play continues in the current slot.
 - **Save transfer:** title screen → Settings → data tab → "Transfer saves" (`WndSaveTransfer`, `SaveTransfer`). The export is a zip of
-  all slots (also `game100`, `game100-last`), `coop_notes/` and the `*.dat` files (rankings, badges, journal,
+  all slots (also the autosaves `game100` and up, `game100-last`), `coop_notes/` and the `*.dat` files (rankings, badges, journal,
   bones) as one base64url text line with the prefix `PDCOOPSAVE1.` in a `.spdkoop` file, shared like an invite.
   Import only on the title screen and offline, after confirmation: slots in the export replace slots with the
   same number, others stay; settings are not transferred. Paths are checked (game data only, no `..`), files up

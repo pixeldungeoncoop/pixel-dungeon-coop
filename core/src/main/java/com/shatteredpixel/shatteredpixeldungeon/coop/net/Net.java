@@ -24,6 +24,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.coop.net;
 
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.WelcomeScene;
 import com.shatteredpixel.shatteredpixeldungeon.coop.SaveTransfer;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndSaveTransfer;
 import com.shatteredpixel.shatteredpixeldungeon.coop.DebugLog;
@@ -117,6 +118,9 @@ public class Net {
 	private static void routeIncoming(){
 		String text = CoopInvite.peekIncoming();
 		if (text == null || !(ShatteredPixelDungeon.scene() instanceof PixelScene)) return;
+		//opened from a messenger while the game wasn't running: the first scene only leads to the title screen,
+		//which would close the window and end the connection again
+		if (ShatteredPixelDungeon.scene() instanceof WelcomeScene || Game.switchingScene()) return;
 		boolean inGame = ShatteredPixelDungeon.scene() instanceof GameScene;
 		if (SaveTransfer.isExport(text)){
 			//only on the title screen and not online, a running game must not be replaced under the players.

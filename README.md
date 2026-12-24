@@ -27,7 +27,7 @@ Website: [pixeldungeoncoop.github.io](https://pixeldungeoncoop.github.io) · Dow
   available from the first game on.
 - **Online without an account.** The host shares an invite (a small file or a line of text, e.g. through a
   messenger); whoever has the invite can join.
-- **Saves.** An autosave slot plus six manual save slots. All saves can be exported to a file and imported on
+- **Saves.** An autosave for every run plus 20 manual save slots with optional titles. All saves can be exported to a file and imported on
   another device (*Settings* → data tab → *Transfer saves*).
 - Everything else from Shattered Pixel Dungeon: six heroes with subclasses and talents, hundreds of items,
   five regions with 26 floors, bosses, challenges and badges.

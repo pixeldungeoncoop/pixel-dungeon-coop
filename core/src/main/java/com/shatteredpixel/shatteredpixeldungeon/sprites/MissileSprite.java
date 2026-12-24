@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
+import com.shatteredpixel.shatteredpixeldungeon.coop.net.MissileLook;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.NetEvents;
 import com.shatteredpixel.shatteredpixeldungeon.coop.net.Net;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
@@ -138,9 +139,11 @@ public class MissileSprite extends ItemSprite implements Tweener.Listener {
 		speed.set(d).normalize().scale(SPEED);
 		
 		angularSpeed = DEFAULT_ANGULAR_SPEED;
+		//online: what a missile stands for which only exists on the other device
+		Class<?> kind = item == null ? null : item instanceof MissileLook ? ((MissileLook) item).kind : item.getClass();
 		for (Class<?extends Item> cls : ANGULAR_SPEEDS.keySet()){
 			//online a client may get a missile without its item (e.g. one it can't restore)
-			if (item != null && cls.isAssignableFrom(item.getClass())){
+			if (kind != null && cls.isAssignableFrom(kind)){
 				angularSpeed = ANGULAR_SPEEDS.get(cls);
 				break;
 			}
@@ -171,9 +174,9 @@ public class MissileSprite extends ItemSprite implements Tweener.Listener {
 				|| Party.acting().belongings.secondWep() instanceof Crossbow)){
 			speed *= 3f;
 			
-		} else if (item instanceof SpiritBow.SpiritArrow
-				|| item instanceof ScorpioSprite.ScorpioShot
-				|| item instanceof TenguSprite.TenguShuriken){
+		} else if (kind == SpiritBow.SpiritArrow.class
+				|| kind == ScorpioSprite.ScorpioShot.class
+				|| kind == TenguSprite.TenguShuriken.class){
 			speed *= 1.5f;
 		}
 		

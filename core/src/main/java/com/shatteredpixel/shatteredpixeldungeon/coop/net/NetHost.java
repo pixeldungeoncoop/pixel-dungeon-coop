@@ -37,6 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.coop.BalanceParam;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopInput;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopRules;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopOverlay;
+import com.shatteredpixel.shatteredpixeldungeon.coop.EarlyChoice;
 import com.shatteredpixel.shatteredpixeldungeon.coop.CoopUI;
 import com.shatteredpixel.shatteredpixeldungeon.coop.Party;
 import com.shatteredpixel.shatteredpixeldungeon.coop.bot.BotPartner;
@@ -477,12 +478,20 @@ public class NetHost {
 		Hero h = remoteHero();
 		boolean takesTurn = CoopInput.takesTurn(intent.getString(CoopInput.TYPE));
 		boolean ok = inGame() && h != null;
-		if (ok && takesTurn){
+		boolean asked = Actor.currentActor() == h && h != null && h.ready && Actor.threadWaiting();
+		//chosen before the game asked this hero, maybe it does by now
+		boolean early = ok && takesTurn && !asked && intent.getBoolean(CoopInput.EARLY);
+		if (early){
+			ok = EarlyChoice.open(h) && CoopInput.valid(h, intent);
+			if (ok) EarlyChoice.choose(h, intent);
+		} else if (ok && takesTurn && intent.getBoolean(CoopInput.EARLY)){
+			ok = turn - intent.getInt(CoopInput.TURN) <= 1;
+		} else if (ok && takesTurn){
 			ok = intent.getInt(CoopInput.TURN) == turn && Actor.currentActor() == h && h.ready && Actor.threadWaiting();
 		}
 		int promptsBefore;
 		synchronized (NetHost.class){ promptsBefore = nextPromptId; }
-		if (ok){
+		if (ok && !early){
 			PlayerPrompts.beginIntent(h);
 			try {
 				CoopInput.applyRemote(h, intent);
@@ -490,7 +499,7 @@ public class NetHost {
 				PlayerPrompts.endIntent();
 			}
 			afterRemoteInput();
-		} else {
+		} else if (!ok){
 			Net.debug("intent " + iid + " rejected, turn " + intent.getInt(CoopInput.TURN) + " is " + turn);
 		}
 
@@ -651,6 +660,7 @@ public class NetHost {
 				Bundle meta = new Bundle();
 				meta.put("turn", waiting != null ? turn : -1);
 				meta.put("wait", waiting != null ? Party.indexOf(waiting) : -1);
+				meta.put("early", waiting != null ? EarlyChoice.openIndex() : -1);
 				meta.put("depth", Dungeon.depth);
 				meta.put("branch", Dungeon.branch);
 				String[] actions = new String[Party.size()];
@@ -718,6 +728,7 @@ public class NetHost {
 		}
 		gameStarted = true;
 		autosave();
+		if (!bot) EarlyChoice.update();
 		if (bot){
 			BotPartner.update();
 			return;

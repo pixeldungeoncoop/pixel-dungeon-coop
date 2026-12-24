@@ -104,7 +104,7 @@ class BotSight {
 	}
 
 	static class EnemyInfo {
-		int pos, hp, ht;
+		int id, pos, hp, ht;
 		boolean immune, seen, line, boss, asleep, champion;
 		//the person fights it, only for piranhas
 		boolean fought;
@@ -189,6 +189,7 @@ class BotSight {
 					//the game shows the way to a pylon which protects the boss
 					|| (!Dungeon.level.heroFOV[m.pos] && !(m instanceof Pylon))) continue;
 			EnemyInfo e = new EnemyInfo();
+			e.id = m.id();
 			e.name = m.name();
 			e.type = m.getClass().getSimpleName();
 			e.pos = m.pos;

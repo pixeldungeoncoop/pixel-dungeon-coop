@@ -36,34 +36,65 @@ import java.util.HashMap;
 
 public class GamesInProgress {
 	
-	public static final int MAX_SLOTS = HeroClass.values().length;
+	public static final int MAX_SLOTS = 20;
 
-	//coop fork: the running game always lives in this slot and every automatic save goes here.
-	//The numbered slots 1..MAX_SLOTS only change when the player saves into one of them (WndSaveSlot),
-	//loading one of them copies it into this slot first, so a defeat or an autosave never touches them.
+	//coop fork: every run lives in an autosave slot of its own, from this number on, and every automatic save goes
+	//there, so runs never overwrite each other. The numbered slots 1..MAX_SLOTS only change when the player saves
+	//into one of them (WndSaveSlot), loading one of them copies it into the autosave slot of its run first, so a
+	//defeat or an autosave never touches them.
 	public static final int AUTO_SLOT = 100;
+	private static final int MAX_AUTO_SLOTS = 100;
 	//the numbered slot the running game was loaded from or last saved into, -1 if none
 	public static int loadedSlot = -1;
 
 	public static boolean isAutoSlot( int slot ){
-		return slot == AUTO_SLOT;
+		return slot >= AUTO_SLOT;
 	}
 
-	//called when a run starts or is continued: from now on the game is saved in the autosave slot only
+	public static boolean sameRun( Info a, Info b ){
+		if (a == null || b == null) return false;
+		//(games from before the runs had a number are told apart by their dungeon)
+		return a.run != 0 && b.run != 0 ? a.run == b.run : a.seed == b.seed && a.customSeed.equals( b.customSeed );
+	}
+
+	//a slot no run uses, or the one which wasn't played for the longest time if there is none left
+	private static int freeAutoSlot(){
+		Info oldest = null;
+		for (int i = AUTO_SLOT; i < AUTO_SLOT + MAX_AUTO_SLOTS; i++){
+			Info info = check( i );
+			if (info == null && !gameExists( i )) return i;
+			if (info != null && (oldest == null || info.lastPlayed < oldest.lastPlayed)) oldest = info;
+		}
+		return oldest == null ? AUTO_SLOT : oldest.slot;
+	}
+
+	private static int autoSlotOf( Info game ){
+		for (int i = AUTO_SLOT; i < AUTO_SLOT + MAX_AUTO_SLOTS; i++){
+			if (sameRun( game, check( i ) )) return i;
+		}
+		return freeAutoSlot();
+	}
+
+	//called when a run starts or is continued: from now on the game is saved in its autosave slot only
 	public static void useAutoSlot( boolean continuing ){
 		if (continuing){
-			if (curSlot == AUTO_SLOT) return;
-			if (!com.shatteredpixel.shatteredpixeldungeon.coop.CoopSaves.copySlot( curSlot, AUTO_SLOT )){
+			if (isAutoSlot( curSlot )){
+				loadedSlot = -1;
+				return;
+			}
+			int auto = autoSlotOf( check( curSlot ) );
+			if (!com.shatteredpixel.shatteredpixeldungeon.coop.CoopSaves.copySlot( curSlot, auto )){
 				//could not copy: keep playing in the loaded slot rather than losing the game
 				return;
 			}
 			loadedSlot = curSlot;
+			curSlot = auto;
 		} else {
-			//a new run: the files of the previous run in the autosave slot are removed
-			if (FileUtils.dirExists( gameFolder( AUTO_SLOT ) )) Dungeon.deleteGame( AUTO_SLOT, true );
+			//a new run: what a former run may have left in this slot is removed
+			curSlot = freeAutoSlot();
+			if (FileUtils.dirExists( gameFolder( curSlot ) )) Dungeon.deleteGame( curSlot, true );
 			loadedSlot = -1;
 		}
-		curSlot = AUTO_SLOT;
 	}
 	
 	//null means we have loaded info and it is empty, no entry means unknown.
@@ -114,8 +145,11 @@ public class GamesInProgress {
 			Info curr = check(i);
 			if (curr != null) result.add(curr);
 		}
-		Info auto = check(AUTO_SLOT);
-		if (auto != null) result.add(auto);
+		ArrayList<Info> autos = new ArrayList<>();
+		for (int i = AUTO_SLOT; i < AUTO_SLOT + MAX_AUTO_SLOTS; i++){
+			Info curr = check(i);
+			if (curr != null) autos.add(curr);
+		}
 		switch (SPDSettings.gamesInProgressSort()){
 			case "level": default:
 				Collections.sort(result, levelComparator);
@@ -124,11 +158,9 @@ public class GamesInProgress {
 				Collections.sort(result, lastPlayedComparator);
 				break;
 		}
-		//the autosave is always listed first
-		if (auto != null){
-			result.remove(auto);
-			result.add(0, auto);
-		}
+		//the autosaves are always listed first, the one played last at the top
+		Collections.sort(autos, lastPlayedComparator);
+		result.addAll(0, autos);
 
 		return result;
 	}
@@ -178,6 +210,8 @@ public class GamesInProgress {
 		info.slot = slot;
 
 		info.lastPlayed = Dungeon.lastPlayed;
+		info.run = Dungeon.run;
+		info.title = Dungeon.title;
 		
 		info.depth = Dungeon.depth;
 		info.challenges = Dungeon.challenges;
@@ -213,12 +247,20 @@ public class GamesInProgress {
 		slotStates.remove( slot );
 	}
 	
+	public static void setAllUnknown() {
+		slotStates.clear();
+	}
+	
 	public static void delete( int slot ) {
 		slotStates.put( slot, null );
 	}
 	
 	public static class Info {
 		public int slot;
+
+		//the number of the run, and the title the player gave this game (may be empty)
+		public long run;
+		public String title = "";
 
 		public int depth;
 		public int version;

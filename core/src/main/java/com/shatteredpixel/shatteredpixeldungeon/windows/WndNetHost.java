@@ -148,13 +148,11 @@ public class WndNetHost extends Window {
 		btnNew = new RedButton(Messages.get(this, "new_game")){
 			@Override
 			protected void onClick() {
-				//a new game goes into the autosave slot, no free numbered slot is needed
-				WndSaveSlot.confirmNewGame(() -> {
-					GamesInProgress.curSlot = GamesInProgress.AUTO_SLOT;
-					NetHost.tellContinuing(false);
-					HeroSelectScene.startOnlineHostSetup();
-					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
-				});
+				//a new game gets an autosave slot of its own when it starts (GamesInProgress.useAutoSlot)
+				GamesInProgress.curSlot = 0;
+				NetHost.tellContinuing(false);
+				HeroSelectScene.startOnlineHostSetup();
+				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 			}
 		};
 		add(btnNew);

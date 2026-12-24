@@ -391,8 +391,8 @@ public abstract class RegularLevel extends Level {
 			nItems += 2;
 		}
 
-		//coop: every hero should be equipped as well as in solo play (E12)
-		nItems *= CoopBalance.itemMult();
+		//coop: more items, as two heroes share them (E12)
+		nItems = CoopBalance.scaleItems( nItems );
 		
 		for (int i=0; i < nItems; i++) {
 

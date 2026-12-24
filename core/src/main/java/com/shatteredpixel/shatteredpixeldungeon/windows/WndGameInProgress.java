@@ -69,7 +69,9 @@ public class WndGameInProgress extends Window {
 		if (info.coopClass != null){
 			label += "\n+ " + Messages.get(this, "title", info.coopLevel, info.coopClass.title());
 		}
-		title.label(label.toUpperCase(Locale.ENGLISH));
+		label = label.toUpperCase(Locale.ENGLISH);
+		if (!info.title.isEmpty()) label = info.title + "\n" + label;
+		title.label(label);
 		title.color(Window.TITLE_COLOR);
 		title.setRect( 0, 0, WIDTH, 0 );
 		add(title);

@@ -349,7 +349,7 @@ public class NetEvents {
 		if (!sending()) return;
 		Bundle b = event("miss");
 		b.put("p", new float[]{from.x, from.y, to.x, to.y});
-		if (item != null) b.put("item", item);
+		if (item != null) b.put("item", MissileLook.of(item));
 		NetSession.sendEvent(b);
 	}
 

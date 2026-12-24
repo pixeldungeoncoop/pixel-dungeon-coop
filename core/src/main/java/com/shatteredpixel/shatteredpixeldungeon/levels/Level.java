@@ -229,14 +229,14 @@ public abstract class Level implements Bundlable {
 		if (!Dungeon.bossLevel() && Dungeon.branch == 0) {
 
 			//coop: more food, as two heroes get hungry (E12)
-			for (int i = 0; i < CoopBalance.foodMult(); i++) {
+			for (int i = CoopBalance.foodCopies(); i > 0; i--) {
 				addItemToSpawn(Generator.random(Generator.Category.FOOD));
 			}
 
 			if (Dungeon.posNeeded()) {
 				Dungeon.LimitedDrops.STRENGTH_POTIONS.count++;
-				//coop: every hero gets their strength potions (E11)
-				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+				//coop: more of them, as two heroes share them (E11)
+				for (int i = CoopBalance.upgradeCopies( Dungeon.LimitedDrops.STRENGTH_POTIONS.count ); i > 0; i--) {
 					addItemToSpawn( new PotionOfStrength() );
 				}
 			}
@@ -247,28 +247,28 @@ public abstract class Level implements Bundlable {
 				//for 0 levelgen impact, we need to do something like give the player all SOU, but nerf them
 				//or give a random scroll (from a separate RNG) instead of every 2nd SOU
 				if (!Dungeon.isChallenged(Challenges.NO_SCROLLS) || Dungeon.LimitedDrops.UPGRADE_SCROLLS.count%2 != 0){
-					//coop: every hero gets their upgrades (E11)
-					for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+					//coop: more of them, as two heroes share them (E11)
+					for (int i = CoopBalance.upgradeCopies( Dungeon.LimitedDrops.UPGRADE_SCROLLS.count ); i > 0; i--) {
 						addItemToSpawn(new ScrollOfUpgrade());
 					}
 				}
 			}
-			//coop: these limited drops are for each hero as well (E12)
+			//coop: more of these limited drops as well (E12)
 			if (Dungeon.asNeeded()) {
 				Dungeon.LimitedDrops.ARCANE_STYLI.count++;
-				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+				for (int i = CoopBalance.upgradeCopies( Dungeon.LimitedDrops.ARCANE_STYLI.count ); i > 0; i--) {
 					addItemToSpawn( new Stylus() );
 				}
 			}
 			if ( Dungeon.enchStoneNeeded() ){
 				Dungeon.LimitedDrops.ENCH_STONE.drop();
-				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+				for (int i = CoopBalance.singleCopies(); i > 0; i--) {
 					addItemToSpawn( new StoneOfEnchantment() );
 				}
 			}
 			if ( Dungeon.intStoneNeeded() ){
 				Dungeon.LimitedDrops.INT_STONE.drop();
-				for (int i = 0; i < CoopBalance.upgradeMult(); i++) {
+				for (int i = CoopBalance.singleCopies(); i > 0; i--) {
 					addItemToSpawn( new StoneOfIntuition() );
 				}
 			}
@@ -296,7 +296,7 @@ public abstract class Level implements Bundlable {
 						break;
 					case 4:
 						feeling = Feeling.LARGE;
-						for (int i = 0; i < CoopBalance.foodMult(); i++) {
+						for (int i = CoopBalance.foodCopies(); i > 0; i--) {
 							addItemToSpawn(Generator.random(Generator.Category.FOOD));
 						}
 						break;

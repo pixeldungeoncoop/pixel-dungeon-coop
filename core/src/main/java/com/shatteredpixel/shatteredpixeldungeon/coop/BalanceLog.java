@@ -115,9 +115,7 @@ public class BalanceLog {
 	public static synchronized void config( String reason ){
 		if (!active()) return;
 		StringBuilder sb = new StringBuilder( "reason=" + reason );
-		BalanceParam.Difficulty d = BalanceParam.currentPreset();
-		sb.append( " difficulty=" ).append( d == null ? "own" : d.name().toLowerCase( Locale.ENGLISH ) );
-		sb.append( " saving=" ).append( BalanceParam.savingAllowed() );
+		sb.append( " difficulty=" ).append( BalanceParam.difficulty().name().toLowerCase( Locale.ENGLISH ) );
 		sb.append( " seed=" ).append( Dungeon.seed );
 		sb.append( " version=" ).append( Game.version );
 		for (BalanceParam p : BalanceParam.values()){

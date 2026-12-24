@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
@@ -31,13 +32,18 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 
+import com.watabou.noosa.audio.Sample;
+import com.watabou.noosa.ui.Component;
+
 import java.io.IOException;
+import java.util.ArrayList;
 
 //the slot to save the running game in: the slot gets a copy of the game, which stays as it is while the
-//run goes on in the autosave slot (GamesInProgress.AUTO_SLOT). The slot the game was loaded from is marked.
+//run goes on in its autosave slot (GamesInProgress.useAutoSlot). The slot the game was loaded from is marked.
 public class WndSaveSlot extends Window {
 
 	private static final int WIDTH		= 140;
@@ -54,45 +60,78 @@ public class WndSaveSlot extends Window {
 		title.setPos( (WIDTH - title.width()) / 2, 0 );
 		add( title );
 
-		float pos = title.bottom() + 2*GAP;
-		for (int i = 1; i <= GamesInProgress.MAX_SLOTS; i++){
-			final int slot = i;
-			RedButton btn = new RedButton( label( slot ), 7 ) {
-				@Override
-				protected void onClick() {
-					if (slot == GamesInProgress.loadedSlot || GamesInProgress.check( slot ) == null){
-						save( slot );
-					} else {
-						GameScene.show( new WndOptions( Messages.get(WndSaveSlot.class, "overwrite_title", slot),
-								Messages.get(WndSaveSlot.class, "overwrite_body"),
-								Messages.get(WndSaveSlot.class, "overwrite_yes"),
-								Messages.get(WndSaveSlot.class, "overwrite_no") ){
-							@Override
-							protected void onSelect( int index ) {
-								if (index == 0) save( slot );
-							}
-						});
+		final ArrayList<RedButton> rows = new ArrayList<>();
+		ScrollPane list = new ScrollPane( new Component() ){
+			@Override
+			public void onClick( float x, float y ) {
+				for (int i = 0; i < rows.size(); i++){
+					if (rows.get( i ).inside( x, y )){
+						Sample.INSTANCE.play( Assets.Sounds.CLICK );
+						choose( i + 1 );
+						return;
 					}
 				}
-			};
+			}
+		};
+		add( list );
+		float pos = 0;
+		for (int slot = 1; slot <= GamesInProgress.MAX_SLOTS; slot++){
+			RedButton btn = new RedButton( label( slot ), 6 );
 			btn.multiline = true;
 			if (slot == GamesInProgress.loadedSlot) btn.textColor( Window.TITLE_COLOR );
-			add( btn );
-			btn.setRect( 0, pos, WIDTH, BTN_HEIGHT );
+			btn.setRect( 0, pos, WIDTH - 4, BTN_HEIGHT );
+			//the list handles the taps, so that it can be scrolled from everywhere
+			btn.active = false;
+			list.content().add( btn );
+			rows.add( btn );
 			pos = btn.bottom() + GAP;
 		}
+		list.content().setSize( WIDTH - 4, pos );
 
-		resize( WIDTH, (int)(pos - GAP) );
+		float top = title.bottom() + 2*GAP;
+		float height = Math.min( pos, PixelScene.uiCamera.height * 0.75f - top );
+		resize( WIDTH, (int) (top + height) );
+		list.setRect( 0, top, WIDTH, height );
+		list.scrollTo( 0, Math.max( 0, (GamesInProgress.loadedSlot - 2) * (BTN_HEIGHT + GAP) ) );
+	}
+
+	private void choose( final int slot ){
+		if (slot == GamesInProgress.loadedSlot || GamesInProgress.check( slot ) == null){
+			askTitle( slot );
+			return;
+		}
+		GameScene.show( new WndOptions( Messages.get(WndSaveSlot.class, "overwrite_title", slot),
+				Messages.get(WndSaveSlot.class, "overwrite_body"),
+				Messages.get(WndSaveSlot.class, "overwrite_yes"),
+				Messages.get(WndSaveSlot.class, "overwrite_no") ){
+			@Override
+			protected void onSelect( int index ) {
+				if (index == 0) askTitle( slot );
+			}
+		} );
+	}
+
+	private void askTitle( final int slot ){
+		GameScene.show( new WndTextInput( Messages.get(WndSaveSlot.class, "name_title", slot),
+				Messages.get(WndSaveSlot.class, "name_body"), Dungeon.title, 24, false,
+				Messages.get(WndSaveSlot.class, "name_save"), Messages.get(WndSaveSlot.class, "name_cancel"), false ){
+			@Override
+			public void onSelect( boolean positive, String text ) {
+				if (!positive) return;
+				Dungeon.title = text == null ? "" : text.trim();
+				save( slot );
+			}
+		} );
 	}
 
 	private static String stateOf( GamesInProgress.Info info ){
-		if (info == null){
-			return Messages.get(WndSaveSlot.class, "empty");
-		} else if (info.coopClass != null){
-			return Messages.get(WndSaveSlot.class, "info_coop", info.heroClass.title(), info.level,
+		if (info == null) return Messages.get(WndSaveSlot.class, "empty");
+		String title = info.title.isEmpty() ? "" : info.title + "\n";
+		if (info.coopClass != null){
+			return title + Messages.get(WndSaveSlot.class, "info_coop", info.heroClass.title(), info.level,
 					info.coopClass.title(), info.coopLevel, info.depth);
 		} else {
-			return Messages.get(WndSaveSlot.class, "info", info.heroClass.title(), info.level, info.depth);
+			return title + Messages.get(WndSaveSlot.class, "info", info.heroClass.title(), info.level, info.depth);
 		}
 	}
 
@@ -103,24 +142,6 @@ public class WndSaveSlot extends Window {
 		} else {
 			return Messages.get(WndSaveSlot.class, "slot", slot, state);
 		}
-	}
-
-	//a new game replaces the autosave: asks first if there is one, then runs start
-	public static void confirmNewGame( final Runnable start ){
-		GamesInProgress.Info auto = GamesInProgress.check( GamesInProgress.AUTO_SLOT );
-		if (auto == null){
-			start.run();
-			return;
-		}
-		ShatteredPixelDungeon.scene().addToFront( new WndOptions( Messages.get(WndSaveSlot.class, "new_game_title"),
-				Messages.get(WndSaveSlot.class, "new_game_body", stateOf( auto )),
-				Messages.get(WndSaveSlot.class, "new_game_yes"),
-				Messages.get(WndSaveSlot.class, "overwrite_no") ){
-			@Override
-			protected void onSelect( int index ) {
-				if (index == 0) start.run();
-			}
-		});
 	}
 
 	private void save( int slot ){

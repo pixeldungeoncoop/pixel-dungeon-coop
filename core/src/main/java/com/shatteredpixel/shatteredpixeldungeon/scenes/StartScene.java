@@ -40,7 +40,8 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndGameInProgress;
-import com.shatteredpixel.shatteredpixeldungeon.windows.WndSaveSlot;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
+import com.watabou.noosa.ui.Component;
 import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
@@ -95,29 +96,37 @@ public class StartScene extends PixelScene {
 			if (g.coopClass == null) games.remove(g);
 		}
 		
-		int slotCount = games.size();
-		int slotGap = 10 - slotCount;
-		int slotsHeight = slotCount*SLOT_HEIGHT + (slotCount-1)* slotGap;
-		slotsHeight += 14;
-
-		while (slotGap >= 2 && slotsHeight > (h-title.bottom()-2)){
-			slotGap--;
-			slotsHeight -= slotCount-1;
-		}
-		
-		float yPos = insets.top + (h - slotsHeight + title.bottom() + 2)/2f - 4;
-		yPos = Math.max(yPos, title.bottom()+2);
+		//every run has its own autosave, so the list can be longer than the screen
+		final int slotGap = 4;
+		int slotsHeight = games.size() * (SLOT_HEIGHT + slotGap);
+		float room = insets.top + h - title.bottom() - 2 - 16;
+		float listHeight = Math.min( slotsHeight, room );
+		float yPos = title.bottom() + 2 + Math.max( 0, (room - slotsHeight) / 2f );
 		float slotLeft = insets.left + (w - SLOT_WIDTH) / 2f;
-		
+
+		final ArrayList<SaveSlotButton> rows = new ArrayList<>();
+		ScrollPane list = new ScrollPane( new Component() ){
+			@Override
+			public void onClick( float x, float y ) {
+				for (SaveSlotButton row : rows) if (row.inside( x, y )) row.choose();
+			}
+		};
+		add( list );
+		float rowY = 0;
 		for (GamesInProgress.Info game : games) {
 			SaveSlotButton existingGame = new SaveSlotButton();
 			existingGame.set(game.slot);
-			existingGame.setRect(slotLeft, yPos, SLOT_WIDTH, SLOT_HEIGHT);
-			yPos += SLOT_HEIGHT + slotGap;
-			align(existingGame);
-			add(existingGame);
-			
+			existingGame.setRect(0, rowY, SLOT_WIDTH, SLOT_HEIGHT);
+			//the list handles the taps, so that it can be scrolled from everywhere
+			existingGame.active = false;
+			rowY += SLOT_HEIGHT + slotGap;
+			list.content().add(existingGame);
+			rows.add(existingGame);
 		}
+		list.content().setSize( SLOT_WIDTH, rowY );
+		list.setRect( slotLeft, yPos, SLOT_WIDTH + 4, listHeight );
+		list.scrollTo( 0, 0 );
+		yPos += listHeight;
 		
 		//a new game is started from the hosting window, this list only continues runs
 		
@@ -188,10 +197,10 @@ public class StartScene extends PixelScene {
 			bg = Chrome.get(Chrome.Type.TOAST_TR);
 			add( bg );
 			
-			name = PixelScene.renderTextBlock(9);
+			name = PixelScene.renderTextBlock(7);
 			add(name);
 
-			lastPlayed = PixelScene.renderTextBlock(6);
+			lastPlayed = PixelScene.renderTextBlock(5);
 			add(lastPlayed);
 		}
 		
@@ -229,8 +238,13 @@ public class StartScene extends PixelScene {
 				if (info.coopClass != null){
 					name.text(Messages.get(StartScene.class, "coop_slot"));
 				}
-				if (GamesInProgress.isAutoSlot(slot)){
-					name.text(Messages.get(StartScene.class, "auto_slot"));
+				if (!info.title.isEmpty()) name.text( info.title );
+				//a long title must not run into the numbers on the right
+				name.setHightlighting( false );
+				String shown = name.text();
+				while (name.width() > SLOT_WIDTH - 68 && shown.length() > 1){
+					shown = shown.substring( 0, shown.length() - 1 );
+					name.text( shown + "..." );
 				}
 				
 				if (hero == null){
@@ -267,6 +281,9 @@ public class StartScene extends PixelScene {
 					lastPlayed.text(Messages.get(StartScene.class, "months_ago", diff / (30L * 24 * 60 * 60_000)));
 				}
 				
+				lastPlayed.text( (GamesInProgress.isAutoSlot(slot) ? Messages.get(StartScene.class, "auto_slot")
+						: Messages.get(StartScene.class, "slot", slot)) + ", " + lastPlayed.text() );
+
 				depth.text(Integer.toString(info.depth));
 				depth.measure();
 				
@@ -362,14 +379,17 @@ public class StartScene extends PixelScene {
 			bg.resetColor();
 		}
 
+		private void choose(){
+			Sample.INSTANCE.play( Assets.Sounds.CLICK );
+			onClick();
+		}
+
 		@Override
 		protected void onClick() {
 			if (newGame) {
-				WndSaveSlot.confirmNewGame(() -> {
-					GamesInProgress.selectedClass = null;
-					GamesInProgress.curSlot = slot;
-					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
-				});
+				GamesInProgress.selectedClass = null;
+				GamesInProgress.curSlot = slot;
+				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 			} else {
 				ShatteredPixelDungeon.scene().add( new WndGameInProgress(slot));
 			}

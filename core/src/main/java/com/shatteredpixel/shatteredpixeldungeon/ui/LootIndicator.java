@@ -52,17 +52,17 @@ public class LootIndicator extends Tag {
 
 			@Override
 			protected void onPointerDown() {
-				if (Party.local().ready) brightnessWithColor(1.5f);
+				if (Party.canAct()) brightnessWithColor(1.5f);
 			}
 
 			@Override
 			protected void onPointerUp() {
-				if (Party.local().ready) brightnessWithColor(1f);
+				if (Party.canAct()) brightnessWithColor(1f);
 			}
 
 			protected void onClick() {
 				LootIndicator.this.onClick();
-				if (Party.local().ready){
+				if (Party.canAct()){
 					CoopInput.cell(Party.local().pos);
 				}
 
@@ -99,7 +99,7 @@ public class LootIndicator extends Tag {
 	@Override
 	public void update() {
 		
-		if (Party.local().ready) {
+		if (Party.canAct()) {
 			Heap heap = Dungeon.level.heaps.get( Party.local().pos );
 			if (heap != null) {
 				
@@ -128,7 +128,7 @@ public class LootIndicator extends Tag {
 			}
 		}
 		
-		slot.enable( visible && Party.local().ready );
+		slot.enable( visible && Party.canAct() );
 		
 		super.update();
 	}

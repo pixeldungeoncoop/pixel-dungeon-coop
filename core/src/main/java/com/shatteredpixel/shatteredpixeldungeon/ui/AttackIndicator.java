@@ -105,7 +105,7 @@ public class AttackIndicator extends Tag {
 
 			if (Party.local().isAlive()) {
 
-				enable(Party.local().ready);
+				enable(Party.canAct());
 
 			} else {
 				visible( false );
@@ -182,18 +182,18 @@ public class AttackIndicator extends Tag {
 
 	@Override
 	protected void onPointerDown() {
-		if (enabled && Party.local().ready) brightnessWithColor(1.5f);
+		if (enabled && Party.canAct()) brightnessWithColor(1.5f);
 	}
 
 	@Override
 	protected void onPointerUp() {
-		if (enabled && Party.local().ready) brightnessWithColor(1f);
+		if (enabled && Party.canAct()) brightnessWithColor(1f);
 	}
 	
 	@Override
 	protected void onClick() {
 		super.onClick();
-		if (enabled && Party.local().ready) {
+		if (enabled && Party.canAct()) {
 			CoopInput.cell( lastTarget.pos );
 		}
 	}

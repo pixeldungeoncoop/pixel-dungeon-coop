@@ -98,7 +98,7 @@ public class WndWait extends Window {
 
 	//the turn may have ended while the window was open
 	private static boolean canAct(){
-		return Party.inRun() && Party.local().ready;
+		return Party.inRun() && Party.canAct();
 	}
 
 	private void step( int change, float x, float y, float width ){

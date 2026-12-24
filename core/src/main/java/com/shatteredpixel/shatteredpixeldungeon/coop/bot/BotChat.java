@@ -43,17 +43,22 @@ class BotChat {
 	private final Map<String, Float> said = new HashMap<>();
 	private float now = 0, last = -GAP;
 
+	//when it last rested to recover, so that every longer rest is announced once
+	private float rested = -100;
 	private boolean started = false, wasDowned = false, wasRevived = false;
 	private int depth, explored = -1, boss = -1, level;
 
 	/** says a message which fits what the bot sees and is about to do, if there is one */
-	void look( BotSight s, String doing, boolean idle ){
+	void look( BotSight s, String doing, boolean idle, boolean recovers ){
 		//the time of the run, a loaded game may start earlier
 		if (s.turns < now){
 			said.clear();
 			last = -GAP;
+			rested = -100;
 		}
 		now = s.turns;
+		boolean rests = recovers && now > rested + 20;
+		if (recovers) rested = now;
 		if (!started){
 			started = true;
 			depth = s.depth;
@@ -80,6 +85,8 @@ class BotChat {
 			say( "many" );
 		} else if (doing.equals( "give" ) && s.distance( s.me.pos, s.partner.pos ) <= 1){
 			say( "gift" );
+		} else if (rests){
+			sayNow( "rests", (int) Math.ceil( 100 * health ) );
 		} else if (s.me.hunger >= 300 && s.me.food == 0){
 			say( "hungry" );
 		} else if (s.me.lvl > level){
@@ -101,6 +108,11 @@ class BotChat {
 	void say( String key, Object... args ){
 		Float before = said.get( key );
 		if (before != null && now < before + PAUSE || now < last + GAP) return;
+		sayNow( key, args );
+	}
+
+	/** the player has pointed at something: always answered */
+	void answer( String key, Object... args ){
 		sayNow( key, args );
 	}
 

@@ -23,6 +23,7 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.coop;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -36,8 +37,8 @@ public class CoopBalance {
 
 	//all values are in BalanceParam. A new game uses what was chosen in the window, alone the normal values
 	public static void startGame(){
-		if (GamesInProgress.coopClass != null) BalanceParam.useChosen();
-		else BalanceParam.useMedium();
+		if (GamesInProgress.coopClass != null) BalanceParam.useOffered();
+		else BalanceParam.useNormal();
 	}
 
 	//coop games from before the sliders had twice the health, in between only these two values existed
@@ -68,16 +69,38 @@ public class CoopBalance {
 		return result;
 	}
 
-	public static int upgradeMult(){
-		return Party.isCoop() ? BalanceParam.UPGRADE_MULT.get() : 1;
+	/**
+	 * How many copies the nth one of a regular drop gives: with 150 % in turns 2 and 1, so that a whole game
+	 * has exactly 1.5 times as many.
+	 */
+	private static int copies( BalanceParam mult, int nth ){
+		if (!Party.isCoop()) return 1;
+		return (nth * mult.get() + 99) / 100 - ((nth - 1) * mult.get() + 99) / 100;
 	}
 
-	public static int itemMult(){
-		return Party.isCoop() ? BalanceParam.ITEM_MULT.get() : 1;
+	//upgrades, strength, styli: nth is the count of this drop in the whole game, starting at 1
+	public static int upgradeCopies( int nth ){
+		return copies( BalanceParam.UPGRADE_MULT, nth );
 	}
 
-	public static int foodMult(){
-		return Party.isCoop() ? BalanceParam.FOOD_MULT.get() : 1;
+	//there is food on every floor
+	public static int foodCopies(){
+		return copies( BalanceParam.FOOD_MULT, Dungeon.depth );
+	}
+
+	//a drop which comes only once in a game: the part after the point is a chance
+	public static int singleCopies(){
+		return Party.isCoop() ? randomRound( BalanceParam.UPGRADE_MULT.factor() ) : 1;
+	}
+
+	public static int scaleItems( int count ){
+		return Party.isCoop() ? randomRound( count * BalanceParam.ITEM_MULT.factor() ) : count;
+	}
+
+	private static int randomRound( float value ){
+		int result = (int) value;
+		if (Random.Float() < value - result) result++;
+		return result;
 	}
 
 	/**

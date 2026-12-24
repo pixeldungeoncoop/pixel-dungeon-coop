@@ -118,6 +118,26 @@ public class NetClient {
 	//what the heroes are doing according to the last state, see CoopOverlay.plans()
 	private static int[] plans;
 
+	//the hero who may choose although the host still asks the other one (EarlyChoice), -1 if none
+	private static int early = -1;
+
+	public static boolean mayChooseEarly( Hero hero ){
+		return early >= 0 && early == Net.localHeroIndex && Party.indexOf( hero ) == early && lastWait != early
+				&& pendingIntent == 0 && state == State.IN_GAME && Party.isStanding( hero );
+	}
+
+	//true if this hero has chosen already while the host waits for the other one. The marks come after the plans
+	public static boolean chosen( int hero ){
+		int at = 2 * Party.size() + hero;
+		return plans != null && hero >= 0 && at < plans.length && plans[at] == 1 && lastWait != hero;
+	}
+
+	//a choice before the own turn: nothing waits for the answer, the host shows the mark as soon as it has it
+	public static void submitEarly( Bundle intent ){
+		intent.put( CoopInput.EARLY, true );
+		submitIntent( intent, false );
+	}
+
 	public static int[] plans(){
 		//the own goal shows right away, until the host has answered
 		if (predictedIntent == 0 || plans == null || 2*Net.localHeroIndex+1 >= plans.length) return plans;
@@ -190,6 +210,7 @@ public class NetClient {
 		connectingSince = System.currentTimeMillis();
 		lastTurn = -1;
 		lastWait = -2;
+		early = -1;
 		appliedSeq = -1;
 		pendingIntent = 0;
 		lostWindow = null;
@@ -265,7 +286,7 @@ public class NetClient {
 		intent.put(CoopInput.TURN, lastTurn);
 		String type = intent.getString(CoopInput.TYPE);
 		if (CoopInput.T_CELL.equals(type) || CoopInput.T_PLAN.equals(type)){
-			predictPlan(iid, intent.getInt(CoopInput.CELL));
+			if (local == null || !intent.getBoolean(CoopInput.EARLY) || intent.getInt(CoopInput.CELL) != local.pos) predictPlan(iid, intent.getInt(CoopInput.CELL));
 		}
 		if (takesTurn){
 			pendingItem = CoopInput.T_ITEM.equals(type);
@@ -731,6 +752,7 @@ public class NetClient {
 		}
 
 		int turn = meta.getInt("turn");
+		early = meta.contains("early") ? meta.getInt("early") : -1;
 		//an intent for an older turn is answered by the host anyway, a new turn makes it obsolete
 		if (pendingIntent != 0 && turn != pendingTurn && wait >= 0) pendingIntent = 0;
 		boolean localReady = wait == Net.localHeroIndex && pendingIntent == 0;

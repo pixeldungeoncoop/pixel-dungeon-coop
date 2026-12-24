@@ -61,7 +61,7 @@ public class SaveTransfer {
 	//largest export that is read back (files and zip); saves are usually far smaller
 	public static final int MAX_BYTES = 32 * 1024 * 1024;
 
-	//top level entries that are save data: game slots (game1..game6, game100, game100-last), coop notes, *.dat
+	//top level entries that are save data: game slots (game1..game20, game100..game199, game100-last), coop notes, *.dat
 	private static final Pattern TOP_DIR = Pattern.compile("game\\d{1,3}(-last)?|coop_notes");
 	private static final Pattern TOP_FILE = Pattern.compile("[a-z0-9_-]{1,40}\\.dat");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.-]{1,80}");
@@ -198,8 +198,7 @@ public class SaveTransfer {
 			}
 		}
 
-		for (int i = 1; i <= GamesInProgress.MAX_SLOTS; i++) GamesInProgress.setUnknown(i);
-		GamesInProgress.setUnknown(GamesInProgress.AUTO_SLOT);
+		GamesInProgress.setAllUnknown();
 		Rankings.INSTANCE.load();
 		Badges.loadGlobal();
 		Journal.loadGlobal();

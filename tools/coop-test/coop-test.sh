@@ -79,7 +79,7 @@ case "${1:-}" in
 			fi
 		fi
 		shift; [ "${1:-}" = "visible" ] && shift
-		#every newgame takes a save slot, after six none would be left
+				#start without the runs of the last test
 		[ "${KEEP_SAVES:-0}" = "1" ] || rm -rf "$DATA"/host/.ceddie/spd-koop/game* "$DATA"/client/.ceddie/spd-koop/game*
 		launch host $HOST_PORT "$@"
 		sleep 1

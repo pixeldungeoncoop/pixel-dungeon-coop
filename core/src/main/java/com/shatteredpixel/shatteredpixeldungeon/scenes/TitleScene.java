@@ -367,7 +367,8 @@ public class TitleScene extends PixelScene {
 		}
 
 		//an online game ended without leaving it (crash, the system closed the app): back into it
-		if (!Net.isOnline()){
+		//(not if the player has just opened an invite)
+		if (!Net.isOnline() && CoopInvite.peekIncoming() == null){
 			final int hostSlot = SPDSettings.coopHostSlot();
 			final boolean withBot = SPDSettings.coopHostBot();
 			final CoopInvite lastInvite = CoopInvite.decode(SPDSettings.coopLastInvite());
