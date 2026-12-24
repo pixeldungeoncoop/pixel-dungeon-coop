@@ -492,6 +492,20 @@ class BotBrain {
 		return Math.max( 250, Math.min( LONG, lasts - 150 ) );
 	}
 
+	//whether it is worth using at once: unknown, or good for something now
+	private static boolean useful( BotSight s, BotSight.ItemInfo item ){
+		if (!item.known) return true;
+		if (item.name.equals( "ScrollOfIdentify" )){
+			for (BotSight.ItemInfo i : s.items) if (!i.known) return true;
+			return false;
+		}
+		if (item.name.equals( "ScrollOfRemoveCurse" )){
+			for (BotSight.ItemInfo i : s.items) if (i.cursed) return true;
+			return false;
+		}
+		return GOOD.contains( item.name );
+	}
+
 	private Map<String, String> itemMoves( BotSight s, List<BotSight.EnemyInfo> enemies ){
 		Map<String, String> moves = new LinkedHashMap<>();
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
@@ -503,11 +517,12 @@ class BotBrain {
 			if (use != null) moves.put( "drink", "item " + use.id + " DRINK" );
 		}
 		for (String[] kind : new String[][]{ { "quaff", "potion", "DRINK" }, { "read", "scroll", "READ" } }){
+			//what is unknown first
+			BotSight.ItemInfo use = null;
 			for (BotSight.ItemInfo i : s.items){
-				if (!i.kind.equals( kind[1] ) || i.known && !GOOD.contains( i.name )) continue;
-				moves.put( kind[0], "item " + i.id + " " + kind[2] );
-				break;
+				if (i.kind.equals( kind[1] ) && useful( s, i ) && (use == null || use.known && !i.known)) use = i;
 			}
+			if (use != null) moves.put( kind[0], "item " + use.id + " " + kind[2] );
 		}
 		BotSight.ItemInfo food = meal( s );
 		if (food != null) moves.put( "eat", "item " + food.id + " EAT" );
@@ -675,7 +690,7 @@ class BotBrain {
 			for (BotSight.ItemInfo i : s.items){
 				if (i.name.equals( "TengusMask" ) || i.name.equals( "KingsCrown" )){
 					todo( todo, "wear", "wear " + i.id );
-				} else if (GOOD.contains( i.name ) && (i.kind.equals( "potion" ) || i.kind.equals( "scroll" ))){
+				} else if (GOOD.contains( i.name ) && (i.kind.equals( "potion" ) || i.kind.equals( "scroll" )) && useful( s, i )){
 					todo( todo, "upgrade", "item " + i.id + (i.kind.equals( "scroll" ) ? " READ" : " DRINK") );
 				}
 			}
@@ -691,10 +706,13 @@ class BotBrain {
 					break;
 				}
 			}
-			//finding out what something is: only while both are well, and potions not beside a person
-			if (health > 0.8 && s.partner.hp > 0.6 * s.partner.ht){
-				todo( todo, "read", moves.get( "read" ) );
-				if (!companion || apart >= 3) todo( todo, "quaff", moves.get( "quaff" ) );
+			//what something is should be known as early as possible, only fire and gas must not be the end of a hero.
+			//Potions not beside a person
+			if (health > 0.4 && s.me.hp >= 10 && (s.partner.downed || s.partner.hp >= 10 || apart > 4)){
+				List<String[]> first = new ArrayList<>();
+				if (unknown( s, moves.get( "read" ) )) todo( first, "read", moves.get( "read" ) );
+				if (unknown( s, moves.get( "quaff" ) ) && (!companion || apart >= 3)) todo( first, "quaff", moves.get( "quaff" ) );
+				todo.addAll( 0, first );
 			}
 			if (companion) follow( s, todo, apart );
 		}
@@ -703,6 +721,11 @@ class BotBrain {
 			return t;
 		}
 		return null;
+	}
+
+	private static boolean unknown( BotSight s, String move ){
+		for (BotSight.ItemInfo i : s.items) if (move != null && !i.known && move.startsWith( "item " + i.id + " " )) return true;
+		return false;
 	}
 
 	//a full backpack takes neither better gear nor food from the partner: the worst spare gear goes
@@ -880,6 +903,17 @@ class BotBrain {
 		return open <= 2;
 	}
 
+	//how many cells the one who follows keeps to the leader at most
+	private static final int TOGETHER = 5;
+	//running away from them only gives them free hits
+	private static final List<String> FAST = Arrays.asList( "Bat", "Bee", "Crab", "Piranha", "PhantomPiranha" );
+
+	//of two bots the warrior goes ahead, the other one follows
+	private static boolean leads( BotSight s ){
+		boolean me = s.me.cls == HeroClass.WARRIOR.ordinal(), partner = s.partner.cls == HeroClass.WARRIOR.ordinal();
+		return me == partner ? s.index == 0 : me;
+	}
+
 	/** the numbers which describe the situation, and the possible options with the game's move for each */
 	Choice options( BotSight s ){
 		final BotSight.HeroInfo me = s.me, partner = s.partner;
@@ -978,10 +1012,14 @@ class BotBrain {
 		int hunger = Math.max( me.hunger, partner.hunger ), meals = me.food + partner.food;
 		//(every turn makes hungry: no long search or rest when the way down is known)
 		boolean wayDown = found.containsKey( "exit" ) || s.exit >= 0 && s.distance( pos, s.exit ) <= 1;
+		//(the partner may stand on the stairs already)
+		wayDown |= s.exit == partner.pos && found.containsKey( "partner" );
+		int withheld = -1;
 		if (found.containsKey( "exit" ) && hunger < (meals > 0 ? 300 : 200) && s.turns < arrived + patience( s )){
 			double well = healthy( s );
 			boolean hurt = me.hp < well * me.ht || partner.hp < well * partner.ht;
 			if (found.containsKey( "loot" ) || found.containsKey( "explore" ) || hurt && enemies.isEmpty()){
+				if (!hurt) withheld = found.get( "exit" )[GOAL];
 				found.remove( "exit" );
 				goals.remove( "exit" );
 			}
@@ -1071,9 +1109,20 @@ class BotBrain {
 			if (!partner.downed && step.equals( "cell " + partner.pos )) moves.remove( name );
 			else moves.put( name, step );
 		}
+		if (!companion && !leads( s ) && !partner.downed && found.containsKey( "partner" ) && enemies.isEmpty()){
+			//the leader chooses the way, only what lies close to them is picked up on it
+			if (found.containsKey( "loot" ) && s.distance( found.get( "loot" )[GOAL], partner.pos ) > TOGETHER) moves.remove( "loot" );
+			moves.remove( "explore" );
+			moves.remove( "search" );
+			if (s.exit >= 0 && s.distance( partner.pos, s.exit ) > TOGETHER) moves.remove( "exit" );
+			if (!moves.containsKey( "rest" )) moves.put( "rest", "rest" );
+		}
 		for (String name : moves.keySet().toArray( new String[0] )){
 			if (!possible( s, moves.get( name ) )) moves.remove( name );
 		}
+		//what is left here can't be reached
+		if (!companion && withheld != -1 && enemies.isEmpty() && Collections.disjoint( moves.keySet(), Arrays.asList( "loot", "explore", "search", "exit" ) )
+				&& possible( s, "cell " + withheld )) moves.put( "exit", "cell " + withheld );
 		//hungry without food: new food is only found by going on, not by waiting or looking for hidden doors
 		if (hunger >= 300 && meals == 0 && enemies.isEmpty() && !partner.downed
 				&& (moves.containsKey( "loot" ) || moves.containsKey( "explore" ) || moves.containsKey( "exit" ))){
@@ -1236,7 +1285,7 @@ class BotBrain {
 	}
 
 	/** fixed rules instead of the net */
-	private static String rule( BotSight s, Map<String, String> can ){
+	String rule( BotSight s, Map<String, String> can ){
 		double health = s.me.hp / (double) Math.max( 1, s.me.ht );
 		List<String> order = new ArrayList<>( Arrays.asList( "shoot", "attack", "equip", "eat", "loot", "read", "quaff",
 				"explore", "exit", "partner", "search", "rest" ) );
@@ -1244,7 +1293,7 @@ class BotBrain {
 		if (s.enemies.isEmpty()){
 			//(else nobody recovers)
 			if (health < (foodIsShort( s ) ? 0.4 : 0.6) && s.me.hunger < 450 && !s.locked) order.add( 0, "rest" );
-			if (!s.partner.downed && s.distance( s.me.pos, s.partner.pos ) <= 8){
+			if (!s.partner.downed && s.distance( s.me.pos, s.partner.pos ) <= 8 && s.exit != s.partner.pos){
 				//looking for hidden doors goes faster in two places
 				order.remove( "partner" );
 				order.add( order.indexOf( "search" ) + 1, "partner" );
@@ -1276,6 +1325,32 @@ class BotBrain {
 		if (Math.max( s.me.hunger, s.partner.hunger ) >= 300 && s.me.food + s.partner.food == 0 && !s.partner.downed && s.exit >= 0 && !foe){
 			order.add( 0, "exit" );
 			if (s.distance( s.me.pos, s.exit ) <= 1 && s.distance( s.me.pos, s.partner.pos ) > s.stairs) order.add( 0, "rest" );
+		}
+		int apart = s.distance( s.me.pos, s.partner.pos );
+		if (!s.partner.downed && can.containsKey( "partner" ) && apart > 2){
+			String before = null;
+			if (foe){
+				//nobody fights alone: first to the other one. Who is caught alone runs there: enemies as fast as a hero
+				//only follow and don't get to hit. It isn't worth it if they are faster or nearly beaten
+				boolean beside = false, fast = false;
+				int strength = 0;
+				for (BotSight.EnemyInfo e : s.enemies){
+					if (!e.seen || e.asleep) continue;
+					beside |= s.distance( s.me.pos, e.pos ) <= 1;
+					fast |= FAST.contains( e.type );
+					strength += e.hp;
+				}
+				//(once running, right up to the other one)
+				if (!beside) before = apart > TOGETHER ? "attack" : null;
+				else if (strength > 0.4 * s.me.hp && !fast) before = order.get( 0 );
+			} else if (!companion && apart > (leads( s ) ? 2 * TOGETHER : TOGETHER)){
+				//(how far from a person: see follow())
+				before = order.get( order.get( 0 ).equals( "rest" ) || order.get( 0 ).equals( "drink" ) ? 1 : 0 );
+			}
+			if (before != null && !before.equals( "partner" )){
+				order.remove( "partner" );
+				order.add( order.indexOf( before ), "partner" );
+			}
 		}
 		for (String name : order) if (can.containsKey( name )) return name;
 		return can.keySet().iterator().next();

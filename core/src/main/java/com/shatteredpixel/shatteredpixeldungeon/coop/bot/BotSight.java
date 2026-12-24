@@ -184,7 +184,8 @@ class BotSight {
 		ground = ground();
 
 		for (Mob m : Dungeon.level.mobs){
-			if (m instanceof NPC && Dungeon.level.heroFOV[m.pos]) npcs.add( m.pos );
+			//(places are changed with a mirror image)
+			if (m instanceof NPC && m.alignment != Char.Alignment.ALLY && Dungeon.level.heroFOV[m.pos]) npcs.add( m.pos );
 			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive() || harmless( m )
 					//the game shows the way to a pylon which protects the boss
 					|| (!Dungeon.level.heroFOV[m.pos] && !(m instanceof Pylon))) continue;
